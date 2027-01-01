@@ -412,8 +412,15 @@ struct FeedbackListView: View {
             }
         }
         .onAppear { if initiallyCreate && !handledInitialCreate { handledInitialCreate = true; createInitialTitle = initialCreateTitle; if session.isAuthenticated { showCreate = true } else { showLoginSheet = true } } }
-        .sheet(isPresented: $showCreate, onDismiss: { createInitialTitle = "" }) {
-            NavigationStack { CreateFeedbackView(initialTitle: createInitialTitle) { Task { await load(reset: true) } } }
+        // 发布反馈是整页表单：沿用当前导航栈从右侧 push。
+        .navigationDestination(isPresented: $showCreate) {
+            CreateFeedbackView(initialTitle: createInitialTitle, usesParentNavigation: true) {
+                Task { await load(reset: true) }
+            }
+            .toolbar(.hidden, for: .tabBar)
+        }
+        .onChange(of: showCreate) { _, shown in
+            if !shown { createInitialTitle = "" }
         }
         .sheet(isPresented: $showLoginSheet, onDismiss: {
             if session.isAuthenticated { showCreate = true }
@@ -1208,6 +1215,8 @@ private struct FeedbackReportDialog: View {
 private struct CreateFeedbackView: View {
     @Environment(\.dismiss) private var dismiss
     let onCreated: () -> Void
+    /// 由父级 `NavigationStack` push 进入时使用系统返回按钮，不再显示弹层关闭按钮。
+    var usesParentNavigation = false
 
     private static let maxImages = 5
 
@@ -1223,8 +1232,9 @@ private struct CreateFeedbackView: View {
     @State private var errorMessage: String?
     @State private var validationMessage: String?
 
-    init(initialTitle: String = "", onCreated: @escaping () -> Void) {
+    init(initialTitle: String = "", usesParentNavigation: Bool = false, onCreated: @escaping () -> Void) {
         self.onCreated = onCreated
+        self.usesParentNavigation = usesParentNavigation
         _title = State(initialValue: String(initialTitle.prefix(200)))
     }
 
@@ -1264,8 +1274,10 @@ private struct CreateFeedbackView: View {
         .navigationBarTitleDisplayMode(.inline)
         .interactiveDismissDisabled(isSubmitting)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                ModalCloseButton { dismiss() }.disabled(isSubmitting)
+            if !usesParentNavigation {
+                ToolbarItem(placement: .cancellationAction) {
+                    ModalCloseButton { dismiss() }.disabled(isSubmitting)
+                }
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button(NSLocalizedString("publish", value: "发布", comment: "")) {

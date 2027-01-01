@@ -3404,10 +3404,10 @@ final class FullAppScreenshotUITests: XCTestCase {
         snap("schedule_03_local_edit")
         for _ in 0..<3 { swipePage(up: true) }
         snap("schedule_04_local_edit_lower")
-        let close = app.buttons["modal_close_button"].firstMatch
-        for _ in 0..<8 where !close.exists || !close.isHittable { swipePage(up: false) }
-        XCTAssertTrue(close.waitForExistence(timeout: 3) && close.isHittable)
-        close.tap()
+        let back = app.navigationBars["编辑"].buttons.firstMatch
+        for _ in 0..<8 where !back.exists || !back.isHittable { swipePage(up: false) }
+        XCTAssertTrue(back.waitForExistence(timeout: 3) && back.isHittable)
+        back.tap()
         XCTAssertTrue(app.navigationBars["球局详情"].waitForExistence(timeout: 4))
         XCTAssertTrue(tapFirstHittableButton(containing: "取消预约", maxScrolls: 3))
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 3))

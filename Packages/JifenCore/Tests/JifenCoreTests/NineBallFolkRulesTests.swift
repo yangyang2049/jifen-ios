@@ -721,9 +721,79 @@ struct NineBallFolkRulesTests {
         #expect(joined.state.folkRewardedBalls == [])
         #expect(joined.state.roundNumber == 2)
         #expect(joined.state.table?.shots == 0)
-        // 最近一次奖励元数据仍记录合并杆的全部球。
+        // 记录口径保留合并杆毛额（用于替换上一杆流水）；确认页等增量预览只用新增球净额。
         #expect(joined.state.lastFolkReward?.balls == [3, 9])
         #expect(joined.state.lastFolkReward?.deltas == [5, -5, 0, 0])
+        #expect(joined.state.lastFolkRewardNet?.balls == [9])
+        #expect(joined.state.lastFolkRewardNet?.deltas == [3, -3, 0, 0])
+        // 本次实际总分变化 = 净额奖励 + 黄金九转分，与预览 2 + 7 = 9 一致。
+        #expect(joined.state.playerPoints[0] - first.state.playerPoints[0]
+                == 4 + (joined.state.lastFolkRewardNet?.deltas[0] ?? 0))
+    }
+
+    @Test func specialFoulJoinPreviousCarriesThePottedRewardIntoTheFoulLedger() {
+        // 首杆开球进球 3 号得 2 分，随后合并上一杆进黑九（特殊犯规、终局）。
+        let nineRules = rules(points: [0, 0, 2, 0, 0, 2, 0, 0, 3])
+        let state = shotState(size: 9, rules: nineRules)
+        let first = reducer.reduce(
+            state: state,
+            intent: shotIntent(state, player: 0, kind: .pot, balls: [3]),
+            at: 1
+        )
+        #expect(first.accepted)
+        #expect(first.state.playerPoints == [2, -2, 0, 0])
+
+        let foul = reducer.reduce(
+            state: first.state,
+            intent: shotIntent(
+                first.state, player: 0, kind: .foul, balls: [3, 9],
+                joinPrevious: true, penaltyAmount: 4, penaltyReceiver: .next,
+                blackNine: true, endRack: true
+            ),
+            at: 2
+        )
+        #expect(foul.accepted)
+        // 犯规罚 4 分：首杆 +2 保留，总分由 [2,-2] 变为 [-2,2]。
+        #expect(foul.state.playerPoints == [-2, 2, 0, 0])
+        #expect(foul.state.roundNumber == 2)
+        // 记录口径必须结转首杆奖励，否则合并替换上一杆流水后总分对不上。
+        #expect(foul.state.lastFolkReward?.balls == [3])
+        #expect(foul.state.lastFolkReward?.deltas == [2, -2, 0, 0])
+        #expect(foul.state.lastFolkRewardNet == nil)
+        #expect(foul.state.carriedFoulReward == first.state.lastFolkReward)
+        #expect(first.state.carriedFoulReward == nil)
+        // 犯规流水记录的 delta = 罚分 -4 + 结转奖励 +2 = -2，与总分变化一致。
+        guard case let .shotTransferred(player, kind, deltas, _, _, _, _, _, endsRound, _, _) =
+                try? #require(foul.events.first) else {
+            Issue.record("missing shotTransferred event")
+            return
+        }
+        #expect(player == 0 && kind == .foul && endsRound)
+        #expect(deltas[0] + (foul.state.lastFolkReward?.deltas[0] ?? 0) == -2)
+    }
+
+    @Test func joinedFoulUsesPrePotTableAndRejectsInterruptedPots() throws {
+        let state = shotState(rules: rules(points: [0, 0, 2, 0, 0, 0, 0, 0, 0], opening: false))
+        let miss = reducer.reduce(state: state, intent: shotIntent(state, player: 0, kind: .miss), at: 1)
+        try #require(miss.accepted)
+        let pot = reducer.reduce(state: miss.state, intent: shotIntent(miss.state, player: 1, balls: [3]), at: 2)
+        try #require(pot.accepted)
+        let foul = shotIntent(pot.state, player: 1, kind: .foul, balls: [3, 9], joinPrevious: true,
+                              penaltyAmount: 4, penaltyReceiver: .next, endRack: true, blackGold: true)
+        var restored = pot.state
+        restored.lastFolkReward = nil
+        restored.lastFolkRewardNet = nil
+        let joined = reducer.reduce(state: restored, intent: foul, at: 3)
+        try #require(joined.accepted)
+        #expect(joined.state.carriedFoulReward?.delta(for: 1) == 2)
+        #expect(joined.state.playerPoints[1] == pot.state.playerPoints[1] - 4)
+        for kind in [NineBallShotKind.miss, .correct] {
+            let interrupted = reducer.reduce(state: pot.state, intent: shotIntent(
+                pot.state, player: 1, kind: kind, continuePlayer: 0), at: 3)
+            try #require(interrupted.accepted)
+            #expect(interrupted.state.table?.lastPot == nil)
+            #expect(!reducer.reduce(state: interrupted.state, intent: foul, at: 4).accepted)
+        }
     }
 
     @Test func shotWinAppliesNineRewardButLimitDoesNotAutoFinish() throws {

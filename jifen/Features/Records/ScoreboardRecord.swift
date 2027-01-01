@@ -1278,6 +1278,12 @@ enum ScoreboardRecordConfiguration {
             result["team2Player1Name"] = AnyCodable(names[1])
             result["team1Player2Name"] = AnyCodable(names[2])
             result["team2Player2Name"] = AnyCodable(names[3])
+            result["team0FirstReceiverSlotIndex"] = AnyCodable(
+                TennisDoublesServing.normalizedReceiverSlot(state.team0FirstReceiverSlotIndex, team: .left)
+            )
+            result["team1FirstReceiverSlotIndex"] = AnyCodable(
+                TennisDoublesServing.normalizedReceiverSlot(state.team1FirstReceiverSlotIndex, team: .right)
+            )
         }
         return result
     }
@@ -1375,6 +1381,10 @@ enum ScoreboardRecordConfiguration {
             ?? tennisState.map { $0.rules.usesNoAdScoring ? "no_ad" : "advantage" }
         setup.servingSide = scoreboardString(data["servingSide"])
             ?? tennisState?.openingServerSide.rawValue
+        setup.team0FirstReceiverSlotIndex = scoreboardInt(data["team0FirstReceiverSlotIndex"])
+            ?? tennisState?.team0FirstReceiverSlotIndex
+        setup.team1FirstReceiverSlotIndex = scoreboardInt(data["team1FirstReceiverSlotIndex"])
+            ?? tennisState?.team1FirstReceiverSlotIndex
         setup.voiceAnnouncement = scoreboardBool(data["voiceAnnouncementEnabled"]) ?? scoreboardBool(data["voiceAnnouncement"])
         setup.targetScore = scoreboardInt(data["targetScore"] ?? data["unoTargetScore"])
         setup.winByTwo = scoreboardBool(data["winByTwo"])

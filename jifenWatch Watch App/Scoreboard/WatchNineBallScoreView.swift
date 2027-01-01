@@ -905,24 +905,29 @@ struct WatchNineBallScoreView: View {
         if kind == .handoff {
             return NSLocalizedString("nine_ball_no_score", value: "不计分", comment: "")
         }
+        if kind == .foul {
+            let value: Int
+            if state.isTournament, state.rackFouls.indices.contains(player), state.rackFouls[player] == 2 {
+                value = state.config.thirdFoul
+            } else {
+                value = state.config.foul
+            }
+            if state.usesRackRules && !state.isTournament { return "-\(value)" }
+            if !state.usesRackRules && state.playerCount > 2 { return "-\(value)" }
+            return "+\(value)"
+        }
+        if kind == .ballInHand {
+            return "+\(state.config.ballInHand)"
+        }
+        let preview = state.previewWinPoints(player: player, kind: kind)
+        if preview > 0 { return "+\(preview)" }
         let value: Int
         switch kind {
         case .bigGold: value = state.config.bigGold
         case .smallGold: value = state.config.smallGold
         case .goldenNine: value = state.config.goldenNine
         case .normalWin: value = state.config.normalWin
-        case .ballInHand: value = state.config.ballInHand
-        case .foul:
-            if state.isTournament, state.rackFouls.indices.contains(player), state.rackFouls[player] == 2 {
-                value = state.config.thirdFoul
-            } else {
-                value = state.config.foul
-            }
-        case .handoff: value = 0
-        }
-        if kind == .foul {
-            if state.usesRackRules && !state.isTournament { return "-\(value)" }
-            if !state.usesRackRules && state.playerCount > 2 { return "-\(value)" }
+        default: value = 0
         }
         return "+\(value)"
     }

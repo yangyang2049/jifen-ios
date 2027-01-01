@@ -1,7 +1,7 @@
 import Foundation
 import ScoreCore
 
-struct MahjongRoomRules: Codable, Equatable, Sendable {
+nonisolated struct MahjongRoomRules: Codable, Equatable, Sendable {
     var names: [String]
     var sichuan: Bool
     var base: Int
@@ -14,7 +14,7 @@ struct MahjongRoomRules: Codable, Equatable, Sendable {
     var kongs: [Int]
 }
 
-struct MahjongRoomEvent: Codable, Equatable, Sendable {
+nonisolated struct MahjongRoomEvent: Codable, Equatable, Sendable {
     var kind: String
     var winners: [Int]?
     var fans: [Int]?
@@ -25,7 +25,7 @@ struct MahjongRoomEvent: Codable, Equatable, Sendable {
     var note: String?
 }
 
-struct MahjongRoomTurn: Codable, Equatable, Sendable {
+nonisolated struct MahjongRoomTurn: Codable, Equatable, Sendable {
     var hand: Int
     var rotations: Int
     var dealer: Int
@@ -33,7 +33,7 @@ struct MahjongRoomTurn: Codable, Equatable, Sendable {
     var won: [Int]
 }
 
-struct MahjongRoomEntry: Codable, Equatable, Sendable, Identifiable {
+nonisolated struct MahjongRoomEntry: Codable, Equatable, Sendable, Identifiable {
     var id: String
     var by: Int
     var turn: MahjongRoomTurn
@@ -42,7 +42,7 @@ struct MahjongRoomEntry: Codable, Equatable, Sendable, Identifiable {
     var at: Int64
 }
 
-struct MahjongRoomSummary: Codable, Equatable, Sendable, Identifiable {
+nonisolated struct MahjongRoomSummary: Codable, Equatable, Sendable, Identifiable {
     var id: String
     var code: String
     var ended: Bool
@@ -50,7 +50,7 @@ struct MahjongRoomSummary: Codable, Equatable, Sendable, Identifiable {
     var hand: Int
 }
 
-struct MahjongRoomTable: Codable, Equatable, Sendable {
+nonisolated struct MahjongRoomTable: Codable, Equatable, Sendable {
     var rules: MahjongRoomRules
     var scores: [Int]
     var turn: MahjongRoomTurn
@@ -58,7 +58,7 @@ struct MahjongRoomTable: Codable, Equatable, Sendable {
     var ended: Bool
 }
 
-struct MahjongRoomDTO: Codable, Equatable, Sendable {
+nonisolated struct MahjongRoomDTO: Codable, Equatable, Sendable {
     var id: String
     var code: String
     var scope: String
@@ -69,7 +69,7 @@ struct MahjongRoomDTO: Codable, Equatable, Sendable {
     var table: MahjongRoomTable
 }
 
-struct MahjongRoomCommand: Codable, Equatable, Sendable {
+nonisolated struct MahjongRoomCommand: Codable, Equatable, Sendable {
     var op: String
     var id: String?
     var revision: Int?
@@ -80,7 +80,7 @@ struct MahjongRoomCommand: Codable, Equatable, Sendable {
     var seat: Int?
 }
 
-struct MahjongRoomResponse: Codable, Sendable {
+nonisolated struct MahjongRoomResponse: Codable, Sendable {
     var scope: String?
     var unchanged: Bool?
     var rooms: [MahjongRoomSummary]?
@@ -138,6 +138,16 @@ func mahjongRoomSeatLabel(view: MahjongRoomDTO, index: Int) -> String {
         : NSLocalizedString("mahjong_room_waiting", value: "待加入", comment: "")
 }
 
+/// 严格解析麻将房间二维码：仅接受 `JIFEN-MJ:` 后紧跟 6 位 ASCII 数字（总长 15）。
+func parseMahjongRoomQRCode(_ raw: String) -> String? {
+    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    let prefix = "JIFEN-MJ:"
+    guard trimmed.hasPrefix(prefix), trimmed.count == prefix.count + 6 else { return nil }
+    let code = String(trimmed.dropFirst(prefix.count))
+    guard code.utf8.allSatisfy({ $0 >= 48 && $0 <= 57 }) else { return nil }
+    return code
+}
+
 func mahjongRoomRules(from setup: MahjongSetupResult) -> MahjongRoomRules {
     let roundLimit = mahjongRoundLimit(setup) ?? 0
     return MahjongRoomRules(
@@ -148,7 +158,7 @@ func mahjongRoomRules(from setup: MahjongSetupResult) -> MahjongRoomRules {
         cap: setup.cap.mode == .none ? -1 : setup.cap.value,
         linear: setup.fanModel == .additive,
         first: setup.initialDealerIndex,
-        stay: setup.dealerRule != .rotateEachHand,
+        stay: setup.dealerRule == .dealerWinOrDrawStays,
         rounds: roundLimit / max(1, setup.playerCount),
         kongs: setup.tableOptions.kongs
     )
@@ -315,6 +325,24 @@ func mahjongRoomSession(from view: MahjongRoomDTO) -> MahjongSessionState {
 actor MahjongRoomArchiveStore {
     static let shared = MahjongRoomArchiveStore()
     private static let maxTables = 20
+    private static let directoryName = "MahjongRooms"
+    private static let indexKeyPrefix = "mahjong_room_archive_index_"
+
+    /// 清除本地数据时删除 Application Support/MahjongRooms/*.json 及对应的索引键。
+    nonisolated static func clearLocalArchives(
+        defaults: UserDefaults = .standard,
+        fileManager: FileManager = .default
+    ) throws {
+        let base = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? fileManager.temporaryDirectory
+        let directory = base.appendingPathComponent(directoryName, isDirectory: true)
+        if fileManager.fileExists(atPath: directory.path) {
+            try fileManager.removeItem(at: directory)
+        }
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(indexKeyPrefix) {
+            defaults.removeObject(forKey: key)
+        }
+    }
 
     private struct ArchiveSlot: Codable {
         var slot: Int
@@ -332,7 +360,7 @@ actor MahjongRoomArchiveStore {
     private var directoryURL: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
-        let dir = base.appendingPathComponent("MahjongRooms", isDirectory: true)
+        let dir = base.appendingPathComponent(Self.directoryName, isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }
@@ -342,7 +370,7 @@ actor MahjongRoomArchiveStore {
     }
 
     private func indexKey(scope: String) -> String {
-        "mahjong_room_archive_index_\(scope)"
+        "\(Self.indexKeyPrefix)\(scope)"
     }
 
     private func loadIndex(scope: String) -> [ArchiveSlot] {

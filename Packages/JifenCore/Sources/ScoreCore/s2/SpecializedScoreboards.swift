@@ -309,7 +309,15 @@ public struct NineBallChaseState: Codable, Equatable, Sendable {
     /// Designated balls already rewarded in the current rack.
     public var folkRewardedBalls: [Int]
     /// Reward applied by the last accepted intent; transient metadata for record projection.
+    /// 合并上一杆时按记录口径保存整杆毛额（含被替换的上一杆奖励），保证动作流水与总分一致。
     public var lastFolkReward: NineBallFolkReward?
+    /// 本次动作实际计入总分的净奖励（合并上一杆时仅为新增球）。仅用于确认页等增量预览，
+    /// 不写入记录流水，避免毛额/净额混用导致预览算式与总分变化不一致。
+    public var lastFolkRewardNet: NineBallFolkReward?
+    /// 特殊犯规合并上一杆时，流水保留已得奖励，罚分预览只展示，不能再次计分。
+    public var carriedFoulReward: NineBallFolkReward? {
+        lastFolkRewardNet == nil ? lastFolkReward : nil
+    }
     public var isTournament: Bool { ruleVersion == 3 && config.ruleFamily == .tournament }
     /// Folk designated-ball and end-condition config (may be disabled for bonuses
     /// while still carrying rack/target limits).
@@ -383,7 +391,8 @@ public struct NineBallChaseState: Codable, Equatable, Sendable {
         rackFouls: [Int] = [],
         table: NineBallShotTable? = nil,
         folkRewardedBalls: [Int] = [],
-        lastFolkReward: NineBallFolkReward? = nil
+        lastFolkReward: NineBallFolkReward? = nil,
+        lastFolkRewardNet: NineBallFolkReward? = nil
     ) {
         let normalizedPlayerCount = ruleVersion == 3 && config.ruleFamily == .tournament ? 2 : min(4, max(2, playerCount))
         self.playerCount = normalizedPlayerCount
@@ -414,6 +423,7 @@ public struct NineBallChaseState: Codable, Equatable, Sendable {
         self.table = table
         self.folkRewardedBalls = Array(Set(folkRewardedBalls.filter { (1...9).contains($0) })).sorted()
         self.lastFolkReward = lastFolkReward
+        self.lastFolkRewardNet = lastFolkRewardNet
         self.finished = finished
         self.playerNames = Self.normalizedNames(playerNames)
         self.sidesSwapped = sidesSwapped
@@ -576,6 +586,7 @@ public struct NineBallChaseReducer: DomainReducer {
         }
         var next = normalized(state)
         next.lastFolkReward = nil
+        next.lastFolkRewardNet = nil
         switch intent {
         case .resetScores:
             next.playerPoints = Array(repeating: 0, count: 4)
@@ -603,7 +614,8 @@ public struct NineBallChaseReducer: DomainReducer {
                                 penaltyReceiver: penaltyReceiver, penaltyName: penaltyName, blackNine: blackNine,
                                 overrideShotWin: overrideShotWin, roundNumber: roundNumber, breakerPlayer: breakerPlayer,
                                 blackGold: blackGold ?? false, endRack: endRack ?? false,
-                                handoffInterrupted: handoffInterrupted ?? false)
+                                handoffInterrupted: handoffInterrupted ?? false,
+                                previousActionReward: state.lastFolkReward)
         case .chaseEvent(let player, let kind):
             guard next.ruleVersion == 1 else { return .rejected(state: state, reason: "Rule v2 requires a transfer event") }
             guard (0 ..< next.playerCount).contains(player) else { return .rejected(state: state, reason: "Invalid player") }
@@ -686,6 +698,7 @@ public struct NineBallChaseReducer: DomainReducer {
             }
             next.folkRewardedBalls = Array(Set(next.folkRewardedBalls + [ball])).sorted()
             next.lastFolkReward = reward
+            next.lastFolkRewardNet = reward
             return .init(state: next, events: [.folkRewardApplied(player: player, ball: ball, points: points, deltas: reward.deltas)])
         case .adminSetTotals(let left, let right):
             guard !next.isTournament || (left >= 0 && right >= 0) else { return .rejected(state: state, reason: "Negative tournament score") }
@@ -727,7 +740,8 @@ public struct NineBallChaseReducer: DomainReducer {
               pendingHandoffFrom: state.pendingHandoffFrom, pendingHandoffTo: state.pendingHandoffTo,
               pendingHandoffRound: state.pendingHandoffRound,
               rackFouls: state.rackFouls, table: state.table,
-              folkRewardedBalls: state.folkRewardedBalls, lastFolkReward: state.lastFolkReward)
+              folkRewardedBalls: state.folkRewardedBalls, lastFolkReward: state.lastFolkReward,
+              lastFolkRewardNet: state.lastFolkRewardNet)
     }
 
     private func delta(for kind: NineBallChaseKind, config: NineBallChaseConfig) -> Int {

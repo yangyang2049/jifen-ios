@@ -11,6 +11,7 @@ struct NineBallChaseScoreboardView: View {
     @Environment(\.scoreboardUsageHintCoordinator) private var usageHints
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.scoreboardEntryPresentation) private var entryPresentation
     @Environment(PhoneWatchLinkService.self) private var watchLinkService
     let initialSetup: SportsSetupResult?
     var initialResumeSessionId: String? = nil
@@ -362,6 +363,8 @@ struct NineBallChaseScoreboardView: View {
     }
 
     private var state: NineBallChaseState { sessionStore.state }
+    /// 入口统一先展示首次使用说明，关闭后才放行首局开球人弹窗。
+    private var entryOpeningPopupsAllowed: Bool { entryPresentation?.openingPopupsAllowed ?? true }
 
     private var activeWindowSafeAreaInsets: UIEdgeInsets {
         let scenes = UIApplication.shared.connectedScenes
@@ -455,7 +458,8 @@ struct NineBallChaseScoreboardView: View {
                         portraitLayout: portraitLayout,
                         openingPending: showOpeningBreakerDialog || showBreakerPicker || showBreakerIntro,
                         portraitNavigation: cornerNavigation(blackBar: portraitLayout && proxy.size.width < 620),
-                        folkTimeExpired: folkTimeExpired
+                        folkTimeExpired: folkTimeExpired,
+                        folkElapsedSeconds: folkElapsedSeconds
                     )
                     .frame(width: proxy.size.width, height: proxy.size.height)
                 } else {
@@ -493,17 +497,30 @@ struct NineBallChaseScoreboardView: View {
                 }
             }
             .overlay(alignment: .top) {
-                if state.playerCount == 2, state.usesRackRules, !state.finished, !showEditPanel, shotTable == nil, windowIsLandscape {
-                    Text(folkProgressText
-                         ?? NineBallChaseText.rackLabel(state.roundNumber, total: state.isTournament ? state.config.totalRacks : 0))
-                        .textCase(pairBoardLabelCase)
-                        .font(.system(size: 15, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, Theme.Inset.field).frame(height: 32)
-                        .background(Theme.NineBall.rackBackground, in: Capsule())
-                        .padding(.top, Theme.padding)
-                        .allowsHitTesting(false)
-                        .accessibilityIdentifier("nine_rack_status")
+                GeometryReader { overlayProxy in
+                    let overlayPortrait = overlayProxy.size.width < overlayProxy.size.height
+                    let overlayWindowInsets = activeWindowSafeAreaInsets
+                    let overlayTopInset = overlayPortrait
+                        ? max(overlayProxy.safeAreaInsets.top, overlayWindowInsets.top)
+                        : 0
+                    VStack(spacing: 0) {
+                        if state.usesRackRules, !state.finished, !showEditPanel, shotTable == nil {
+                            Text(folkProgressText
+                                 ?? NineBallChaseText.rackLabel(state.roundNumber, total: state.isTournament ? state.config.totalRacks : 0))
+                                .textCase(pairBoardLabelCase)
+                                .font(.system(size: 15, weight: .semibold).monospacedDigit())
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                                .padding(.horizontal, Theme.Inset.field).frame(height: 32)
+                                .background(Theme.NineBall.rackBackground, in: Capsule())
+                                .padding(.top, overlayTopInset + Theme.padding)
+                                .allowsHitTesting(false)
+                                .accessibilityIdentifier("nine_rack_status")
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity)
                 }
             }
             .allowsHitTesting(!hasChaseDialog || shotDialogPresented)
@@ -583,6 +600,7 @@ struct NineBallChaseScoreboardView: View {
                     },
                     onExit: exit
                 )
+                .zIndex(NineBallScoreboardLayerZIndex.gameOver)
             }
 
             MenuDialog(
@@ -687,7 +705,7 @@ struct NineBallChaseScoreboardView: View {
                 dialogs.breakerPicker
                     .zIndex(NineBallScoreboardLayerZIndex.breakerPicker)
             }
-            if showOpeningBreakerDialog {
+            if entryOpeningPopupsAllowed, showOpeningBreakerDialog {
                 NineBallOpeningBreakerDialog(
                     names: (0..<state.playerCount).map(playerName),
                     breaker: state.breakerPlayer
@@ -696,7 +714,7 @@ struct NineBallChaseScoreboardView: View {
                 }
                 .zIndex(NineBallScoreboardLayerZIndex.openingBreaker)
             }
-            if showBreakerIntro {
+            if entryOpeningPopupsAllowed, showBreakerIntro {
                 dialogs.breakerIntro
                     .zIndex(NineBallScoreboardLayerZIndex.breakerIntro)
             }
@@ -814,7 +832,9 @@ struct NineBallChaseScoreboardView: View {
             guard room == nil else { return }
             if finished {
                 pauseFolkClockAndSync(persist: false)
-                pendingShotPenalty = nil
+                // 到点/到限立即结束会绕过弹窗自身的确认流程，必须收起残留弹窗，
+                // 否则它们与终局弹窗叠层并抢占交互。
+                dismissTransientDialogsOnFinish()
                 showGameOverDialog = true
             } else {
                 resumeFolkClockIfNeeded()
@@ -952,21 +972,8 @@ struct NineBallChaseScoreboardView: View {
     /// 民间追分结束条件进度（对齐鸿蒙 `folkProgress`）：有局数上限时显示 当前/上限，
     /// 有目标分时追加「目标 N 分」，有时间上限时显示倒计时或时间已到状态。
     private var folkProgressText: String? {
-        guard room == nil, watchSessionId == nil, let rules = state.folkRulesConfig, rules.hasLimit else { return nil }
-        var text = NineBallChaseText.rackLabel(state.roundNumber, total: rules.rackLimit)
-        if rules.target > 0 {
-            text += " · " + String(format: nineBallText("nine_ball_folk_target_format", "目标 %d 分"), rules.target)
-        }
-        if rules.timeLimitMinutes > 0 {
-            if rules.timeExpired(folkElapsedSeconds) {
-                text += " · " + (rules.timeFinishCurrentRack
-                    ? nineBallText("nine_ball_folk_time_up_finish_rack", "时间已到 · 本局结束")
-                    : nineBallText("nine_ball_folk_time_up", "时间已到"))
-            } else {
-                text += " · " + NineBallFolkRules.formatCountdown(rules.remainingSeconds(folkElapsedSeconds))
-            }
-        }
-        return text
+        guard room == nil, watchSessionId == nil else { return nil }
+        return NineBallChaseText.folkProgressText(state: state, elapsedSeconds: folkElapsedSeconds)
     }
 
     /// 到点立即结束（对齐鸿蒙 `checkFolkTimeTick`）：仅民间规则、本机、未结束时触发。
@@ -1117,7 +1124,16 @@ struct NineBallChaseScoreboardView: View {
                 ))
                 .lineLimit(1)
                 .padding(.horizontal, state.playerCount == 2 && !portraitLayout && state.usesRackRules && !showEditPanel ? Theme.NineBall.rackTitleInset : Theme.spacing)
-                .padding(.top, topSafeInset + (compact ? Theme.spacing : Theme.Inset.block))
+                .padding(.top, {
+                    let baseTop = topSafeInset + (compact ? Theme.spacing : Theme.Inset.block)
+                    let capsuleVisible = state.usesRackRules && !state.finished && !showEditPanel && shotTable == nil
+                    // 2 人竖屏首位（上方格）与 3 人横屏中列选手名正处于顶部局次胶囊正下方，需下移避让防止叠字。
+                    let needsCapsuleClearance = capsuleVisible && (
+                        (portraitLayout && state.playerCount == 2 && player == 0)
+                        || (!portraitLayout && state.playerCount == 3 && player == 1)
+                    )
+                    return needsCapsuleClearance ? baseTop + 40 : baseTop
+                }())
                 .offset(y: editOffset)
 
                 if !showEditPanel || portraitLayout {
@@ -1396,6 +1412,18 @@ struct NineBallChaseScoreboardView: View {
     private func closePenaltyDialog() {
         penaltyPlayer = nil
         pendingShotPenalty = nil
+    }
+
+    private func dismissTransientDialogsOnFinish() {
+        activeChasePlayer = nil
+        penaltyPlayer = nil
+        pendingShotPenalty = nil
+        pendingTransfer = nil
+        showBreakerPicker = false
+        showOpeningBreakerDialog = false
+        showBreakerIntro = false
+        correctingSmallGoldPayer = false
+        showMenu = false
     }
 
     /// 本机和手表再开一场都清空旧局操作，开球引导仍按各自入口决定。

@@ -10,6 +10,7 @@ struct PoolDoublesScoreboardView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scoreboardEntryPresentation) private var entryPresentation
     let initialSetup: SportsSetupResult?
     var initialResumeSessionId: String? = nil
     var onSetupConsumed: (() -> Void)?
@@ -92,6 +93,9 @@ struct PoolDoublesScoreboardView: View {
     }
 
     // MARK: - Derived state
+
+    /// 入口统一先展示首次使用说明，关闭后才放行随机分组/开球人弹窗。
+    private var entryOpeningPopupsAllowed: Bool { entryPresentation?.openingPopupsAllowed ?? true }
 
     private var isEnded: Bool { finishedAt != nil || match.done }
     private var hasPlay: Bool { match.shots.contains { $0.kind != .correct && $0.kind != .remaining && $0.kind != .handicap } }
@@ -260,7 +264,7 @@ struct PoolDoublesScoreboardView: View {
                                onChoice: handleEndOptions, onClose: { panel = .none })
             }
 
-            if panel == .teams {
+            if entryOpeningPopupsAllowed, panel == .teams {
                 PairDoublesTeamsDrawPopup(
                     names: match.rules.names,
                     onCancel: exitScoreboard,
@@ -268,7 +272,7 @@ struct PoolDoublesScoreboardView: View {
                 )
             }
 
-            if panel == .breaker {
+            if entryOpeningPopupsAllowed, panel == .breaker {
                 PairDoublesBreakerPickerPopup(
                     names: match.rules.names,
                     singles: match.rules.singles,

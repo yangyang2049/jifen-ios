@@ -4,7 +4,9 @@ import SwiftUI
 /// 原生 SwiftUI 麻将本机记分板。
 struct MahjongScoreboardView: View {
     let initialSetup: MahjongSetupResult
+    let startsRestored: Bool
     let onClose: () -> Void
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var session: MahjongSessionState
     @State private var style: MultiScoreboardStyle
@@ -35,6 +37,7 @@ struct MahjongScoreboardView: View {
 
     init(initialSetup: MahjongSetupResult, onClose: @escaping () -> Void) {
         self.initialSetup = initialSetup
+        self.startsRestored = false
         self.onClose = onClose
         let initialSession = createMahjongSession(initialSetup)
         _session = State(initialValue: initialSession)
@@ -49,6 +52,7 @@ struct MahjongScoreboardView: View {
         onClose: @escaping () -> Void
     ) {
         self.initialSetup = restoredSession.setup
+        self.startsRestored = true
         self.onClose = onClose
         _session = State(initialValue: restoredSession)
         _style = State(initialValue: MultiScoreboardStyle.fromMahjongColor(restoredSession.setup.tableOptions.color))
@@ -125,7 +129,7 @@ struct MahjongScoreboardView: View {
 
                 if let toastMessage {
                     ToastView(message: toastMessage)
-                        .padding(.bottom, 76)
+                        .padding(.bottom, Theme.Inset.toastClearance)
                         .allowsHitTesting(false)
                         .zIndex(80)
                 }
@@ -191,6 +195,8 @@ struct MahjongScoreboardView: View {
             }
             Button(NSLocalizedString("mahjong_resume_scoring", value: "继续记分", comment: ""), role: .cancel) {
                 session.roundLimitAcknowledged = true
+                roundLimitDismissedAtOrdinal = session.roundOrdinal
+                persistDraft()
             }
         } message: {
             Text(NSLocalizedString("mahjong_rounds_complete_msg", value: "已达到预设圈数，是否结束本桌并保存记录？", comment: ""))
@@ -218,8 +224,29 @@ struct MahjongScoreboardView: View {
         .onAppear {
             registerDisplayHost()
             publishDisplay()
+            // 麻将走独立入口，不经过 ScoreboardLaunchView，需要自行驱动游玩会话时钟：
+            // 退后台超过 10 分钟的记录区间由 PlaySessionTracker 供归档扣时使用。
+            PlaySessionTracker.shared.beginBoardSession(
+                resumedRecordID: startsRestored ? recordID : nil,
+                at: Date()
+            )
+            PlaySessionTracker.shared.bindActiveBoard(
+                recordID: recordID,
+                isResume: startsRestored
+            )
+        }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .background, .inactive:
+                PlaySessionTracker.shared.pauseBoardClock()
+            case .active:
+                PlaySessionTracker.shared.resumeBoardClock()
+            @unknown default:
+                break
+            }
         }
         .onDisappear {
+            PlaySessionTracker.shared.endBoardSession()
             LocalScoreboardSyncCoordinator.shared.unregisterHost()
             OrientationLock.shared.unlock()
         }
@@ -248,8 +275,8 @@ struct MahjongScoreboardView: View {
             ))
             .font(.footnote.weight(.medium).monospacedDigit())
             .foregroundStyle(.white)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
+            .padding(.horizontal, Theme.spacing)
+            .padding(.vertical, Theme.Inset.small)
             .background(Capsule().fill(Color.black.opacity(0.45)))
             .allowsHitTesting(false)
             .accessibilityIdentifier("mahjong_hand_pill")
@@ -269,7 +296,7 @@ struct MahjongScoreboardView: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("scoreboard_menu_button")
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, Theme.Inset.large)
         .padding(.bottom, isCompactPortrait ? 14 : 18)
     }
 
@@ -443,7 +470,7 @@ struct MahjongScoreboardView: View {
         VibrationManager.shared.vibrateMedium()
         persistDraft()
         publishDisplay()
-        if session.roundLimitReached && roundLimitDismissedAtOrdinal < 0 {
+        if session.roundLimitReached && !session.roundLimitAcknowledged && roundLimitDismissedAtOrdinal < 0 {
             roundLimitDismissedAtOrdinal = session.roundOrdinal
             showRoundLimitAlert = true
         }
@@ -517,6 +544,7 @@ struct MahjongScoreboardView: View {
         roundLimitDismissedAtOrdinal = -1
         showGameOverDialog = false
         showSheet = false
+        PlaySessionTracker.shared.bindActiveBoard(recordID: recordID, isResume: false)
         publishDisplay()
     }
 
@@ -676,7 +704,7 @@ struct MahjongSeatChangeSheet: View {
                     NSLocalizedString("mahjong_new_player_name", value: "新玩家姓名", comment: ""),
                     text: $nameInput
                 )
-                .padding(.horizontal, 14)
+                .padding(.horizontal, Theme.Inset.field)
                 .frame(height: 46)
                 .background(Theme.dialogControlBackground, in: RoundedRectangle(cornerRadius: 12))
 

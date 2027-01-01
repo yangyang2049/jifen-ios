@@ -6,12 +6,33 @@ extension EnvironmentValues {
     @Entry var scoreboardEntryReady = true
     @Entry var scoreboardEntryHintPending = false
     @Entry var scoreboardEntryGameType: GameType? = nil
+    @Entry var scoreboardEntryPresentation: ScoreboardEntryPresentation? = nil
+}
+
+/// 入口展示协调：转场遮罩结束后才允许首次使用说明出现，使用说明关闭后
+/// 才放行计分板内部的开局弹窗（随机分组、站位确认、开球选人等），保证串行。
+@MainActor
+@Observable
+final class ScoreboardEntryPresentation {
+    /// 入口转场遮罩正在显示（含退场淡出）。
+    var transitionActive = false
+    /// 已挂载的入口表面完成首次转场评估。
+    var transitionResolved = false
+    /// 放行计分板内部的开局弹窗。独立预览/测试没有启动入口时默认 true。
+    var openingPopupsAllowed: Bool
+
+    init(openingPopupsAllowed: Bool = true) {
+        self.openingPopupsAllowed = openingPopupsAllowed
+    }
 }
 
 /// Pure policy governing the iPhone portrait-to-landscape scoreboard entry transition.
 enum ScoreboardEntryTransitionPolicy {
-    static let fallbackTimeoutMs: Int = 1_200
+    /// 对齐鸿蒙 `ScoreboardEntryTransition` 的 1500ms 兜底，超时强制淡出遮罩。
+    static let fallbackTimeoutMs: Int = 1_500
     static let readyDismissDelayMs: Int = 80
+    /// 对齐鸿蒙遮罩退场 `OPACITY.animation({ duration: 110 })`。
+    static let dismissFadeDuration: Double = 0.11
 
     static func requestsLandscapeOnly(_ orientation: UIInterfaceOrientationMask?) -> Bool {
         guard let orientation else { return false }
@@ -53,26 +74,99 @@ enum ScoreboardEntryTransitionPolicy {
     }
 }
 
+/// Mirrors HarmonyOS `ScoreboardEntryTransition`: a full-bleed surface (pure white in
+/// light mode, pure black in dark mode), a hairline ring that expands once and fades,
+/// and the game's 3D icon breathing four half-cycles while the board rotates into
+/// landscape. Missing artwork falls back to the two crossing dots instead of a title.
 private struct ScoreboardPortraitToLandscapeTransitionOverlay: View {
     let gameType: GameType
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var expanded = false
+
+    /// 数值与鸿蒙 `ScoreboardEntryTransition` 的 build/dots 逐项对齐，改动需同步两端。
+    private enum Motion {
+        static let ringDiameter: CGFloat = 100
+        static let ringLineWidth: CGFloat = 1.5
+        static let ringRestScale: CGFloat = 0.9
+        static let ringExpandedScale: CGFloat = 1.42
+        static let ringDuration: Double = 0.56
+        static let iconSide: CGFloat = 88
+        static let iconExpandedScale: CGFloat = 1.07
+        static let iconHalfCycle: Double = 0.32
+        static let iconHalfCycles: Int = 4
+        static let dotSide: CGFloat = 22
+        static let dotSpacing: CGFloat = 10
+        static let dotTravel: CGFloat = 13
+        static let dotRestY: CGFloat = 6
+        static let dotHalfCycle: Double = 0.31
+        static let dotHalfCycles: Int = 4
+    }
+
+    private var hasArtwork: Bool {
+        UIImage(named: AppCatalogIconAssets.game(gameType)) != nil
+    }
 
     var body: some View {
         ZStack {
-            Theme.backgroundColor.ignoresSafeArea()
-            VStack(spacing: 14) {
-                AppCatalogIcon(gameType: gameType, size: 96, artworkSize: 96)
-                    .shadow(color: Color.black.opacity(0.24), radius: 14, y: 6)
-                Text(gameType.displayName)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(1)
+            Theme.scoreboardEntrySurface
+                .ignoresSafeArea()
+            if hasArtwork {
+                ring
+                AppCatalogIcon(gameType: gameType, size: Motion.iconSide, artworkSize: Motion.iconSide)
+                    .scaleEffect(expanded ? Motion.iconExpandedScale : 1)
+                    .animation(
+                        .easeInOut(duration: Motion.iconHalfCycle)
+                            .repeatCount(Motion.iconHalfCycles, autoreverses: true),
+                        value: expanded
+                    )
+            } else {
+                dots
             }
-            .padding(Theme.lg)
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .accessibilityIdentifier("scoreboard_entry_rotation_transition")
+        .onAppear {
+            guard !reduceMotion else { return }
+            expanded = true
+        }
+    }
+
+    private var ring: some View {
+        Circle()
+            .strokeBorder(Theme.scoreboardEntryRing, lineWidth: Motion.ringLineWidth)
+            .frame(width: Motion.ringDiameter, height: Motion.ringDiameter)
+            .scaleEffect(expanded ? Motion.ringExpandedScale : Motion.ringRestScale)
+            .opacity(expanded ? 0 : 1)
+            .animation(.easeOut(duration: Motion.ringDuration), value: expanded)
+    }
+
+    /// 图标资源缺失时的降级：红蓝两点初始上下错位，随后并拢并交替摆动（鸿蒙 dots）。
+    private var dots: some View {
+        HStack(spacing: Motion.dotSpacing) {
+            Circle()
+                .fill(Theme.scoreboardEntryDotRed)
+                .frame(width: Motion.dotSide, height: Motion.dotSide)
+                .offset(
+                    x: expanded ? -Motion.dotTravel : 0,
+                    y: expanded ? 0 : -Motion.dotRestY
+                )
+                .animation(dotAnimation, value: expanded)
+            Circle()
+                .fill(Color(uiColor: .systemBlue))
+                .frame(width: Motion.dotSide, height: Motion.dotSide)
+                .offset(
+                    x: expanded ? Motion.dotTravel : 0,
+                    y: expanded ? 0 : Motion.dotRestY
+                )
+                .animation(dotAnimation, value: expanded)
+        }
+    }
+
+    private var dotAnimation: Animation {
+        .easeInOut(duration: Motion.dotHalfCycle)
+            .repeatCount(Motion.dotHalfCycles, autoreverses: true)
     }
 }
 
@@ -82,6 +176,7 @@ struct ScoreboardEntrySurface: ViewModifier {
     let orientation: UIInterfaceOrientationMask?
     @Environment(\.scoreboardEntryGameType) private var entryGameType
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scoreboardEntryPresentation) private var presentation
     @State private var viewport: CGSize = .zero
     @State private var ready = false
     @State private var hasEvaluatedTransition = false
@@ -102,7 +197,7 @@ struct ScoreboardEntrySurface: ViewModifier {
             }
             .onChange(of: reduceMotion) { _, reduced in
                 if reduced && showEntryTransition {
-                    showEntryTransition = false
+                    endEntryTransition(animated: false)
                 }
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
@@ -153,7 +248,11 @@ struct ScoreboardEntrySurface: ViewModifier {
             reduceMotion: reduceMotion
         ) {
             showEntryTransition = true
+            presentation?.transitionActive = true
+        } else {
+            presentation?.transitionActive = false
         }
+        presentation?.transitionResolved = true
     }
 
     private func dismissEntryTransitionAfterSettle() {
@@ -166,12 +265,31 @@ struct ScoreboardEntrySurface: ViewModifier {
 
     private func dismissEntryTransition(animated: Bool) {
         guard showEntryTransition else { return }
+        endEntryTransition(animated: animated)
+    }
+
+    /// 遮罩退场（含淡出耗时）后才通知入口：使用说明与开局弹窗都要等遮罩彻底消失。
+    private func endEntryTransition(animated: Bool) {
+        guard showEntryTransition else {
+            presentation?.transitionActive = false
+            return
+        }
+        let presentation = presentation
+        let fade = animated ? ScoreboardEntryTransitionPolicy.dismissFadeDuration : 0
         if animated {
-            withAnimation(.easeOut(duration: 0.22)) {
+            withAnimation(.easeOut(duration: fade)) {
                 showEntryTransition = false
             }
         } else {
             showEntryTransition = false
+        }
+        guard fade > 0 else {
+            presentation?.transitionActive = false
+            return
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(Int((fade * 1000).rounded()) + 16))
+            presentation?.transitionActive = false
         }
     }
 }

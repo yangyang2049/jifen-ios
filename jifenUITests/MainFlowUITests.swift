@@ -2398,10 +2398,11 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(input.waitForExistence(timeout: 4))
         input.tap()
         input.typeText(player)
-        app.navigationBars.buttons["Add"].firstMatch.tap()
+        let confirm = app.buttons["common_names_add_confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 4))
+        confirm.tap()
         // The success toast can expire before XCTest’s first accessibility poll.
         // Check the reset editor here and the persisted player after relaunch.
-        XCTAssertFalse(app.navigationBars.buttons["Add"].firstMatch.isEnabled)
         XCTAssertNotEqual(input.value as? String, player)
         app.terminate()
         let teamsApp = launchApp()
@@ -2641,6 +2642,16 @@ final class MainFlowUITests: XCTestCase {
             }
         }
         app.buttons["sports_setup_start"].tap()
+        if sport == "tennis", !singles {
+            let confirm = app.buttons["badminton_opening_confirm"]
+            XCTAssertTrue(confirm.waitForExistence(timeout: 8))
+            XCTAssertFalse(app.buttons["badminton_opening_swap_ends"].exists)
+            let swap = app.buttons["badminton_opening_swap_team_b"]
+            XCTAssertTrue(swap.isHittable)
+            swap.tap()
+            attachBoxingScreenshot(name: "tennis-opening-receiver")
+            confirm.tap()
+        }
         if sport == "pingpong", !singles {
             let swap = app.buttons["badminton_opening_swap_ends"]
             XCTAssertTrue(swap.waitForExistence(timeout: 8))
@@ -3354,6 +3365,87 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
     }
 
+    func testGlobalRoomPushCoverOnlyDismissesFromLeadingEdge() {
+        continueAfterFailure = false
+        let app = launchChineseApp(arguments: [
+            "-UITestOpenGlobalScoringRoom", "-new_year_2027_popup_shown", "YES",
+            "-linked_score_watch_start_guide_popup_shown_v1", "YES"
+        ])
+        defer { app.terminate() }
+        let back = app.buttons["co_score_room_back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 8))
+        let window = app.windows.containing(.button, identifier: "co_score_room_back").firstMatch
+        func drag(from x: CGFloat, at y: CGFloat) {
+            let start = window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
+            let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: y))
+            start.press(forDuration: 0.08, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
+        let create = app.buttons["co_score_create_button"]
+        XCTAssertTrue(create.isHittable)
+        drag(from: 0.32, at: (create.frame.midY - window.frame.minY) / window.frame.height)
+        attachBoxingScreenshot(name: "room-after-middle-swipe")
+        XCTAssertTrue(back.exists)
+        let join = app.buttons["co_score_join_toggle"]
+        join.tap()
+        let cancel = app.buttons["co_score_join_cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 4))
+        cancel.tap()
+        XCTAssertTrue(back.isHittable, back.debugDescription)
+        drag(from: 0.03, at: 0.8)
+        XCTAssertTrue(back.waitForNonExistence(timeout: 4))
+        let shortcut = app.buttons["home_room_shortcut"]
+        XCTAssertTrue(shortcut.waitForExistence(timeout: 4))
+        shortcut.tap()
+        XCTAssertTrue(back.waitForExistence(timeout: 4))
+        back.tap()
+        XCTAssertTrue(back.waitForNonExistence(timeout: 4))
+    }
+
+    func testNativeMahjongRoomAndHandRecap() {
+        continueAfterFailure = false
+        let app = launchChineseApp()
+        defer { app.terminate(); XCUIDevice.shared.orientation = .portrait }
+        func tap(_ identifier: String) {
+            let button = app.buttons[identifier].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 8), identifier)
+            button.tap()
+        }
+        openSetupCatalogCardByScrolling("mahjong_normal", in: app)
+        let modes = app.segmentedControls["mahjong_setup_mode_picker"]
+        XCTAssertTrue(modes.waitForExistence(timeout: 4))
+        modes.buttons.element(boundBy: 1).tap()
+        tap("mahjong_setup_toggle_join")
+        XCTAssertTrue(app.textFields["mahjong_room_code_input"].waitForExistence(timeout: 4))
+        attachBoxingScreenshot(name: "mahjong-room-join")
+        modes.buttons.element(boundBy: 0).tap()
+        tap("mahjong_setup_confirm")
+        tap("mahjong_quick_self_0")
+        tap("mahjong_sheet_submit")
+        tap("scoreboard_menu_button")
+        tap("scoreboard_menu_action_finish")
+        tap("scoreboard_match_end_save")
+        tap("game_over_action_records")
+        let hand = app.buttons["mahjong_record_hand_1"].firstMatch
+        for _ in 0..<5 {
+            if hand.waitForExistence(timeout: 1), hand.isHittable { break }
+            app.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(hand.isHittable)
+        attachBoxingScreenshot(name: "mahjong-recap")
+        hand.tap()
+        let detail = app.buttons["mahjong_record_timeline_hand_1"].firstMatch
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        let event = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "mahjong_record_event_0_")).firstMatch
+        XCTAssertTrue(event.waitForExistence(timeout: 4))
+        event.tap()
+        let formula = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "mahjong_record_event_0_", "底分"
+        )).firstMatch
+        XCTAssertTrue(formula.waitForExistence(timeout: 4))
+        app.swipeUp(velocity: .slow)
+        attachBoxingScreenshot(name: "mahjong-hand-detail")
+    }
+
     func testMahjongBloodBattleLocalDefaultsAndFirstWin() throws {
         let app = launchChineseApp(arguments: ["-UITestMahjongEphemeral"])
         defer { app.terminate(); XCUIDevice.shared.orientation = .portrait }
@@ -3606,6 +3698,7 @@ final class MainFlowUITests: XCTestCase {
             $0.isHittable && $0.frame.midY < tko.frame.minY && abs($0.frame.midX - tko.frame.midX) < 10
         }.last
         try XCTUnwrap(right).tap()
+        XCTAssertFalse(done.isEnabled, "选中胜方后仍须明确选择 KO 或 TKO")
         tko.tap()
         XCTAssertTrue(done.isEnabled)
         attachBoxingScreenshot(name: "parity-decision")
@@ -4799,6 +4892,10 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 3))
         XCTAssertTrue(card.isHittable)
         card.tap()
+        if gameID == "mahjong_normal" || gameID == "mahjong_sichuan" {
+            XCTAssertTrue(app.buttons["mahjong_setup_confirm"].waitForExistence(timeout: 5))
+            return
+        }
         XCTAssertTrue(app.buttons[scoreTab == "Score" ? "Start" : "开始"].waitForExistence(timeout: 5))
     }
 

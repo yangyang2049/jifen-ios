@@ -138,6 +138,11 @@ enum PairDoublesRecordSupport {
         if let shotsValue = ThreePoolRulesCodec.jsonValue(match.shots) {
             extraData["poolShots"] = AnyCodable(shotsValue)
         }
+        // 逐杆时间戳写入动作时间线，供有效时长分段/退后台扣时使用。
+        let shotTimes: [Int64] = match.shots.map(\.time).filter { $0 > 0 }.sorted()
+        let shotActions: [String] = shotTimes.enumerated().map { index, at in
+            "\(at)|snapshot|pool_shot_\(index)|\(score.map(String.init).joined(separator: ","))"
+        }
         let resumeState = PairDoublesResumeState(rules: rules, first: match.first, flipped: flipped, match: match)
         let snapshot = PairDoublesRulesCodec.encode(resumeState)
         let team1: String
@@ -164,7 +169,7 @@ enum PairDoublesRecordSupport {
             team2SetScore: nil,
             winner: winner,
             winnerIdentity: winnerIdentity,
-            actions: [],
+            actions: shotActions,
             detailedActions: nil,
             setResults: nil,
             totalScoreChanges: match.shots.count,

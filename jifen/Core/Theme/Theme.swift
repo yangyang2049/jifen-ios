@@ -51,6 +51,16 @@ struct Theme {
     static let scoreboardDialogTextPrimary = Color.white
     static let scoreboardDialogTextSecondary = Color(hex: "98989D")
     static let scoreboardDialogScrim = Color.black.opacity(0.45)
+    /// 记分板入口转场整面遮罩：对齐鸿蒙 `app_top_bar_background`——浅色纯白、深色纯黑。
+    /// 不能沿用 systemGroupedBackground（浅色是 #F2F2F7），转场要求整面纯色与计分板切换衔接。
+    static let scoreboardEntrySurface = adaptive(Color.white, Color.black)
+    /// 记分板入口转场圆环描边：对齐鸿蒙 `app_divider`（浅色 #13111827，深色 #14FFFFFF）。
+    static let scoreboardEntryRing = adaptive(
+        Color(hex: "111827").opacity(19.0 / 255.0),
+        Color.white.opacity(20.0 / 255.0)
+    )
+    /// 记分板入口转场降级红点（对齐鸿蒙 `ScoreboardEntryTransition`）。
+    static let scoreboardEntryDotRed = Color(hex: "F44336")
 
     /// Projected highlights remain fixed on the player colors in both appearances.
     enum DisplayGrid {

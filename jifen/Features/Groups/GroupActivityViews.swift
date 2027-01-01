@@ -269,10 +269,20 @@ struct GroupActivityView: View {
         .navigationDestination(isPresented: Binding(get: { selectedSessionID != nil }, set: { if !$0 { selectedSessionID = nil } })) {
             activitySessionDetail
         }
-        .fullScreenCover(item: $scoring, onDismiss: { Task { await reload() } }) { destination in
-            ScoreboardLaunchView(gameType: destination.gameType, initialResumeSessionId: destination.id,
-                                 analyticsEntryPoint: .bookingDetail, onBack: { scoring = nil })
-                .groupAccountBoundary()
+        // 进入计分板沿用当前导航栈从右侧 push，返回时再刷新活动数据。
+        .navigationDestination(isPresented: Binding(
+            get: { scoring != nil },
+            set: { if !$0 { scoring = nil } }
+        )) {
+            if let destination = scoring {
+                ScoreboardLaunchView(gameType: destination.gameType, initialResumeSessionId: destination.id,
+                                     analyticsEntryPoint: .bookingDetail, onBack: { scoring = nil })
+                    .groupAccountBoundary()
+                    .toolbar(.hidden, for: .tabBar)
+            }
+        }
+        .onChange(of: scoring == nil) { _, dismissed in
+            if dismissed { Task { await reload() } }
         }
         // Registration is intentionally a sheet: it remains a short, guarded batch operation.
         .sheet(isPresented: $registrationEditing, onDismiss: { Task { await reload() } }) {

@@ -29,6 +29,8 @@ struct CreateBookingPage: View {
 
     var initialBooking: LocalBooking? = nil
     var copyingBooking: LocalBooking? = nil
+    /// 由父级 `NavigationStack` push 进入时不再自建导航栈与关闭按钮，使用系统返回。
+    var usesParentNavigation = false
     var onCreated: (() -> Void)? = nil
 
     @State private var sportType: BookingSportType = .badminton
@@ -78,8 +80,17 @@ struct CreateBookingPage: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
+        Group {
+            if usesParentNavigation {
+                formContent
+            } else {
+                NavigationStack { formContent }
+            }
+        }
+    }
+
+    private var formContent: some View {
+        Form {
                 scheduleSection
                 locationSection
                 participantsSection
@@ -125,8 +136,10 @@ struct CreateBookingPage: View {
                     }
                     .accessibilityIdentifier("booking_finish_input")
                 }
-                ToolbarItem(placement: .topBarLeading) {
-                    ModalCloseButton { dismiss() }
+                if !usesParentNavigation {
+                    ToolbarItem(placement: .topBarLeading) {
+                        ModalCloseButton { dismiss() }
+                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(NSLocalizedString("save", comment: "")) { saveBooking() }
@@ -188,7 +201,6 @@ struct CreateBookingPage: View {
                     namePickerTarget = nil
                 }
             }
-        }
     }
 
     private var navigationTitle: String {

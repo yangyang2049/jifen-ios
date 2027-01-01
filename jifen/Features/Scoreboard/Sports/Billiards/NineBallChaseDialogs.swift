@@ -423,7 +423,7 @@ struct NineBallChaseDialogs {
                         .accessibilityIdentifier("nine_ball_handoff_formula")
                 }
 
-                if preview.accepted, let reward = preview.state.lastFolkReward,
+                if preview.accepted, let reward = preview.state.lastFolkRewardNet,
                    !reward.balls.isEmpty, pending.kind != .handoff {
                     Text(folkRewardLine(reward, winner: pending.player, rules: state.activeFolkRules))
                         .font(.system(size: 13, weight: .semibold))

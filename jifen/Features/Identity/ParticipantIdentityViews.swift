@@ -48,7 +48,7 @@ struct PersonalIdentityTag: View {
             .font(.caption)
             .foregroundStyle(Theme.textSecondary)
             .padding(.horizontal, Theme.sm)
-            .padding(.vertical, 2)
+            .padding(.vertical, Theme.Inset.tight)
             .background(Theme.dialogControlBackground, in: Capsule())
     }
 }
@@ -61,61 +61,113 @@ struct ParticipantAssociatedNamesSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                IdentitySelfAvatar(size: 36)
-                Text(store.currentName).foregroundStyle(Theme.textPrimary)
-                PersonalIdentityTag(text: identityText("self", "我"))
-                Spacer()
-                if store.isGuest { Text(identityText("local", "本机")).font(.caption).foregroundStyle(Theme.textSecondary) }
-            }
-            .padding(Theme.padding).commonDataListCardStyle()
-            // 尚未关联任何名称时，卡片里只剩"关联用过的名称"入口，小标题反而多余。
-            if !store.aliases.isEmpty {
-                HStack {
-                    Text(identityText("associated_names", "已关联本人"))
-                    Spacer()
-                }.font(.subheadline).foregroundStyle(Theme.textSecondary)
-            }
+            // 我的行 →（有关联名称时：小标题 + 计数 + 别名行）→ 关联入口行，全部收进一张卡（对齐鸿蒙 / 安卓）
             VStack(spacing: 0) {
-                ForEach(store.aliases) { alias in
-                    HStack {
-                        Text(alias.name)
-                        if alias.state == .pending {
-                            Text(identityText("pending_alias", "待整理"))
-                                .font(.caption).foregroundStyle(Theme.accentForeground)
-                        } else {
-                            PersonalIdentityTag(text: identityText("self", "我"))
-                        }
-                        Spacer()
-                        if !alias.visibleInPicker { Text(identityText("hidden", "已隐藏")).font(.caption).foregroundStyle(Theme.textSecondary) }
-                        Menu {
-                            if alias.state == .pending {
-                                Button(identityText("activate_alias", "用于选人")) { perform { try store.activate(alias) } }
-                                    .disabled(store.activeCount >= 3)
-                            }
-                            if store.isGuest && alias.state == .active {
-                                Button(identityText("use_local_name", "用作本机名称")) { perform { try store.useAsGuestName(alias) } }
-                            }
-                            Button(identityText(alias.visibleInPicker ? "hide_alias" : "show_alias", alias.visibleInPicker ? "移出快捷选择" : "恢复快捷选择")) {
-                                perform { try store.setVisibility(alias, visible: !alias.visibleInPicker) }
-                            }
-                            Button(identityText("unlink_alias", "解除关联"), role: .destructive) { unlinking = alias }
-                        } label: {
-                            Image(systemName: "ellipsis").frame(width: 44, height: 44)
-                        }.accessibilityLabel(alias.name + identityText("manage_alias", "，管理关联"))
-                    }.padding(.leading, Theme.padding).padding(.trailing, Theme.xs)
-                    Divider()
+                HStack(spacing: 10) {
+                    IdentitySelfAvatar(size: 36)
+                    Text(store.currentName)
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(Theme.textPrimary)
+                        .lineLimit(1)
+                    PersonalIdentityTag(text: identityText("self", "我"))
+                    Spacer(minLength: 0)
+                    if store.isGuest {
+                        Text(identityText("local", "本机"))
+                            .font(.caption)
+                            .foregroundStyle(Theme.textSecondary)
+                    }
                 }
+                .padding(.horizontal, Theme.padding)
+                .frame(minHeight: 68)
+
+                Divider().padding(.horizontal, Theme.padding)
+
+                if !store.aliases.isEmpty {
+                    HStack {
+                        Text(identityText("associated_names", "已关联本人"))
+                            .font(.caption)
+                            .foregroundStyle(Theme.textSecondary)
+                        Spacer()
+                        Text("\(store.aliases.count) / \(ParticipantIdentityRules.maximumActiveAliases)")
+                            .font(.caption)
+                            .foregroundStyle(Theme.textSecondary)
+                            .accessibilityLabel(identityText("alias_limit", "最多关联 3 个名称"))
+                    }
+                    .padding(.horizontal, Theme.padding)
+                    .padding(.top, Theme.spacing)
+                    .padding(.bottom, Theme.Inset.tight)
+
+                    ForEach(store.aliases) { alias in
+                        HStack(spacing: 8) {
+                            Text(alias.name)
+                                .font(.system(size: 16))
+                                .foregroundStyle(Theme.textPrimary)
+                                .lineLimit(1)
+                            if alias.state == .pending {
+                                PendingAliasTag(text: identityText("pending_alias", "待整理"))
+                            } else {
+                                PersonalIdentityTag(text: identityText("self", "我"))
+                            }
+                            Spacer(minLength: 0)
+                            if !alias.visibleInPicker {
+                                Text(identityText("hidden", "已隐藏"))
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.textSecondary)
+                            }
+                            Menu {
+                                if alias.state == .pending {
+                                    Button(identityText("activate_alias", "用于选人")) { perform { try store.activate(alias) } }
+                                        .disabled(store.activeCount >= ParticipantIdentityRules.maximumActiveAliases)
+                                }
+                                if store.isGuest && alias.state == .active {
+                                    Button(identityText("use_local_name", "用作本机名称")) { perform { try store.useAsGuestName(alias) } }
+                                }
+                                Button(identityText(alias.visibleInPicker ? "hide_alias" : "show_alias", alias.visibleInPicker ? "移出快捷选择" : "恢复快捷选择")) {
+                                    perform { try store.setVisibility(alias, visible: !alias.visibleInPicker) }
+                                }
+                                Button(identityText("unlink_alias", "解除关联"), role: .destructive) { unlinking = alias }
+                            } label: {
+                                Image(systemName: "ellipsis")
+                                    .frame(width: 44, height: 44)
+                            }
+                            .accessibilityLabel(alias.name + identityText("manage_alias", "，管理关联"))
+                        }
+                        .padding(.leading, Theme.padding)
+                        .padding(.trailing, Theme.xs)
+                        .frame(minHeight: 52)
+                        Divider().padding(.horizontal, Theme.padding)
+                    }
+                }
+
                 NavigationLink {
                     HistoricalParticipantNamesView()
                 } label: {
-                    Label(identityText("link_history", "关联用过的名称"), systemImage: "link")
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(Theme.padding)
-                }.foregroundStyle(Theme.accentForeground)
-            }.commonDataListCardStyle()
+                    HStack(spacing: 10) {
+                        Image(systemName: "link")
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundStyle(Theme.accentForeground)
+                        Text(identityText("link_history", "关联用过的名称"))
+                            .font(.system(size: 15))
+                            .foregroundStyle(Theme.accentForeground)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.forward")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                    .padding(.leading, Theme.padding)
+                    .padding(.trailing, Theme.spacing)
+                    .frame(height: 52)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .commonDataListCardStyle()
+
             if store.isGuest && !store.aliases.isEmpty {
                 Button(identityText("login_sync", "登录并同步")) { showLogin = true }
-                    .font(.subheadline).foregroundStyle(Theme.accentForeground).frame(maxWidth: .infinity, minHeight: 44)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.accentForeground)
+                    .frame(maxWidth: .infinity, minHeight: 44)
             }
         }
         .confirmationDialog(identityText("unlink_alias", "解除关联"), isPresented: Binding(get: { unlinking != nil }, set: { if !$0 { unlinking = nil } }), titleVisibility: .visible) {
@@ -130,6 +182,20 @@ struct ParticipantAssociatedNamesSection: View {
     }
 
     private func perform(_ action: () throws -> Void) { do { try action() } catch { self.error = UserFacingError.message(for: error) } }
+}
+
+/// 「待整理」琥珀胶囊：对齐鸿蒙 PersonalTag(label, amber: true) / 安卓 IdentityBadge(amber = true)。
+private struct PendingAliasTag: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(Theme.syncStatusPending)
+            .padding(.horizontal, Theme.sm)
+            .padding(.vertical, Theme.Inset.tight)
+            .background(Theme.syncStatusPending.opacity(0.14), in: Capsule())
+    }
 }
 
 struct HistoricalParticipantNamesView: View {

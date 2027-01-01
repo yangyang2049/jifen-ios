@@ -372,7 +372,18 @@ struct GroupMatchEditor: View {
         let revision = store.identityRevision
         let rules = currentRules
         var config = sharedSetup ?? configuredSetup()
-        if let openingCourt { config.doublesOpeningCourt = openingCourt }
+        if let openingCourt {
+            if SportsSetupDraft.usesFourPlayerServeRotation(
+                gameType: detail.group.sport.gameType,
+                isSingles: format == .singles
+            ) {
+                // 网球家族在第二面板确认的是各队首接发。
+                config.team0FirstReceiverSlotIndex = openingCourt.redSwapped ? 2 : 0
+                config.team1FirstReceiverSlotIndex = openingCourt.blueSwapped ? 3 : 1
+            } else {
+                config.doublesOpeningCourt = openingCourt
+            }
+        }
         if sharedSetup != nil { rules.apply(to: &config) }
         do {
             let authRevision = await store.repository.client.authSessionRevision()

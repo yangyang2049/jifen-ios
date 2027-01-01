@@ -18,6 +18,7 @@ func snookerFoulRecordTeam(fouler: MatchSide) -> RecordTeam {
 struct SnookerScoreboardView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(PhoneWatchLinkService.self) private var watchLinkService
+    @Environment(\.scoreboardEntryPresentation) private var entryPresentation
     @Environment(SessionStore.self) private var session
     let initialSetup: SportsSetupResult?
     var initialResumeSessionId: String? = nil
@@ -205,6 +206,8 @@ struct SnookerScoreboardView: View {
 
     private var state: SnookerState { sessionStore.state }
     private var displayedState: SnookerState { terminalFrameHold.value ?? state }
+    /// 入口统一先展示首次使用说明，关闭后才放行开局弹窗。
+    private var entryOpeningPopupsAllowed: Bool { entryPresentation?.openingPopupsAllowed ?? true }
 
     private var linkScoringLocked: Bool {
         watchSessionId != nil
@@ -225,7 +228,10 @@ struct SnookerScoreboardView: View {
         .accessibilityHidden(openingDraft != nil)
         .overlay {
             if let draft = openingDraft {
-                openingPanel(draft)
+                // 入口统一先展示首次使用说明，关闭后再弹随机分组/开球选人。
+                if entryOpeningPopupsAllowed {
+                    openingPanel(draft)
+                }
             } else {
                 Color.clear.allowsHitTesting(false)
                     .registerParticipantSetupOnAppear(recordID: recordID, selections: initialParticipantSelections)
@@ -477,12 +483,18 @@ struct SnookerScoreboardView: View {
 
             if let pair = state.doubles, !state.finished, terminalFrameHold.value == nil,
                pair.choosingBlack || pair.choosingOpeners || correctingShooter {
-                SnookerPlayerOverlay(pair: pair, cancel: {
-                    if correctingShooter { correctingShooter = false } else { _ = undo() }
-                }, select: { command in
-                    correctingShooter = false
-                    send(.doubles(command))
-                }).zIndex(55)
+                SnookerPlayerOverlay(
+                    pair: pair,
+                    currentTurn: state.striker,
+                    sidesSwapped: state.sidesSwapped,
+                    cancel: {
+                        if correctingShooter { correctingShooter = false } else { _ = undo() }
+                    },
+                    select: { command in
+                        correctingShooter = false
+                        send(.doubles(command))
+                    }
+                ).zIndex(55)
             }
             if let titleNotice {
                 ToastView(message: titleNotice)
@@ -584,9 +596,13 @@ struct SnookerScoreboardView: View {
     }
 
     private func snookerDoublesFrameSummary(_ pair: SnookerDoubles) -> some View {
-        let teamHigh = pair.teamHighBreaks ?? [0, 0]
+        // 单局结算卡只展示本局统计；整场累计保存在 personalPoints/highestBreak/teamHighBreaks 供记录落盘。
+        let teamHigh = pair.frameTeamHighBreaks
+        let framePoints = pair.framePoints
+        let frameHighest = pair.frameHighestBreak
+        let orderedTeams = state.sidesSwapped ? [1, 0] : [0, 1]
         return HStack(alignment: .top, spacing: 10) {
-            ForEach(0..<2, id: \.self) { team in
+            ForEach(orderedTeams, id: \.self) { team in
                 let p0 = team * 2
                 let p1 = team * 2 + 1
                 let line: String = if pair.byShot {
@@ -595,8 +611,8 @@ struct SnookerScoreboardView: View {
                         value: "个人得分 {0}/{1} · 团队最高 {2}",
                         comment: ""
                     )
-                    .replacingOccurrences(of: "{0}", with: String(pair.personalPoints[p0]))
-                    .replacingOccurrences(of: "{1}", with: String(pair.personalPoints[p1]))
+                    .replacingOccurrences(of: "{0}", with: String(framePoints[p0]))
+                    .replacingOccurrences(of: "{1}", with: String(framePoints[p1]))
                     .replacingOccurrences(of: "{2}", with: String(teamHigh[team]))
                 } else {
                     NSLocalizedString(
@@ -604,8 +620,8 @@ struct SnookerScoreboardView: View {
                         value: "个人最高 {0}/{1} · 队内 {2}",
                         comment: ""
                     )
-                    .replacingOccurrences(of: "{0}", with: String(pair.highestBreak[p0]))
-                    .replacingOccurrences(of: "{1}", with: String(pair.highestBreak[p1]))
+                    .replacingOccurrences(of: "{0}", with: String(frameHighest[p0]))
+                    .replacingOccurrences(of: "{1}", with: String(frameHighest[p1]))
                     .replacingOccurrences(of: "{2}", with: String(teamHigh[team]))
                 }
                 VStack(alignment: .leading, spacing: 4) {
@@ -622,7 +638,7 @@ struct SnookerScoreboardView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(8)
+                .padding(Theme.sm)
                 .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
         }
@@ -2132,11 +2148,22 @@ private extension Array {
 
 private struct SnookerPlayerOverlay: View {
     let pair: SnookerDoubles
+    let currentTurn: MatchSide
+    let sidesSwapped: Bool
     let cancel: () -> Void
     let select: (SnookerDoublesCommand) -> Void
     @State private var leftSecond: Bool?
     @State private var rightSecond: Bool?
     @State private var blackTeam: Int?
+    @State private var selectedSeat: Int?
+
+    private var orderedTeams: [Int] {
+        sidesSwapped ? [1, 0] : [0, 1]
+    }
+
+    private var effectiveSelectedSeat: Int {
+        selectedSeat ?? pair.seat(currentTurn)
+    }
 
     private var title: String {
         if pair.choosingOpeners {
@@ -2208,27 +2235,33 @@ private struct SnookerPlayerOverlay: View {
                         Text(NSLocalizedString("snooker_deciding_pick_team", value: "选择先打队", comment: ""))
                             .font(.subheadline.weight(.medium))
                         HStack {
-                            Button {
-                                blackTeam = 0
-                            } label: {
-                                Text("\(pair.names[0]) / \(pair.names[1])")
-                                    .lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth: .infinity, minHeight: 40)
-                            }.buttonStyle(.bordered)
-                            Button {
-                                blackTeam = 1
-                            } label: {
-                                Text("\(pair.names[2]) / \(pair.names[3])")
-                                    .lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth: .infinity, minHeight: 40)
-                            }.buttonStyle(.bordered)
+                            ForEach(orderedTeams, id: \.self) { team in
+                                Button {
+                                    blackTeam = team
+                                } label: {
+                                    Text("\(pair.names[team * 2]) / \(pair.names[team * 2 + 1])")
+                                        .lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth: .infinity, minHeight: 40)
+                                }.buttonStyle(.bordered)
+                            }
                         }
                     }
                 } else {
                     ForEach(0..<2, id: \.self) { offset in
                         HStack {
-                            playerButton(offset)
-                            playerButton(offset + 2)
+                            ForEach(orderedTeams, id: \.self) { team in
+                                playerButton(team * 2 + offset)
+                            }
                         }
                     }
+                    Button {
+                        select(.correct(effectiveSelectedSeat))
+                    } label: {
+                        Text(NSLocalizedString("confirm", comment: ""))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.green)
                 }
                 Button(pair.choosingOpeners || pair.choosingBlack ? NSLocalizedString("undo", comment: "") :
                         NSLocalizedString("cancel", comment: ""), action: cancel)
@@ -2241,12 +2274,20 @@ private struct SnookerPlayerOverlay: View {
     }
 
     private func playerButton(_ seat: Int) -> some View {
-        Button {
-            select(pair.choosingBlack ? .chooseBlack(seat) : .correct(seat))
+        let isSelected = !pair.choosingBlack && effectiveSelectedSeat == seat
+        return Button {
+            if pair.choosingBlack {
+                select(.chooseBlack(seat))
+            } else {
+                selectedSeat = seat
+            }
         } label: {
             Text((seat < 2 ? "A" : "B") + String(seat % 2 + 1) + " · " + pair.names[seat])
+                .foregroundStyle(isSelected ? .white : .primary)
                 .lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth: .infinity, minHeight: 36)
-        }.buttonStyle(.bordered)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(isSelected ? .green : Color.secondary.opacity(0.22))
     }
 }
 

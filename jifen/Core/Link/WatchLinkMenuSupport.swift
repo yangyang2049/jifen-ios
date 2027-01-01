@@ -228,7 +228,10 @@ enum WatchCanonicalRecordAdapter {
                 mode: mode, shots: shots, finished: true, earlierCounts: training.earlierCounts
             ))
         } else if let linkedSnapshot {
-            configuration = recordConfiguration(snapshot: linkedSnapshot, gameType: gameType)
+            // 保留投影器写入的项目元数据（射箭赛制/阵容、黑八让球/球让杆等），
+            // 再用快照派生字段覆盖，避免只按快照重建配置时丢字段。
+            configuration = record.projectConfiguration.mapValues(AnyCodable.init)
+                .merging(recordConfiguration(snapshot: linkedSnapshot, gameType: gameType)) { _, latest in latest }
             stateSnapshot = try JSONEncoder().encode(linkedSnapshot)
         } else {
             configuration = record.projectConfiguration.mapValues(AnyCodable.init)
@@ -343,7 +346,42 @@ enum WatchCanonicalRecordAdapter {
         case .football(let state):
             configuration["footballHalfLengthSeconds"] = AnyCodable(state.timer.halfLengthSeconds)
             configuration["showMatchTime"] = AnyCodable(true)
-        case .archery, .eightBall, .basketballTraining:
+        case .archery(let state):
+            let fmt = state.rules.competitionFormat
+            configuration["competitionFormat"] = AnyCodable(fmt.rawValue)
+            configuration[ScoreboardRecordConfiguration.Key.isSingles] = AnyCodable(fmt == .singles)
+            configuration["servingSide"] = AnyCodable(
+                state.openingShooterIsLeft ? MatchSide.left.rawValue : MatchSide.right.rawValue
+            )
+            if let archers = state.archers, archers.count == 4 || archers.count == 6 {
+                let count = archers.count / 2
+                for (index, name) in archers.enumerated() {
+                    configuration["team\(index / count + 1)Player\(index % count + 1)Name"] = AnyCodable(name)
+                }
+            }
+        case .eightBall(let state):
+            let handicapTeam: String = {
+                switch state.handicapBeneficiary {
+                case .left: return "team1"
+                case .right: return "team2"
+                case nil: return "none"
+                }
+            }()
+            configuration["maxSets"] = AnyCodable(state.targetPoints)
+            configuration["targetScore"] = AnyCodable(state.targetPoints)
+            configuration["eightBallHandicapRacks"] = AnyCodable(state.handicapRacks)
+            configuration["eightBallHandicapBeneficiary"] = AnyCodable(handicapTeam)
+            configuration["eightBallBallHandicapBeneficiary"] = AnyCodable(
+                state.ballHandicap?.beneficiary.rawValue ?? "none"
+            )
+            configuration["eightBallBallHandicapMethod"] = AnyCodable(
+                state.ballHandicap?.method.rawValue ?? ""
+            )
+            configuration["eightBallBallHandicapCount"] = AnyCodable(state.ballHandicap?.count ?? 0)
+            configuration["eightBallBallHandicapPicker"] = AnyCodable(
+                state.ballHandicap?.picker?.rawValue ?? ""
+            )
+        case .basketballTraining:
             break
         }
         return configuration

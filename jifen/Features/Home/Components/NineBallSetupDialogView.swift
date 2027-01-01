@@ -24,8 +24,14 @@ enum NineBallShotAccess {
         if let preset { return preset }
         return defaults.bool(forKey: "enabled") ? lastSize() : nil
     }
-    /// Called once on a new folk match; returns nil when the free quota is exhausted.
-    @MainActor static func start(requested: Int?) -> Int? {
+    /// 校验并返回归一化后的逐杆球数，不扣减免费次数；用于握手/开局前预检。
+    @MainActor static func resolve(requested: Int?) -> Int? {
+        let size = requested.flatMap { [4, 6, 9].contains($0) ? $0 : nil }
+        if size != nil, !SessionStore.shared.isVIP, remaining() == 0 { return nil }
+        return size
+    }
+    /// 真正开局时再落盘记忆并扣减免费次数，避免手表握手失败/取消时提前消耗额度。
+    @MainActor @discardableResult static func commit(requested: Int?) -> Int? {
         let size = requested.flatMap { [4, 6, 9].contains($0) ? $0 : nil }
         defaults.set(size != nil, forKey: "enabled")
         if let size {
@@ -1050,16 +1056,15 @@ struct NineBallSetupDialogView: View {
         guard !ParticipantIdentityRules.containsDuplicatePerson(Array(validParticipantSelections.values)) else { error = identityText("already_playing", "你已在其他位置参赛"); return }
         var shotSize: Int?
         if allowsShotTracking, folk.shotBallCount != nil {
-            guard let started = NineBallShotAccess.start(requested: folk.shotBallCount) else {
+            guard let started = NineBallShotAccess.resolve(requested: folk.shotBallCount) else {
                 error = nineBallText("nine_shot_log_trial_message", "开通会员可继续使用逐杆记录。只记分仍可免费开赛。")
                 showShotTrialUpgrade = true
                 shotTrialRemaining = NineBallShotAccess.remaining()
                 return
             }
             shotSize = started
-            shotTrialRemaining = NineBallShotAccess.remaining()
         }
-        let selectedFolkRules: NineBallFolkRules? = isFolk && !choosesBreakerInSetup && !startOnWatch
+        let selectedFolkRules: NineBallFolkRules? = isFolk && !choosesBreakerInSetup
             ? (config.folkRules ?? .disabledDefault).normalized
             : nil
         var result = SportsSetupResult(team1Name: names[0], team2Name: names[1], team3Name: names.count > 2 ? names[2] : nil,
@@ -1113,6 +1118,10 @@ struct NineBallSetupDialogView: View {
         }
         guard !startOnWatch || isSendingSetupToWatch else { return }
         isSendingSetupToWatch = false
+        if allowsShotTracking {
+            _ = NineBallShotAccess.commit(requested: folk.shotBallCount)
+            shotTrialRemaining = NineBallShotAccess.remaining()
+        }
         onConfirm(result)
     }
 }

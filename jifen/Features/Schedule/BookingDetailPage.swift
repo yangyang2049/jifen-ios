@@ -17,6 +17,7 @@ struct BookingDetailPage: View {
     @State private var showDeleteConfirm = false
     @State private var showEditPage = false
     @State private var showCopyPage = false
+    @State private var popDetailAfterCopy = false
     @State private var isStartingBooking = false
 
     var body: some View {
@@ -43,21 +44,30 @@ struct BookingDetailPage: View {
         .toolbar(.hidden, for: .tabBar)
         .onAppear(perform: reload)
         .appAnalyticsScreen(.bookingDetailPage)
-        .sheet(isPresented: $showEditPage) {
+        // 编辑 / 复制预约沿用当前导航栈从右侧 push，与列表、详情保持同一套页面转场。
+        .navigationDestination(isPresented: $showEditPage) {
             if let booking {
-                CreateBookingPage(initialBooking: booking) {
+                CreateBookingPage(initialBooking: booking, usesParentNavigation: true) {
                     reload()
                     onChanged?()
                 }
+                .toolbar(.hidden, for: .tabBar)
             }
         }
-        .sheet(isPresented: $showCopyPage) {
+        .navigationDestination(isPresented: $showCopyPage) {
             if let booking {
-                CreateBookingPage(copyingBooking: booking) {
+                CreateBookingPage(copyingBooking: booking, usesParentNavigation: true) {
                     onChanged?()
-                    dismiss()
+                    popDetailAfterCopy = true
                 }
+                .toolbar(.hidden, for: .tabBar)
             }
+        }
+        .onChange(of: showCopyPage) { _, shown in
+            guard !shown, popDetailAfterCopy else { return }
+            popDetailAfterCopy = false
+            // 复制保存后与原先弹层一致：返回到球局列表，而不是停在旧球局详情。
+            DispatchQueue.main.async { dismiss() }
         }
         .alert(
             NSLocalizedString("schedule_cancel_booking", value: "取消预约", comment: ""),

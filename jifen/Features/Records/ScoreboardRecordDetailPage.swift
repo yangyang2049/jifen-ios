@@ -196,8 +196,9 @@ struct ScoreboardRecordDetailPage: View {
         let pairDoublesModel = PoolDoublesRecordModel(record: record)
         let rabbitModel = PoolRabbitRecordModel(record: record)
         let douniuModel = DouniuSession.recordModel(from: record)
-        return ScrollView {
-            VStack(spacing: 16) {
+        return ScrollViewReader { scrollProxy in
+            ScrollView {
+                VStack(spacing: 16) {
                 overviewCard(record)
                 FootballRecordReport(record: record, share: false)
                 if record.gameType == .snooker { snookerDoublesSummary(record) }
@@ -271,7 +272,14 @@ struct ScoreboardRecordDetailPage: View {
                     case .multiScoreTimeline:
                         if let mahjong = MahjongRecap(record: record) {
                             detailModePicker
-                            MahjongRecapSection(model: mahjong, recap: mode == .recap)
+                            MahjongRecapSection(model: mahjong, recap: mode == .recap, onOpenTimeline: { hand in
+                                mode = .timeline
+                                DispatchQueue.main.async {
+                                    withAnimation(.easeInOut(duration: 0.25)) {
+                                        scrollProxy.scrollTo("mahjong_timeline_hand_\(hand)", anchor: .top)
+                                    }
+                                }
+                            })
                         } else {
                             if let rounds = roundLedger?.rounds, !rounds.isEmpty {
                                 MultiRoundHistoryView(results: rounds)
@@ -291,6 +299,7 @@ struct ScoreboardRecordDetailPage: View {
             .padding()
             .frame(maxWidth: 720)
             .frame(maxWidth: .infinity)
+            }
         }
         // 笔记 sheet 挂详情页顶层：没有笔记卡片时"笔记"按钮也要能弹出菜单。
         .sheet(isPresented: Binding(
@@ -703,28 +712,31 @@ struct ScoreboardRecordDetailPage: View {
     }
 
     private func rankingCard(_ record: ScoreboardRecord, three: ThreeEightMatch?) -> some View {
-        let tiedLeaders = (try? three?.leaders()) ?? []
-        let rankedParticipants = record.displayParticipants.enumerated().sorted {
-            if $0.element.score != $1.element.score {
-                return $0.element.score > $1.element.score
-            }
-            return $0.offset < $1.offset
-        }
+        let standings = RecordStandings.standings(for: record)
+        let isFinishedResult = record.status == .finished && !record.endedEarly && !record.winnerSuppressed
+        let topLeaders = standings.filter { $0.rank == 1 }
+        let singleWinnerSeat: Int? = {
+            guard isFinishedResult else { return nil }
+            if topLeaders.count == 1 { return topLeaders[0].seatIndex }
+            if let identity = record.resolvedWinnerIdentity, case .participant(let index) = identity { return index }
+            return nil
+        }()
+        let threeTiedLeaders = (try? three?.leaders()) ?? []
         return VStack(alignment: .leading, spacing: 10) {
             Label(NSLocalizedString("record_final_ranking", value: "最终排名", comment: ""), systemImage: "list.number").font(.headline)
-            ForEach(Array(rankedParticipants.enumerated()), id: \.element.offset) { rank, entry in
-                let isWinner = record.resolvedWinnerIdentity == .participant(index: entry.offset)
+            ForEach(standings, id: \.seatIndex) { entry in
+                let isWinner = singleWinnerSeat == entry.seatIndex
+                let place = (threeTiedLeaders.count > 1 && threeTiedLeaders.contains(entry.seatIndex)) ? 1 : entry.rank
                 HStack {
-                    let place = tiedLeaders.count > 1 && tiedLeaders.contains(entry.offset) ? 1 : rank + 1
                     Text("\(place)").font(.headline).frame(width: 28)
-                        .accessibilityIdentifier("record_place_\(entry.offset)")
-                    Text(entry.element.name)
+                        .accessibilityIdentifier("record_place_\(entry.seatIndex)")
+                    Text(entry.name)
                     if isWinner {
                         Image(systemName: "trophy.fill")
                             .accessibilityLabel(NSLocalizedString("winner", value: "赢家", comment: ""))
                     }
                     Spacer()
-                    Text("\(entry.element.score)").font(.headline.monospacedDigit())
+                    Text("\(entry.finalScore)").font(.headline.monospacedDigit())
                 }
                 .foregroundStyle(isWinner ? Theme.positiveText : Theme.textPrimary)
                 .padding(.vertical, Theme.xs)
@@ -767,10 +779,23 @@ struct ScoreboardRecordDetailPage: View {
                 }
             }
             if let selectedTab {
+                let competitionFormat = record.mergedProjectConfiguration["competitionFormat"]?.value as? String
                 ScoreTrendChart(
                     tab: selectedTab,
                     leftName: record.team1Name,
-                    rightName: record.team2Name
+                    rightName: record.team2Name,
+                    leftLines: RecordDetailLayoutHelper.segmentNameLines(
+                        gameType: record.gameType,
+                        scoreCoreGameType: record.resolvedScoreCoreGameType,
+                        name: record.team1Name,
+                        competitionFormat: competitionFormat
+                    ),
+                    rightLines: RecordDetailLayoutHelper.segmentNameLines(
+                        gameType: record.gameType,
+                        scoreCoreGameType: record.resolvedScoreCoreGameType,
+                        name: record.team2Name,
+                        competitionFormat: competitionFormat
+                    )
                 )
                 .frame(height: 190)
                 .accessibilityIdentifier("score_trend_chart_\(selectedTab.id)")
@@ -1722,6 +1747,8 @@ private struct ScoreTrendChart: View {
     let tab: ScoreboardRecordTrendTab
     let leftName: String
     let rightName: String
+    var leftLines: [String] = []
+    var rightLines: [String] = []
 
     // Mirrors Android RecordTrendChart colors: home=red, away=blue.
     // 蓝色直接取 systemBlue（浅 #007AFF / 深 #0A84FF），与安卓双值一致，无需手写分支。
@@ -1736,13 +1763,29 @@ private struct ScoreTrendChart: View {
                 draw(team: \.left, color: trendRed, maxScore: maxScore, context: &context, size: size)
                 draw(team: \.right, color: trendBlue, maxScore: maxScore, context: &context, size: size)
             }
-            HStack(spacing: 18) {
-                Label { Text(leftName) } icon: { Image(systemName: "circle.fill").foregroundStyle(trendRed) }
-                Label { Text(rightName) } icon: { Image(systemName: "circle.fill").foregroundStyle(trendBlue) }
+            HStack(spacing: 12) {
+                legendItem(lines: leftLines.isEmpty ? [leftName] : leftLines, color: trendRed)
+                legendItem(lines: rightLines.isEmpty ? [rightName] : rightLines, color: trendBlue)
             }
             .font(.caption)
             .foregroundStyle(Theme.textPrimary)
         }
+    }
+
+    private func legendItem(lines: [String], color: Color) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: "circle.fill")
+                .font(.system(size: 8))
+                .foregroundStyle(color)
+            if lines.count == 2 {
+                Text(lines[0]).lineLimit(1).truncationMode(.tail)
+                Text("/").foregroundStyle(Theme.textSecondary)
+                Text(lines[1]).lineLimit(1).truncationMode(.tail)
+            } else {
+                Text(lines.first ?? "").lineLimit(1).truncationMode(.tail)
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private func draw(team: KeyPath<ScoreboardRecordTrendPoint, Int>, color: Color, maxScore: Int, context: inout GraphicsContext, size: CGSize) {

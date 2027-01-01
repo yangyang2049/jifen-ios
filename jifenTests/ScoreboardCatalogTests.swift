@@ -817,7 +817,7 @@ final class ScoreboardCatalogTests: XCTestCase {
         XCTAssertTrue(GameCatalog.selectableScoreboardGameTypes(localization: "en").contains(.airVolleyball))
     }
 
-    func testExactScoreboardIdentifiersMatchAndroid31Reference() {
+    func testExactScoreboardIdentifiersMatchAndroidReference() {
         let expected: Set<String> = [
             "football", "football_5v5", "football_shooting_training", "basketball", "basketball_training", "three_basketball",
             "volleyball", "air_volleyball", "beach_volleyball",
@@ -826,10 +826,10 @@ final class ScoreboardCatalogTests: XCTestCase {
             "soft_tennis", "padel", "pickleball", "pickleball_doubles",
             "archery_dual", "boxing", "billiards", "eight_ball", "nine_ball",
             "snooker", "guandan", "shengji", "uno", "doudizhu", "foosball",
-            "foosball_doubles", "simple_score", "multi_scoreboard", "douniu"
+            "foosball_doubles", "simple_score", "multi_scoreboard", "douniu", "mahjong"
         ]
 
-        XCTAssertEqual(ScoreCore.GameType.allCases.count, 36)
+        XCTAssertEqual(ScoreCore.GameType.allCases.count, 37)
         XCTAssertEqual(Set(ScoreCore.GameType.allCases.map(\.rawValue)), expected)
     }
 
@@ -2442,6 +2442,19 @@ final class ScoreboardCatalogTests: XCTestCase {
         XCTAssertEqual(viewModel.leftTeam.score, 0)
         XCTAssertTrue(viewModel.undo())
         XCTAssertFalse(viewModel.gameFinished)
+    }
+
+    func testLegacyBoxingStoppageRequiresEvidenceOfMethod() {
+        let partial: [String: Any] = ["winner": "right", "round": 4]
+        let stop = "1700000000000|boxing_stop|right|tko|4"
+        let expected = BoxingOutcome(winner: .right, method: .tko, round: 4)
+        XCTAssertEqual(BoxingResumeState.legacyOutcome(metadata: partial, actions: [stop]), expected)
+        XCTAssertEqual(BoxingResumeState.legacyOutcome(metadata: nil, actions: [stop]), expected)
+        XCTAssertEqual(BoxingResumeState.legacyOutcome(
+            metadata: ["winner": "right", "round": 4, "method": "TKO"], actions: []), expected)
+        XCTAssertNil(BoxingResumeState.legacyOutcome(metadata: partial, actions: []))
+        XCTAssertNil(BoxingResumeState.legacyOutcome(metadata: partial, actions: [stop, "reset"]))
+        XCTAssertNil(BoxingResumeState.legacyOutcome(metadata: ["winner": "left"], actions: [stop]))
     }
 
     func testBoxingStoppagePreservesIdentityAndRound() throws {

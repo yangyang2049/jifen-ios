@@ -168,6 +168,7 @@ final class CommonDataCloudSyncManager {
     private var accountLinkPause: CommonDataAccountLinkPause?
     private var localMutationRevision: UInt64 = 0
     private var scheduledTask: Task<Void, Never>?
+    private var needsInitialPullUserId: String?
     private var cancellables = Set<AnyCancellable>()
     private let retryDelays: [UInt64] = [15, 60, 300]
 
@@ -199,8 +200,10 @@ final class CommonDataCloudSyncManager {
         // never briefly edit or capture the previous account's lineup.
         let switching = userId != nil && state.ownerUserId != nil && state.ownerUserId != userId
         if switching, let userId {
+            needsInitialPullUserId = userId
             replaceLocalDataForAccount(userId, restoringPending: true)
         } else {
+            if userId == nil { needsInitialPullUserId = nil }
             applyingRemote = true
             commonNames.selectRosterOwner(userId, adoptGuest: state.ownerUserId == nil)
             applyingRemote = false
@@ -324,6 +327,7 @@ final class CommonDataCloudSyncManager {
         activeUserId = userID
         activeAuthRevision = authRevision
         pendingAfterFlight = false
+        needsInitialPullUserId = userID
         replaceLocalDataForAccount(userID)
         await pullAndReplace(for: userID)
     }
@@ -336,6 +340,17 @@ final class CommonDataCloudSyncManager {
         guard activeUserId != nil else { return }
         if let lastSyncAt, Date().timeIntervalSince(lastSyncAt) < 5 * 60 { return }
         schedule(reason: "foreground", delaySeconds: 0)
+    }
+
+    /// 常用名 / 队伍名列表每次进入时立即向云端同步，不受前台 5 分钟节流限制，
+    /// 避免刚在另一台设备新增的名字要等节流窗口结束才出现（对齐安卓重进列表即刷新）。
+    func refreshOnPageAppear() {
+        guard activeUserId != nil else { return }
+        if inFlight {
+            pendingAfterFlight = true
+            return
+        }
+        schedule(reason: "page_appear", delaySeconds: 0)
     }
 
     func noteNameUsed(_ name: String, type: NameType) {
@@ -391,7 +406,7 @@ final class CommonDataCloudSyncManager {
             pendingAfterFlight = true
             return
         }
-        if !force, state.ownerUserId != userId {
+        if needsInitialPullUserId == userId || (!force && state.ownerUserId != userId) {
             await pullAndReplace(for: userId)
             return
         }
@@ -443,7 +458,12 @@ final class CommonDataCloudSyncManager {
         inFlight = false
         if pendingAfterFlight {
             pendingAfterFlight = false
-            await syncNow(reason: "followup", force: true)
+            // 换号后不能强制 POST：新账号的第一次同步必须先只读拉取，再合并本地数据。
+            if let nextUser = activeUserId, needsInitialPullUserId == nextUser {
+                await pullAndReplace(for: nextUser)
+            } else {
+                await syncNow(reason: "followup", force: activeUserId == userId)
+            }
         }
     }
 
@@ -474,10 +494,16 @@ final class CommonDataCloudSyncManager {
                 mutationRevision: localMutationRevision
             ) {
                 apply(snapshot, ownerUserId: userId)
+                if needsInitialPullUserId == userId {
+                    needsInitialPullUserId = nil
+                }
                 retryIndex = 0
                 phase = .synced
                 lastError = nil
             } else if requestEpoch.belongsTo(userId: activeUserId, sessionRevision: sessionRevision) {
+                if needsInitialPullUserId == userId {
+                    needsInitialPullUserId = nil
+                }
                 pendingAfterFlight = true
             }
         } catch {
@@ -491,7 +517,11 @@ final class CommonDataCloudSyncManager {
         inFlight = false
         if pendingAfterFlight {
             pendingAfterFlight = false
-            await syncNow(reason: "pull_followup", force: true)
+            if let nextUser = activeUserId, needsInitialPullUserId == nextUser {
+                await pullAndReplace(for: nextUser)
+            } else {
+                await syncNow(reason: "pull_followup", force: activeUserId == userId)
+            }
         }
     }
 

@@ -2,16 +2,13 @@ import SwiftUI
 import UIKit
 
 struct CommonPlacesManagementView: View {
-    @FocusState private var isEditorFocused: Bool
-
     @State private var places: [CommonPlace] = []
     @State private var searchText = ""
     @State private var isEditMode = false
     @State private var selectedIds: Set<UUID> = []
 
-    @State private var showAddSheet = false
-    @State private var showEditSheet = false
-    @State private var showClearConfirm = false
+    @State private var showAddDialog = false
+    @State private var showEditDialog = false
     @State private var showBatchDeleteConfirm = false
 
     @State private var addInput = ""
@@ -39,7 +36,7 @@ struct CommonPlacesManagementView: View {
     }
 
     private var showFloatingAdd: Bool {
-        !isEditMode && !isSearchActive && !showAddSheet && !showEditSheet
+        !isEditMode && !isSearchActive && !showAddDialog && !showEditDialog
     }
 
     private var showsBatchEditBar: Bool {
@@ -67,7 +64,7 @@ struct CommonPlacesManagementView: View {
                         CommonDataFloatingAddButton(
                             title: NSLocalizedString("common_places_add", value: "添加地点", comment: "")
                         ) {
-                            openAddSheet()
+                            openAddDialog()
                         }
                         .padding(.bottom, Theme.spacing)
                     }
@@ -103,7 +100,13 @@ struct CommonPlacesManagementView: View {
             isEnabled: !isEditMode
         )
         .toolbar { toolbarContent }
-        .onAppear(perform: reload)
+        .onAppear {
+            reload()
+            CommonDataCloudSyncManager.shared.refreshOnPageAppear()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .commonPlacesDidChange)) { _ in
+            reload()
+        }
         .onChange(of: isEditMode) { _, editing in
             if !editing {
                 selectedIds.removeAll()
@@ -112,22 +115,7 @@ struct CommonPlacesManagementView: View {
             }
         }
         .alert(
-            NSLocalizedString("common_places_clear", value: "清空地点", comment: ""),
-            isPresented: $showClearConfirm
-        ) {
-            Button(NSLocalizedString("cancel", comment: ""), role: .cancel) {}
-            Button(NSLocalizedString("clear", value: "清空", comment: ""), role: .destructive) {
-                manager.clearAll()
-                trackPlaceForm(action: "clear", result: .success)
-                reload()
-                selectedIds.removeAll()
-                isEditMode = false
-            }
-        } message: {
-            Text(NSLocalizedString("common_places_clear_message", value: "将清空所有常用地点，此操作无法撤销。", comment: ""))
-        }
-        .alert(
-            NSLocalizedString("delete", value: "删除", comment: ""),
+            NSLocalizedString("confirm_delete", value: "确认删除", comment: ""),
             isPresented: $showBatchDeleteConfirm
         ) {
             Button(NSLocalizedString("cancel", comment: ""), role: .cancel) {}
@@ -137,15 +125,15 @@ struct CommonPlacesManagementView: View {
         } message: {
             Text(String.localizedStringWithFormat(NSLocalizedString(
                 "common_places_batch_delete_confirm",
-                value: "确认删除选中的 %d 个地点？",
+                value: "确定删除选中的 %d 项常用地点？",
                 comment: ""
             ), selectedIds.count))
         }
-        .sheet(isPresented: $showAddSheet) {
-            addSheet
+        .fullScreenCover(isPresented: $showAddDialog) {
+            addDialogCover
         }
-        .sheet(isPresented: $showEditSheet) {
-            editSheet
+        .fullScreenCover(isPresented: $showEditDialog) {
+            editDialogCover
         }
     }
 
@@ -158,64 +146,52 @@ struct CommonPlacesManagementView: View {
                 }
                 .foregroundColor(Theme.accentForeground)
             } else if !places.isEmpty {
-                Menu {
-                    Button {
-                        isEditMode = true
-                    } label: {
-                        Label(NSLocalizedString("edit", comment: ""), systemImage: "pencil")
-                    }
-                    .disabled(filteredPlaces.isEmpty)
-                    Button(role: .destructive) {
-                        showClearConfirm = true
-                    } label: {
-                        Label {
-                            Text(NSLocalizedString("common_places_clear", value: "清空地点", comment: ""))
-                        } icon: {
-                            destructiveTrashMenuIcon
-                        }
-                    }
+                Button {
+                    isEditMode = true
                 } label: {
-                    Image(systemName: "ellipsis")
+                    Image(systemName: "pencil")
                 }
+                .foregroundColor(Theme.accentForeground)
+                .accessibilityLabel(NSLocalizedString("edit", comment: ""))
             }
         }
     }
 
-    /// Keep the destructive menu icon red instead of inheriting the app's green tint.
-    private var destructiveTrashMenuIcon: Image {
-        guard let image = UIImage(systemName: "trash")?
-            .withTintColor(.systemRed, renderingMode: .alwaysOriginal) else {
-            return Image(systemName: "trash")
-        }
-        return Image(uiImage: image)
-    }
-
     private var emptyState: some View {
-        VStack(spacing: Theme.md) {
+        VStack(spacing: 12) {
             Spacer()
-            Image(systemName: "mappin.and.ellipse")
-                .font(.system(size: 44))
-                .foregroundColor(Theme.accentForeground)
+            EmptyStateCourtIcon(size: 52)
             Text(places.isEmpty
                  ? NSLocalizedString("common_places_no_records", value: "暂无常用地点", comment: "")
                  : NSLocalizedString("common_places_no_search_results", value: "无搜索结果", comment: ""))
-                .font(.system(size: 15))
-                .foregroundColor(Theme.textSecondary)
+                .font(.system(size: 14))
+                .foregroundStyle(Theme.textSecondary)
             if places.isEmpty && !isEditMode {
-                Text(NSLocalizedString(
-                    "common_places_usage_desc",
-                    value: "预约球局中输入的地点会自动保存在这里，下次可以快速选择。",
-                    comment: ""
-                ))
-                .font(.system(size: 13))
-                .foregroundColor(Theme.textSecondary)
-                .multilineTextAlignment(.center)
+                CommonDataUsageCard(
+                    title: NSLocalizedString("common_places_usage_title", value: "如何使用", comment: ""),
+                    lines: [
+                        NSLocalizedString(
+                            "common_places_usage_desc1",
+                            value: "• 预约球局中输入的地点会自动保存",
+                            comment: ""
+                        ),
+                        NSLocalizedString(
+                            "common_places_usage_desc2",
+                            value: "• 点击活动地点旁的 > 按钮可快速选择",
+                            comment: ""
+                        ),
+                        NSLocalizedString(
+                            "common_places_usage_desc3",
+                            value: "• 使用次数越多的地点会排在越前面",
+                            comment: ""
+                        )
+                    ]
+                )
                 .padding(.horizontal, Theme.lg)
             }
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(Theme.lg)
     }
 
     private var placesList: some View {
@@ -226,7 +202,7 @@ struct CommonPlacesManagementView: View {
                 }
             }
             .padding(.horizontal, Theme.md)
-            .padding(.top, Theme.sm)
+            .padding(.top, Theme.md)
             // 悬浮按钮会盖住列表底部，留出可滚动穿透的余量
             .padding(.bottom, showFloatingAdd ? 88 : Theme.md)
         }
@@ -246,158 +222,99 @@ struct CommonPlacesManagementView: View {
                 .buttonStyle(.plain)
             }
 
-            Button {
-                if isEditMode {
-                    toggleSelection(place.id)
-                } else {
-                    openEditSheet(place)
-                }
-            } label: {
-                Text(place.name)
-                    .font(.system(size: 17, weight: .medium))
-                    .foregroundColor(Theme.textPrimary)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.leading, isEditMode ? 8 : 16)
-                    .padding(.trailing, Theme.sm)
-                    .padding(.vertical, 14)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            if isEditMode {
+            HStack(spacing: 0) {
                 Button {
-                    openEditSheet(place)
+                    if isEditMode {
+                        toggleSelection(place.id)
+                    } else {
+                        openEditDialog(place)
+                    }
                 } label: {
-                    Image(systemName: "pencil")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundColor(Theme.accentForeground)
-                        .frame(width: 40, height: 40)
+                    Text(place.name)
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundColor(Theme.textPrimary)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, Theme.padding)
+                        .padding(.trailing, isEditMode ? Theme.sm : Theme.padding)
+                        .padding(.vertical, Theme.padding)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .padding(.trailing, Theme.xs)
+
+                if isEditMode {
+                    Button {
+                        openEditDialog(place)
+                    } label: {
+                        Image(systemName: "pencil")
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundColor(Theme.accentForeground)
+                            .frame(width: 40, height: 40)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.trailing, Theme.xs)
+                }
             }
+            .commonDataListCardStyle()
         }
-        .commonDataListCardStyle()
     }
 
-    private var addSheet: some View {
-        NavigationStack {
-            ZStack {
-                Theme.dialogSurfaceBackground.ignoresSafeArea()
-                VStack(spacing: 16) {
-                    ZStack(alignment: .topLeading) {
-                        TextEditor(text: $addInput)
-                            .font(.system(size: 16))
-                            .foregroundColor(Theme.textPrimary)
-                            .tint(Theme.accentColor)
-                            .focused($isEditorFocused)
-                            .padding(Theme.sm)
-                            .frame(minHeight: 160)
-                            .scrollContentBackground(.hidden)
-                            .background(Theme.dialogControlBackground)
-                            .cornerRadius(Theme.cornerRadius)
-
-                        if addInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            Text(NSLocalizedString(
-                                "common_places_batch_hint",
-                                value: "每行一个地点，或用逗号分隔",
-                                comment: ""
-                            ))
-                            .font(.system(size: 14))
-                            .foregroundColor(Theme.helperText)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, Theme.padding)
-                            .allowsHitTesting(false)
-                        }
-                    }
+    private var addDialogCover: some View {
+        ZStack {
+            CenteredSetupDialogContainer(onBackdropTap: closeAddDialog) { _ in
+                CommonDataEntryDialog(
+                    title: NSLocalizedString("common_places_add", value: "添加地点", comment: ""),
+                    text: $addInput,
+                    placeholder: NSLocalizedString(
+                        "common_places_batch_hint",
+                        value: "可输入一个或多个地点：每行一个，或用逗号分隔",
+                        comment: ""
+                    ),
+                    multiline: true,
+                    confirmTitle: NSLocalizedString("common_places_add", value: "添加地点", comment: ""),
+                    inputIdentifier: "common_places_add_input",
+                    confirmIdentifier: "common_places_add_confirm",
+                    onCancel: closeAddDialog,
+                    onConfirm: submitAddAndContinue
+                )
+            }
+            if showToast {
+                VStack {
                     Spacer()
+                    ToastView(message: toastMessage)
+                        .padding(.bottom, 64)
                 }
-                .padding(Theme.padding)
-
-                // 添加后 sheet 保持打开，Toast 需渲染在 sheet 内才可见
-                // （对齐安卓：系统 Toast 覆盖在弹窗之上）
-                if showToast {
-                    VStack {
-                        Spacer()
-                        ToastView(message: toastMessage)
-                            .transition(.opacity)
-                            .padding(.bottom, Theme.padding)
-                    }
-                    .allowsHitTesting(false)
-                }
-            }
-            .navigationTitle(NSLocalizedString("common_places_add", value: "添加地点", comment: ""))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    ModalCloseButton {
-                        closeAddSheet()
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(NSLocalizedString("add", value: "添加", comment: "")) {
-                        submitAddAndContinue()
-                    }
-                }
-            }
-            .onAppear {
-                // 等 sheet 呈现动画（约 0.5s）完成后再聚焦，过早赋值会被动画吞掉
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) {
-                    isEditorFocused = true
-                }
+                .allowsHitTesting(false)
             }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .presentationBackground(.clear)
     }
 
-    private var editSheet: some View {
-        NavigationStack {
-            ZStack {
-                Theme.dialogSurfaceBackground.ignoresSafeArea()
-                VStack(spacing: 16) {
-                    TextField(
-                        "",
-                        text: $editInput,
-                        prompt: Text(NSLocalizedString("common_places_placeholder", value: "输入地点", comment: ""))
-                            .foregroundColor(Theme.helperText)
-                    )
-                    .font(.system(size: 16))
-                    .foregroundColor(Theme.textPrimary)
-                    .tint(Theme.accentColor)
-                    .focused($isEditorFocused)
-                    .padding(.horizontal, Theme.spacing)
-                    .padding(.vertical, Theme.spacing)
-                    .background(Theme.dialogControlBackground)
-                    .cornerRadius(Theme.cornerRadius)
+    private var editDialogCover: some View {
+        ZStack {
+            CenteredSetupDialogContainer(onBackdropTap: closeEditDialog) { _ in
+                CommonDataEntryDialog(
+                    title: NSLocalizedString("common_places_edit_title", value: "编辑地点", comment: ""),
+                    text: $editInput,
+                    placeholder: NSLocalizedString("common_places_placeholder", value: "请输入地点", comment: ""),
+                    multiline: false,
+                    confirmTitle: NSLocalizedString("confirm", value: "确认", comment: ""),
+                    inputIdentifier: "common_places_edit_input",
+                    confirmIdentifier: "common_places_edit_confirm",
+                    onCancel: closeEditDialog,
+                    onConfirm: submitEdit
+                )
+            }
+            if showToast {
+                VStack {
                     Spacer()
+                    ToastView(message: toastMessage)
+                        .padding(.bottom, 64)
                 }
-                .padding(Theme.padding)
-            }
-            .navigationTitle(NSLocalizedString("common_places_edit_title", value: "编辑地点", comment: ""))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    ModalCloseButton {
-                        closeEditSheet()
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(NSLocalizedString("save", value: "保存", comment: "")) {
-                        submitEdit()
-                    }
-                }
-            }
-            .onAppear {
-                // 等 sheet 呈现动画（约 0.5s）完成后再聚焦，过早赋值会被动画吞掉
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) {
-                    isEditorFocused = true
-                }
+                .allowsHitTesting(false)
             }
         }
-        .presentationDetents([.medium])
-        .presentationDragIndicator(.visible)
+        .presentationBackground(.clear)
     }
 
     private func reload() {
@@ -408,21 +325,20 @@ struct CommonPlacesManagementView: View {
         }
     }
 
-    private func openAddSheet() {
+    private func openAddDialog() {
         addInput = ""
-        showAddSheet = true
+        showAddDialog = true
     }
 
-    private func closeAddSheet() {
-        isEditorFocused = false
-        showAddSheet = false
+    private func closeAddDialog() {
+        showAddDialog = false
         addInput = ""
     }
 
     private func submitAddAndContinue() {
         let values = CommonNamesBatchParser.parse(addInput)
         guard !values.isEmpty else {
-            showMessage(NSLocalizedString("common_places_batch_empty", value: "请输入至少一个有效地点", comment: ""))
+            showMessage(NSLocalizedString("common_places_batch_empty", value: "请输入至少一个地点", comment: ""))
             return
         }
         let result = manager.addPlacesBatch(values)
@@ -435,25 +351,24 @@ struct CommonPlacesManagementView: View {
         reload()
         addInput = ""
         if result.added == 1 && result.skipped == 0 {
-            showMessage(NSLocalizedString("common_places_added", value: "已添加", comment: ""))
+            showMessage(NSLocalizedString("common_places_added", value: "添加成功", comment: ""))
         } else {
             showMessage(String(format: NSLocalizedString(
                 "common_places_batch_result",
-                value: "已添加 %d 个，跳过 %d 个",
+                value: "已添加 %d 条，跳过 %d 条重复",
                 comment: ""
             ), result.added, result.skipped))
         }
     }
 
-    private func openEditSheet(_ place: CommonPlace) {
+    private func openEditDialog(_ place: CommonPlace) {
         editingPlace = place
         editInput = place.name
-        showEditSheet = true
+        showEditDialog = true
     }
 
-    private func closeEditSheet() {
-        isEditorFocused = false
-        showEditSheet = false
+    private func closeEditDialog() {
+        showEditDialog = false
         editingPlace = nil
         editInput = ""
     }
@@ -464,7 +379,7 @@ struct CommonPlacesManagementView: View {
             try manager.updatePlace(id: editingPlace.id, name: editInput)
             trackPlaceForm(action: "update", result: .success)
             reload()
-            closeEditSheet()
+            closeEditDialog()
             showMessage(NSLocalizedString("common_places_updated", value: "已更新", comment: ""))
         } catch CommonPlacesError.emptyName {
             trackPlaceForm(action: "update", result: .failed)
@@ -474,7 +389,7 @@ struct CommonPlacesManagementView: View {
             showMessage(NSLocalizedString("common_places_already_exists", value: "该地点已存在", comment: ""))
         } catch {
             trackPlaceForm(action: "update", result: .failed)
-            showMessage(NSLocalizedString("common_places_save_failed", value: "保存失败", comment: ""))
+            showMessage(NSLocalizedString("common_places_update_failed", value: "更新失败", comment: ""))
         }
     }
 
@@ -513,7 +428,7 @@ struct CommonPlacesManagementView: View {
         if wasSelectAll {
             isEditMode = false
         }
-        showMessage(NSLocalizedString("common_places_deleted", value: "已删除", comment: ""))
+        showMessage(NSLocalizedString("common_places_deleted", value: "删除成功", comment: ""))
     }
 
     private func trackPlaceForm(action: String, result: AnalyticsResult) {

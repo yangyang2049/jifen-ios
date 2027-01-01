@@ -169,6 +169,9 @@ final class BasketballSessionStore {
         if restoredContext.basketballClockTicks == nil {
             restoredContext.basketballClockTicks = Self.countClockTicks(in: session.events)
         }
+        if let gaps = restoredContext.backgroundGaps, !gaps.isEmpty {
+            PlaySessionTracker.shared.restoreBackgroundGaps(recordID: session.sessionId.uuidString, gaps: gaps)
+        }
         recordContext = restoredContext
         basketballClockStarted = restoredClockStarted
     }
@@ -301,9 +304,8 @@ final class BasketballSessionStore {
         }
         if !intent.isBasketballClockTick {
             append(intent: intent, at: now, state: session.state)
-        } else if mainClockExpired, let boundary = Self.recordPeriodBoundary(at: now, state: session.state) {
-            recordContext.detailedActions.append(boundary)
-            recordContext.actionCount = recordContext.detailedActions.count
+        } else if mainClockExpired {
+            appendPeriodBoundary(at: now)
         }
         synchronizeParticipants(for: session.state)
         return true
@@ -350,12 +352,8 @@ final class BasketballSessionStore {
         }
         if preservesTiming {
             recordContext.basketballClockTicks = clockTicksBeforeUndo
-            if (state.periodEnded || state.finished), let boundaryAt = latestPeriodBoundary?.epochMilliseconds,
-               !recordContext.detailedActions.contains(where: {
-                   $0.operationCode == "basketball_period_end" && $0.epochMilliseconds == boundaryAt
-               }), let boundary = Self.recordPeriodBoundary(at: boundaryAt, state: state) {
-                recordContext.detailedActions.append(boundary)
-                recordContext.actionCount = recordContext.detailedActions.count
+            if (state.periodEnded || state.finished), let boundaryAt = latestPeriodBoundary?.epochMilliseconds {
+                appendPeriodBoundary(at: boundaryAt)
             }
         } else if recordContext.basketballClockTicks == nil {
             recordContext.basketballClockTicks = Self.countClockTicks(in: session.events)
@@ -530,64 +528,120 @@ final class BasketballSessionStore {
     }
 
     private func append(intent: BasketballMatchIntent, at milliseconds: Int64, state: BasketballMatchState) {
-        guard let action = Self.detailedAction(intent: intent, at: milliseconds, state: state) else {
+        let overtimeCount = Self.completedOvertimeTransitions(in: recordContext.detailedActions)
+        guard let action = Self.detailedAction(
+            intent: intent,
+            at: milliseconds,
+            state: state,
+            priorOvertimeTransitions: overtimeCount
+        ) else {
             return
         }
         recordContext.detailedActions.append(action)
         recordContext.actionCount = recordContext.detailedActions.count
     }
 
+    private static func completedOvertimeTransitions(in actions: [DetailedScoreAction]) -> Int {
+        var count = 0
+        for action in actions {
+            if action.type == .reset {
+                count = 0
+            } else if action.type == .periodFinished, action.operationCode == "overtime" {
+                count += 1
+            }
+        }
+        return count
+    }
+
     private static func detailedAction(
         intent: BasketballMatchIntent,
         at milliseconds: Int64,
-        state: BasketballMatchState
+        state: BasketballMatchState,
+        priorOvertimeTransitions: Int
     ) -> DetailedScoreAction? {
         let action: DetailedScoreAction
         let gameTimeSeconds = state.gameTimeSeconds
+        // 节次字段被夹在 1...4；加时赛按进入加时次数记为 5（OT1）、6（OT2）…，复盘可独立成节。
+        let periodNumber: Int = state.isOvertime
+            ? (4 + max(1, priorOvertimeTransitions))
+            : state.currentPeriod
         switch intent {
         case .addPoints(let side, let points, _):
-            action = .init(type: .scoreChanged, epochMilliseconds: milliseconds, team: side == .left ? .team1 : .team2, scores: [state.leftScore, state.rightScore], periodNumber: state.currentPeriod, gameTimeSeconds: gameTimeSeconds, scoreChange: points, operationCode: "basketball_score_\(points)")
+            action = .init(type: .scoreChanged, epochMilliseconds: milliseconds, team: side == .left ? .team1 : .team2, scores: [state.leftScore, state.rightScore], periodNumber: periodNumber, gameTimeSeconds: gameTimeSeconds, scoreChange: points, operationCode: "basketball_score_\(points)")
         case .adjustScore(let side, let delta):
-            action = .init(type: .scoreChanged, epochMilliseconds: milliseconds, team: side == .left ? .team1 : .team2, scores: [state.leftScore, state.rightScore], periodNumber: state.currentPeriod, gameTimeSeconds: gameTimeSeconds, scoreChange: delta, operationCode: "score_adjust")
+            action = .init(type: .scoreChanged, epochMilliseconds: milliseconds, team: side == .left ? .team1 : .team2, scores: [state.leftScore, state.rightScore], periodNumber: periodNumber, gameTimeSeconds: gameTimeSeconds, scoreChange: delta, operationCode: "score_adjust")
         case .addFoul(let side), .removeFoul(let side):
-            action = .init(type: .foul, epochMilliseconds: milliseconds, team: side == .left ? .team1 : .team2, scores: [state.leftScore, state.rightScore], periodNumber: state.currentPeriod, gameTimeSeconds: gameTimeSeconds, operationCode: String(describing: intent))
+            action = .init(type: .foul, epochMilliseconds: milliseconds, team: side == .left ? .team1 : .team2, scores: [state.leftScore, state.rightScore], periodNumber: periodNumber, gameTimeSeconds: gameTimeSeconds, operationCode: String(describing: intent))
         case .useTimeout(let side):
-            action = .init(type: .timeout, epochMilliseconds: milliseconds, team: side == .left ? .team1 : .team2, scores: [state.leftScore, state.rightScore], periodNumber: state.currentPeriod, gameTimeSeconds: gameTimeSeconds, operationCode: "timeout")
+            action = .init(type: .timeout, epochMilliseconds: milliseconds, team: side == .left ? .team1 : .team2, scores: [state.leftScore, state.rightScore], periodNumber: periodNumber, gameTimeSeconds: gameTimeSeconds, operationCode: "timeout")
         case .endTimeout:
-            action = .init(type: .timeout, epochMilliseconds: milliseconds, scores: [state.leftScore, state.rightScore], periodNumber: state.currentPeriod, gameTimeSeconds: gameTimeSeconds, operationCode: "timeout_end")
+            action = .init(type: .timeout, epochMilliseconds: milliseconds, scores: [state.leftScore, state.rightScore], periodNumber: periodNumber, gameTimeSeconds: gameTimeSeconds, operationCode: "timeout_end")
         case .advanceToNextPeriod, .enterOvertime:
-            action = .init(type: .periodFinished, epochMilliseconds: milliseconds, scores: [state.leftScore, state.rightScore], periodNumber: max(1, state.currentPeriod - (state.isOvertime ? 0 : 1)), gameTimeSeconds: gameTimeSeconds, operationCode: state.isOvertime ? "overtime" : "period_finished")
+            // 记录“刚结束的一节”：Q4 -> OT1 记第 4 节结束，OT1 -> OT2 记第 5 节结束。
+            let finishedPeriod: Int = state.isOvertime
+                ? (4 + priorOvertimeTransitions)
+                : max(1, state.currentPeriod - 1)
+            action = .init(type: .periodFinished, epochMilliseconds: milliseconds, scores: [state.leftScore, state.rightScore], periodNumber: finishedPeriod, gameTimeSeconds: gameTimeSeconds, operationCode: state.isOvertime ? "overtime" : "period_finished")
         case .exchangeSides:
-            action = .init(type: .sideChanged, epochMilliseconds: milliseconds, scores: [state.leftScore, state.rightScore], periodNumber: state.currentPeriod, gameTimeSeconds: gameTimeSeconds, operationCode: "exchange_sides")
+            action = .init(type: .sideChanged, epochMilliseconds: milliseconds, scores: [state.leftScore, state.rightScore], periodNumber: periodNumber, gameTimeSeconds: gameTimeSeconds, operationCode: "exchange_sides")
         case .reset:
-            action = .init(type: .reset, epochMilliseconds: milliseconds, scores: [state.leftScore, state.rightScore], periodNumber: state.currentPeriod, gameTimeSeconds: gameTimeSeconds, operationCode: "reset")
+            action = .init(type: .reset, epochMilliseconds: milliseconds, scores: [state.leftScore, state.rightScore], periodNumber: periodNumber, gameTimeSeconds: gameTimeSeconds, operationCode: "reset")
         case .finish:
-            action = .init(type: .matchFinished, epochMilliseconds: milliseconds, scores: [state.leftScore, state.rightScore], periodNumber: state.currentPeriod, gameTimeSeconds: gameTimeSeconds, winner: state.leftScore == state.rightScore ? nil : (state.leftScore > state.rightScore ? .team1 : .team2), operationCode: "finish")
+            action = .init(type: .matchFinished, epochMilliseconds: milliseconds, scores: [state.leftScore, state.rightScore], periodNumber: periodNumber, gameTimeSeconds: gameTimeSeconds, winner: state.leftScore == state.rightScore ? nil : (state.leftScore > state.rightScore ? .team1 : .team2), operationCode: "finish")
         case .tickClock, .advanceClock, .tickTimeout, .setTiming:
             return nil
         default:
-            action = .init(type: .stateChanged, epochMilliseconds: milliseconds, scores: [state.leftScore, state.rightScore], periodNumber: state.currentPeriod, gameTimeSeconds: gameTimeSeconds, operationCode: String(describing: intent))
+            action = .init(type: .stateChanged, epochMilliseconds: milliseconds, scores: [state.leftScore, state.rightScore], periodNumber: periodNumber, gameTimeSeconds: gameTimeSeconds, operationCode: String(describing: intent))
         }
         return action
     }
 
-    private static func recordPeriodBoundary(at milliseconds: Int64, state: BasketballMatchState) -> DetailedScoreAction? {
+    private func appendPeriodBoundary(at milliseconds: Int64) {
+        let overtimeCount = Self.completedOvertimeTransitions(in: recordContext.detailedActions)
+        guard let boundary = Self.recordPeriodBoundary(
+            at: milliseconds, state: state, priorOvertimeTransitions: overtimeCount
+        ), !recordContext.detailedActions.contains(where: {
+            $0.operationCode == "basketball_period_end" && $0.epochMilliseconds == milliseconds
+                && $0.periodNumber == boundary.periodNumber
+        }) else { return }
+        recordContext.detailedActions.append(boundary)
+        recordContext.actionCount = recordContext.detailedActions.count
+    }
+
+    private static func recordPeriodBoundary(
+        at milliseconds: Int64,
+        state: BasketballMatchState,
+        priorOvertimeTransitions: Int
+    ) -> DetailedScoreAction? {
         guard state.gameMode == .fiveVFive else { return nil }
+        let periodNumber = state.isOvertime ? (4 + max(1, priorOvertimeTransitions)) : state.currentPeriod
         return .init(type: .stateChanged, epochMilliseconds: milliseconds,
-                     scores: [state.leftScore, state.rightScore], periodNumber: state.isOvertime ? 5 : state.currentPeriod,
+                     scores: [state.leftScore, state.rightScore], periodNumber: periodNumber,
                      operationCode: "basketball_period_end")
     }
 
     private func rebuildRecordContext(from events: [BasketballMatchEvent]) {
         let presentationFlags = recordContext.presentationFlags
-        let actions = events.compactMap { event -> DetailedScoreAction? in
+        var actions: [DetailedScoreAction] = []
+        var overtimeCount = 0
+        for event in events {
             guard case .stateChanged(let at, let intent, let before, let after) = event else {
-                return nil
+                continue
             }
-            if Self.mainClockExpires(from: before, with: intent), let boundary = Self.recordPeriodBoundary(at: at, state: after) {
-                return boundary
+            let action: DetailedScoreAction?
+            if Self.mainClockExpires(from: before, with: intent) {
+                action = Self.recordPeriodBoundary(at: at, state: after, priorOvertimeTransitions: overtimeCount)
+            } else {
+                action = Self.detailedAction(intent: intent, at: at, state: after, priorOvertimeTransitions: overtimeCount)
             }
-            return Self.detailedAction(intent: intent, at: at, state: after)
+            if let action {
+                actions.append(action)
+                if action.type == .reset {
+                    overtimeCount = 0
+                } else if action.type == .periodFinished, action.operationCode == "overtime" {
+                    overtimeCount += 1
+                }
+            }
         }
         recordContext = ScoreSessionRecordContext(
             detailedActions: actions,
@@ -652,7 +706,8 @@ final class BasketballSessionStore {
     ) {
         // 协同房间的真相在服务端；本机不生成草稿或重复记录。
         if collaborativeMode || suppressPersistence { completion?(true); return }
-        let context = recordContext
+        var context = recordContext
+        context.captureBackgroundGaps(for: sessionId)
         machine.setResumeAuxiliaryPayload(context.encoded)
         let bundle = machine.resumeBundle()
         let pending = persistenceTask

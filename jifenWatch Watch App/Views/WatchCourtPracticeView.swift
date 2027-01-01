@@ -195,6 +195,7 @@ struct WatchCourtPracticeView: View {
             .watchScoreboardGestures(
                 suppressTapAfterLongPress: $suppressTapAfterLongPress,
                 enabled: !showDuelMenu && !confirmFinish && !confirmReset,
+                dragSuppressionThreshold: WatchScoreboardGestureGuard.basketballTrainingDragSuppressionThreshold,
                 onMenu: { showDuelMenu = true },
                 onUndo: { play(DouniuRules.undo(state: state)) },
                 onExit: { dismiss() }

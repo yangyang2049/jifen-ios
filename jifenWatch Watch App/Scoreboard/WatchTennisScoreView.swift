@@ -260,7 +260,17 @@ struct WatchTennisScoreView: View {
                     onReset: {
                         guard !scoringLocked else { return }
                         showMenu = false
-                        confirmation = linkedSessionId == nil ? .reset : .finish
+                        if linkedSessionId == nil {
+                            confirmation = .reset
+                        } else if canPlayAgain {
+                            playAgain()
+                        } else if !store.state.finished {
+                            linkService.lastLinkErrorMessage = NSLocalizedString(
+                                "linked_score_reset_unavailable",
+                                value: "While linked scoring is active, finish the current match before starting a new one.",
+                                comment: "Live linked matches cannot be reset"
+                            )
+                        }
                     },
                     extraActions: linkedMenuActions
                 )

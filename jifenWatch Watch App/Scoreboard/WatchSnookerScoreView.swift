@@ -188,6 +188,9 @@ struct WatchSnookerScoreView: View {
             }
             .ignoresSafeArea()
             .disabled(!interactionsEnabled)
+            if showsProgressBadge {
+                snookerProgressBadge
+            }
             if showMenu {
                 WatchScoreboardMenuOverlay(
                     onDismiss: { showMenu = false },
@@ -224,9 +227,6 @@ struct WatchSnookerScoreView: View {
             }
             if !state.finished, state.frameCompletePending {
                 snookerNextFramePanel
-            }
-            if state.maxFrames > 1 {
-                snookerProgressBadge
             }
             finishLayer
             if let confirmation {
@@ -266,6 +266,13 @@ struct WatchSnookerScoreView: View {
     }
 
     /// 多局赛制顶部进度徽标：统一为 `{当前局}/{总局}`（对齐鸿蒙 watch_snooker_progress）。
+    /// 任意弹层/菜单/确认框出现时隐藏，且绘制在弹层下方，避免遮挡操作。
+    private var showsProgressBadge: Bool {
+        guard state.maxFrames > 1, !showMenu, scoringSide == nil, pendingFoul == nil,
+              !showFrameSettlement, confirmation == nil, !state.finished else { return false }
+        return !state.frameCompletePending && !showFinishedOverlay
+    }
+
     private var snookerProgressBadge: some View {
         GeometryReader { proxy in
             Text(String(

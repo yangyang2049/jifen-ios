@@ -438,9 +438,7 @@ final class WatchResumeSessionStore {
                 score
             )
         case (.tennis(let isDoubles, let bundle, _), .tennis(let state)):
-            let score = state.rules.setScoringMode == .tiebreakOnly
-                ? "\(state.leftPoints) : \(state.rightPoints)"
-                : "\(state.leftSets) - \(state.rightSets)"
+            let score = WatchBoardBindings.tennisScoreLine(for: state)
             updated = (
                 .tennis(
                     isDoubles: isDoubles,

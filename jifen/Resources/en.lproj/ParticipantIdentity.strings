@@ -61,3 +61,4 @@
 "local_data_cloud_restore_hint" = "Cloud records for the signed-in account will reappear after the next sync.";
 "sync_record_too_large" = "Some records are too large and are saved on this device. Other records will continue syncing.";
 "sync_record_rejected" = "Some records cannot be uploaded yet and are saved on this device. Edit them and retry syncing.";
+"alias_limit" = "Up to 3 linked names";

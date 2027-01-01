@@ -118,7 +118,9 @@ struct TennisScoreboardView: View {
             rightName: right,
             rules: rules,
             openingServer: opening,
-            doublesPlayerNames: doublesNames
+            doublesPlayerNames: doublesNames,
+            team0FirstReceiverSlotIndex: setup?.team0FirstReceiverSlotIndex,
+            team1FirstReceiverSlotIndex: setup?.team1FirstReceiverSlotIndex
         )
         if isDoubles {
             tennisState.leftName = tennisState.doublesTeamDisplayName(for: .left)
@@ -1398,11 +1400,15 @@ struct TennisScoreboardView: View {
                     isServer: serverSlot == slot
                 )
             }
+            // order 使用身份槽位（0/2 队 0，1/3 队 1），teamID 跟随逻辑队伍（换边时左右半场互换），
+            // 与 RallyReceiverIndicator 与 DisplayDoublesCourtSurface 的按队过滤口径保持一致。
+            let leftTeamID = leftSide == .left ? "team_0" : "team_1"
+            let rightTeamID = rightSide == .left ? "team_0" : "team_1"
             displayPlayers = [
-                player("left_top", leftSlots.top, "team_0", "top", 0),
-                player("right_top", rightSlots.top, "team_1", "top", 1),
-                player("left_bottom", leftSlots.bottom, "team_0", "bottom", 2),
-                player("right_bottom", rightSlots.bottom, "team_1", "bottom", 3)
+                player("left_top", leftSlots.top, leftTeamID, "top", leftSlots.top),
+                player("right_top", rightSlots.top, rightTeamID, "top", rightSlots.top),
+                player("left_bottom", leftSlots.bottom, leftTeamID, "bottom", leftSlots.bottom),
+                player("right_bottom", rightSlots.bottom, rightTeamID, "bottom", rightSlots.bottom)
             ]
         }
         compact.externalState = ScoreboardDisplayState.enriched(
@@ -1448,6 +1454,13 @@ struct TennisScoreboardView: View {
         if store.gameType == .padel {
             sport["padelDeuceMode"] = .string(state.rules.padelDeuceMode.rawValue)
             sport["starPointReturnedAdvantages"] = .integer(state.starPointReturnedAdvantages ?? 0)
+        }
+        if state.doublesPlayerNames != nil,
+           let serverSlot = TennisDoublesServing.currentServerSlot(in: state),
+           let receiverSlot = TennisDoublesServing.currentReceiverSlot(in: state) {
+            sport["serverSlotIndex"] = .integer(serverSlot)
+            sport["receiverSlotIndex"] = .integer(receiverSlot)
+            sport["doublesRotationVersion"] = .integer(2)
         }
         // 平分/占先：点数序数 >=3 且分差 <=1；协议比分序号与引擎步进值一致（0/1/2/3/4）。
         let isDeuce = !state.isTieBreak

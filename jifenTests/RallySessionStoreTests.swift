@@ -760,6 +760,29 @@ final class RallySessionStoreTests: XCTestCase {
         await fulfillment(of: [saved], timeout: 4)
     }
 
+    func testBasketballSecondOvertimeClockAndUndoKeepSixthPeriodBoundary() {
+        let store = BasketballSessionStore(leftName: "H", rightName: "A")
+        store.send(.selectPeriod(4))
+        for _ in 0..<2 {
+            store.send(.setClockRunning(true), recordsUndo: false)
+            store.send(.advanceClock(milliseconds: store.state.gameTimeMs), recordsUndo: false)
+            store.send(.advanceToNextPeriod)
+        }
+        XCTAssertTrue(store.state.isOvertime)
+        store.send(.addPoints(side: .left, points: 2))
+        XCTAssertEqual(store.actionTimeline.last?.periodNumber, 6)
+        store.send(.setClockRunning(true), recordsUndo: false)
+        store.send(.advanceClock(milliseconds: store.state.gameTimeMs), recordsUndo: false)
+        func boundaries() -> [Int] {
+            store.actionTimeline.filter { $0.operationCode == "basketball_period_end" }.compactMap(\.periodNumber)
+        }
+        XCTAssertEqual(boundaries(), [4, 5, 6])
+        store.undo()
+        XCTAssertEqual(store.state.leftScore, 0)
+        XCTAssertEqual(boundaries(), [4, 5, 6])
+        XCTAssertEqual(store.actionTimeline.last?.scores, [0, 0])
+    }
+
     func testBasketballScoreUndoKeepsStartedClockAfterCustomTimingEdit() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("basketball-timing-undo-" + UUID().uuidString)
         let repository = ResumeSessionRepository(rootURL: root)

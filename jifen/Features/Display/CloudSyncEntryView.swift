@@ -63,13 +63,17 @@ struct CloudSyncEntryPanel: View {
         .sheet(isPresented: $showLoginSheet, onDismiss: consumePendingAction) {
             RoomLoginPrompt()
         }
-        .fullScreenCover(isPresented: Binding(
-            get: { joinedSession != nil },
-            set: { if !$0 { joinedSession = nil } }
-        )) {
+        // 显示端是整页页面：手机从右侧推入且禁用单次左滑防误退；iPad 端在表单弹层里保留全屏覆盖。
+        .adaptivePageCover(
+            isPresented: Binding(
+                get: { joinedSession != nil },
+                set: { if !$0 { joinedSession = nil } }
+            ),
+            useFullScreen: Theme.usesPadLayout,
+            allowsEdgeSwipe: false
+        ) {
             if let joinedSession {
-                RemoteDisplayView(session: joinedSession)
-                    .interactiveDismissDisabled()
+                RemoteDisplayView(session: joinedSession, onClose: { self.joinedSession = nil })
             }
         }
         .alert(

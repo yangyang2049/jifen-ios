@@ -162,25 +162,45 @@ public enum MatchRecordProjector {
                 projectConfiguration: configuration
             )
         case .archery(let state):
+            let fmt = state.rules.competitionFormat
+            var configuration: [String: String] = [
+                "scoreCoreGameType": gameType.rawValue,
+                "competitionFormat": fmt.rawValue,
+                "isSingles": String(fmt == .singles),
+                "servingSide": state.openingShooterIsLeft ? MatchSide.left.rawValue : MatchSide.right.rawValue
+            ]
+            if let archers = state.archers, archers.count == 4 || archers.count == 6 {
+                let count = archers.count / 2
+                for (index, name) in archers.enumerated() {
+                    configuration["team\(index / count + 1)Player\(index % count + 1)Name"] = name
+                }
+            }
+            let usesSetPoints = state.leftSetPoints + state.rightSetPoints > 0
             return SnapshotProjection(
                 team1Name: state.leftName,
                 team2Name: state.rightName,
-                team1FinalScore: isStandalone ? state.leftSetPoints : state.leftArrowSum,
-                team2FinalScore: isStandalone ? state.rightSetPoints : state.rightArrowSum,
-                team1SetScore: state.leftSetPoints,
-                team2SetScore: state.rightSetPoints,
+                team1FinalScore: isStandalone && usesSetPoints ? state.leftSetPoints : state.leftArrowSum,
+                team2FinalScore: isStandalone && usesSetPoints ? state.rightSetPoints : state.rightArrowSum,
+                team1SetScore: usesSetPoints ? state.leftSetPoints : nil,
+                team2SetScore: usesSetPoints ? state.rightSetPoints : nil,
                 winnerIdentity: resolvedWinner(
-                    fallbackLeft: state.leftSetPoints, fallbackRight: state.rightSetPoints
+                    fallbackLeft: usesSetPoints ? state.leftSetPoints : state.leftArrowSum,
+                    fallbackRight: usesSetPoints ? state.rightSetPoints : state.rightArrowSum
                 ),
                 participants: [
-                    RecordParticipantScore(name: state.leftName, score: state.leftSetPoints),
-                    RecordParticipantScore(name: state.rightName, score: state.rightSetPoints)
+                    RecordParticipantScore(name: state.leftName, score: usesSetPoints ? state.leftSetPoints : state.leftArrowSum),
+                    RecordParticipantScore(name: state.rightName, score: usesSetPoints ? state.rightSetPoints : state.rightArrowSum)
                 ],
-                projectConfiguration: [
-                    "scoreCoreGameType": gameType.rawValue
-                ]
+                projectConfiguration: configuration
             )
         case .eightBall(let state):
+            let handicapTeam: String = {
+                switch state.handicapBeneficiary {
+                case .left: return "team1"
+                case .right: return "team2"
+                case nil: return "none"
+                }
+            }()
             return SnapshotProjection(
                 team1Name: resolvedName(participantNames, 0, fallback: "八球选手 1"),
                 team2Name: resolvedName(participantNames, 1, fallback: "八球选手 2"),
@@ -194,9 +214,17 @@ public enum MatchRecordProjector {
                 participants: nil,
                 projectConfiguration: [
                     "scoreCoreGameType": gameType.rawValue,
+                    "maxSets": String(state.targetPoints),
+                    "targetScore": String(state.targetPoints),
                     "targetRacks": String(state.targetPoints),
                     "handicapRacks": String(state.handicapRacks),
-                    "handicapBeneficiary": state.handicapBeneficiary?.rawValue ?? "none"
+                    "handicapBeneficiary": handicapTeam,
+                    "eightBallHandicapRacks": String(state.handicapRacks),
+                    "eightBallHandicapBeneficiary": handicapTeam,
+                    "eightBallBallHandicapBeneficiary": state.ballHandicap?.beneficiary.rawValue ?? "none",
+                    "eightBallBallHandicapMethod": state.ballHandicap?.method.rawValue ?? "",
+                    "eightBallBallHandicapCount": String(state.ballHandicap?.count ?? 0),
+                    "eightBallBallHandicapPicker": state.ballHandicap?.picker?.rawValue ?? ""
                 ]
             )
         case .nineBall(let state):

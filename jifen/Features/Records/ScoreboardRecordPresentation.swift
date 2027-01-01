@@ -5,8 +5,14 @@ import ScoreCore
 /// Local and synced records share the same list labels and score hierarchy.
 /// Foreign payloads stay opaque; their common envelope supplies the fallback.
 struct RecordListPresentation {
+    struct MatchupPair: Equatable {
+        let left: String
+        let right: String
+    }
+
     var gameType: GameType?
     var title: String
+    var matchupPair: MatchupPair?
     var names: String?
     var time: String
     var project: String?
@@ -15,21 +21,72 @@ struct RecordListPresentation {
     var participantCount = 2
     var isSyncedFromWatch = false
     var isDraft = false
+    var endedEarly = false
 
     init(_ record: ScoreboardRecordSummary) {
         gameType = record.gameType
+        time = record.time
+        project = record.competitionDisplayName
+        duration = record.duration
+        isSyncedFromWatch = record.isSyncedFromWatch
+        isDraft = record.isDraft
+        endedEarly = !record.isDraft && record.endedEarly
+
+        if record.gameType == .mahjong {
+            let finished = record.status == .finished && !record.endedEarly && !record.winnerSuppressed
+            let players = finished
+                ? RecordStandings.mahjongPlayers(extraData: record.extraData, fallbackParticipants: record.displayParticipants)
+                : []
+            let standings = RecordStandings.rankRecordPlayers(players)
+            let leaders = standings.filter { $0.rank == 1 }
+            if !leaders.isEmpty {
+                if leaders.count == 1 {
+                    title = String.localizedStringWithFormat(
+                        NSLocalizedString("record_first_player", value: "第一名 · %1$@", comment: ""),
+                        leaders[0].name
+                    )
+                } else if leaders.count == players.count {
+                    title = NSLocalizedString("game_over_draw", value: "平局", comment: "")
+                } else {
+                    title = String.localizedStringWithFormat(
+                        NSLocalizedString("record_tied_first", value: "%1$d 人并列第一", comment: ""),
+                        leaders.count
+                    )
+                }
+                score = String.localizedStringWithFormat(
+                    NSLocalizedString("record_mahjong_score", value: "%1$@ 分", comment: ""),
+                    String(leaders[0].finalScore)
+                )
+            } else {
+                title = record.competitionDisplayName
+                if let hands = RecordStandings.mahjongHandsPlayed(extraData: record.extraData) {
+                    score = String.localizedStringWithFormat(
+                        NSLocalizedString("record_mahjong_hands", value: "%1$d 局", comment: ""),
+                        hands
+                    )
+                } else {
+                    score = nil
+                }
+            }
+            participantCount = 2
+            return
+        }
+
         title = record.displayMatchTitle
         if record.configuredMatchTitle != nil {
             let players = record.displayParticipants.map(\.name)
             names = players.isEmpty ? "\(record.team1Name) vs \(record.team2Name)" : players.joined(separator: " vs ")
+        } else if record.displayParticipants.isEmpty,
+                  !record.team1Name.isEmpty, !record.team2Name.isEmpty {
+            matchupPair = MatchupPair(left: record.team1Name, right: record.team2Name)
+        } else if record.displayParticipants.count == 2 {
+            matchupPair = MatchupPair(
+                left: record.displayParticipants[0].name,
+                right: record.displayParticipants[1].name
+            )
         }
-        time = record.time
-        project = record.competitionDisplayName
-        duration = record.duration
         score = record.displayScore()
         participantCount = max(2, record.displayParticipants.count)
-        isSyncedFromWatch = record.isSyncedFromWatch
-        isDraft = record.isDraft
     }
 
     init(_ record: GameRecordSummary) {

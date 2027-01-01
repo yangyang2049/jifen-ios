@@ -10,6 +10,8 @@ enum GroupDoublesOpening {
         case .badminton: return .badmintonDoubles
         case .pingpong: return .pingpongDoubles
         case .pickleball: return .pickleballDoubles
+        // 网球家族双打共用网球场地确认面板（小组项目目前只开放网球）。
+        case .tennis: return .tennisDoubles
         default: return nil
         }
     }

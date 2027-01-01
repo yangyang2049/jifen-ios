@@ -11,7 +11,7 @@ public enum LinkProtocol {
     /// with capabilities. A new epoch requires a codec for every accepted epoch.
     public static let currentVersion = 1
     /// Bump when linked reducer behavior or the hashed snapshot schema changes.
-    public static let scoreSemanticsVersion = 1
+    public static let scoreSemanticsVersion = 2
     private static let scoreSemanticsPrefix = "scoreSemantics:"
     private static let scoreSemantics = LinkCapability(
         rawValue: scoreSemanticsPrefix + String(scoreSemanticsVersion)

@@ -203,7 +203,11 @@ final class BilliardsSessionStore<Reducer: DomainReducer> where Reducer.State: E
         sessionId = resumeBundle.currentSession.sessionId
         state = resumeBundle.currentSession.state
         cachedBundle = resumeBundle
-        recordContext = ScoreSessionRecordContext.decode(resumeBundle.auxiliaryPayload) ?? .init()
+        let decodedContext = ScoreSessionRecordContext.decode(resumeBundle.auxiliaryPayload) ?? .init()
+        if let gaps = decodedContext.backgroundGaps, !gaps.isEmpty {
+            PlaySessionTracker.shared.restoreBackgroundGaps(recordID: sessionId.uuidString, gaps: gaps)
+        }
+        recordContext = decodedContext
         self.reducer = reducer
         self.resumeRepository = resumeRepository ?? ResumeSessionRepository()
         machine = ScoreSessionMachine(
@@ -492,7 +496,9 @@ final class BilliardsSessionStore<Reducer: DomainReducer> where Reducer.State: E
     }
 
     private func enqueuePersistence(completion: ((Bool) -> Void)? = nil) {
-        machine.setResumeAuxiliaryPayload(recordContext.encoded)
+        var payloadContext = recordContext
+        payloadContext.captureBackgroundGaps(for: sessionId)
+        machine.setResumeAuxiliaryPayload(payloadContext.encoded)
         let bundle = machine.resumeBundle()
         cachedBundle = bundle
         guard !suppressPersistence else {

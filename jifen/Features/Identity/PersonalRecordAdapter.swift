@@ -185,7 +185,17 @@ enum PersonalCloudRecordDecoder {
                 return .object(["name": .string(name), "score": score])
             }
         }
-        if !players.isEmpty { extra["players"] = .array(players) }
+        if !players.isEmpty {
+            extra["players"] = .array(players)
+            if game != .mahjong {
+                extra["playerCount"] = .integer(Int64(players.count))
+            }
+        }
+        if game == .mahjong {
+            if let seats = int(extra["playerCount"]) ?? int(data["playerCount"]) ?? int(record.summary["playerCount"]) {
+                extra["playerCount"] = .integer(Int64(seats))
+            }
+        }
         let detailed = foreign ? (data["actions"]?.array ?? []).compactMap { action($0, game: game) } : []
         let explicitSets = foreign ? (data["sets"]?.array ?? []).compactMap { value -> RecordSetResult? in
             guard let set = value.object, let number = int(set["setNumber"]),
@@ -425,6 +435,14 @@ enum PersonalRecordAdapter {
             summary["players"] = .array(record.displayParticipants.enumerated().map { index, participant in
                 .object(["seatKey": .string("player:\(index)"), "name": .string(participant.name), "score": .integer(Int64(participant.score))])
             })
+        }
+        if record.gameType == .mahjong {
+            let count = (record.extraData?["playerCount"]?.value as? Int)
+                ?? (record.extraData?["mahjongSeats"]?.value as? [String])?.count
+                ?? record.displayParticipants.count
+            if count > 0 {
+                summary["playerCount"] = .integer(Int64(count))
+            }
         }
         if let gameId = record.groupMatchContext?.gameID ?? record.billiardsSource?.gameID { summary["groupGameId"] = .string(gameId) }
         return .init(libraryId: identity.libraryId(for: record.id), recordKey: record.id,

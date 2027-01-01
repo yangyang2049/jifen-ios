@@ -122,6 +122,21 @@ struct PhoneLinkedIntentCoordinatorRecoveryTests {
 
         try writeVersion(nil, to: phoneStore)
         try writeVersion(nil, to: watchStore)
+        if LinkProtocol.scoreSemanticsVersion == 1 {
+            #expect(try phone.recoverActiveMatch(handle: handle).handle == handle)
+            #expect(try WatchLinkedIntentCoordinator.restore(handle: handle, adapter: adapter, store: watchStore) != nil)
+        } else {
+            // 旧版无令牌的存档按语义 1 处理，与当前 2 不兼容，必须拒绝而不是静默跑飞。
+            #expect(throws: PhoneLinkedIntentCoordinator.Failure.incompatibleScoreSemantics) {
+                try phone.recoverActiveMatch(handle: handle)
+            }
+            #expect(throws: WatchLinkedIntentCoordinator.RecoveryError.incompatibleScoreSemantics) {
+                try WatchLinkedIntentCoordinator.restore(handle: handle, adapter: adapter, store: watchStore)
+            }
+        }
+        phone.deactivate(handle: handle)
+        try writeVersion(LinkProtocol.scoreSemanticsVersion, to: phoneStore)
+        try writeVersion(LinkProtocol.scoreSemanticsVersion, to: watchStore)
         #expect(try phone.recoverActiveMatch(handle: handle).handle == handle)
         #expect(try WatchLinkedIntentCoordinator.restore(handle: handle, adapter: adapter, store: watchStore) != nil)
         phone.deactivate(handle: handle)

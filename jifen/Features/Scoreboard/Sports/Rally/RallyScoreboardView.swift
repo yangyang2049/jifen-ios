@@ -18,6 +18,7 @@ struct RallyScoreboardView: View {
     @Environment(\.isCoScoringBoard) private var isCoScoringBoard
     @Environment(\.scoreboardUsageHintCoordinator) private var usageHintCoordinator
     @Environment(\.scoreboardEntryHintPending) private var entryHintPending
+    @Environment(\.scoreboardEntryPresentation) private var entryPresentation
     @Environment(\.scoreboardMatchClockSession) private var matchClockSession
     @Environment(PhoneWatchLinkService.self) private var watchLinkService
 
@@ -239,6 +240,8 @@ struct RallyScoreboardView: View {
     }
     /// 站位确认弹窗期间锁定一切计分、手势、快捷键与辅助功能计分动作。
     private var openingCourtLocked: Bool { openingCourt != nil }
+    /// 入口统一先展示首次使用说明，关闭后才放行站位确认等开局弹窗。
+    private var entryOpeningPopupsAllowed: Bool { entryPresentation?.openingPopupsAllowed ?? true }
     private var openingControlsBlocked: Bool {
         let waitsForGuide = [.badmintonDoubles, .pingpongDoubles, .foosball, .foosballDoubles].contains(gameType)
         return openingCourtLocked || needsFoosballEnds || pendingPingPongOpening != nil ||
@@ -412,7 +415,7 @@ struct RallyScoreboardView: View {
                     .zIndex(100)
                 }
 
-                if needsFoosballEnds {
+                if entryOpeningPopupsAllowed && needsFoosballEnds {
                     CustomConfirmDialog(
                         title: NSLocalizedString("auto_change_sides", comment: ""),
                         message: NSLocalizedString("foosball_change_ends_prompt", comment: ""),
@@ -514,7 +517,7 @@ struct RallyScoreboardView: View {
                     )
                 }
 
-                if let court = openingCourt {
+                if entryOpeningPopupsAllowed, let court = openingCourt {
                     BadmintonOpeningCourtDialog(
                         sport: store.gameType, rallyScoring: store.state.rules.useRallyScoring, nextGame: false,
                         playerNames: openingCourtNames,
@@ -529,7 +532,7 @@ struct RallyScoreboardView: View {
                         onConfirm: { confirmOpeningCourt() }
                     )
                     .zIndex(120)
-                } else if let rotation = pendingPingPongOpening, officialBreakSession.state == nil,
+                } else if entryOpeningPopupsAllowed, let rotation = pendingPingPongOpening, officialBreakSession.state == nil,
                           terminalSetPresentation == nil {
                     nextGameOrder(rotation)
                         .zIndex(120)

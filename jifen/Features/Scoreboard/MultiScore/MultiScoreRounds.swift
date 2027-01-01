@@ -107,7 +107,7 @@ struct MultiScoreLedger: Equatable {
             candidate.actions = Array(actions.prefix(last.actionCount))
             candidate.history.removeAll()
         case .finish:
-            guard !hasPendingRound else { return false }
+            guard !hasPendingRound, let completed = rounds, !completed.isEmpty else { return false }
         }
         guard save(candidate) else { return false }
         self = candidate

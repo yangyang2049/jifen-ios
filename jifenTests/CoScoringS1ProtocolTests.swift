@@ -456,6 +456,30 @@ final class CoScoringS1ProtocolTests: XCTestCase {
         }
     }
 
+    func testTennisRoomDisplayCarriesStableSlotsAndDecodesLegacyPlayerIDs() throws {
+        let rules = try XCTUnwrap(TennisRoomProject("tennis_doubles"))
+        let state = TennisMatchState(leftName: "A", rightName: "B",
+            doublesPlayerNames: ["A1", "B1", "A2", "B2"], team1FirstReceiverSlotIndex: 3)
+        let project = rules.boardSeed(state: state, completedSets: [])
+        let display = try XCTUnwrap(rules.display(project))
+        var wire = try XCTUnwrap(DisplayStateWireCodec.encode(display))
+        let decoded = try XCTUnwrap(DisplayStateWireCodec.decode(wire))
+        XCTAssertEqual(decoded.players?.map(\.id), ["team_0_top", "team_1_top", "team_0_bottom", "team_1_bottom"])
+        XCTAssertEqual(decoded.sportString("competitionFormat"), "doubles")
+        XCTAssertEqual(decoded.sportInt("serverSlotIndex"), 0)
+        XCTAssertEqual(decoded.sportInt("receiverSlotIndex"), 3)
+        XCTAssertEqual(decoded.sportInt("doublesRotationVersion"), 2)
+        var players = try XCTUnwrap(wire["players"] as? [[String: Any]])
+        for index in players.indices { players[index]["id"] = "player_\(index)" }
+        wire["players"] = players
+        var sport = try XCTUnwrap(wire["sportState"] as? [String: Any])
+        for key in ["receiverSlotIndex", "doublesRotationVersion", "competitionFormat"] { sport[key] = nil }
+        wire["sportState"] = sport
+        let legacy = try XCTUnwrap(DisplayStateWireCodec.decode(wire))
+        XCTAssertEqual(legacy.players?.map(\.order), [0, 1, 2, 3])
+        XCTAssertNil(legacy.sportInt("receiverSlotIndex"))
+    }
+
     func testTennisDoubleKeepsLogicalScoreThroughAndroidSideExchange() throws {
         let data = Data(try fixtureText("android-project-room-transitions").utf8)
         let frames = try XCTUnwrap(JSONDecoder().decode(CoScoreJSON.self, from: data)["tennis"]?.arrayValue)

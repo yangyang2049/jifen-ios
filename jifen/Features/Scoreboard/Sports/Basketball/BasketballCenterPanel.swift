@@ -14,6 +14,7 @@ struct BasketballCenterPanel: View {
     @State private var shotClockBlinkPhase = true
     @State private var shotClockExpiredLabelHeight: CGFloat = 20.5
     @State private var clockControlPulseScale: CGFloat = 1
+    @State private var pulseTask: Task<Void, Never>?
 
     private let centerBG = Theme.Basketball.center
     private let actionAccent = Theme.primary
@@ -402,6 +403,8 @@ struct BasketballCenterPanel: View {
     /// Matches HarmonyOS power optimization: when the game clock stops, briefly
     /// invite a tap with 3 gentle pulses instead of running an infinite animation.
     private func updateClockControlPulse() {
+        pulseTask?.cancel()
+        pulseTask = nil
         guard !state.gameRunning, !reduceMotion else {
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
                 clockControlPulseScale = 1
@@ -410,16 +413,33 @@ struct BasketballCenterPanel: View {
         }
 
         clockControlPulseScale = 1
-        withAnimation(.easeInOut(duration: 0.9).repeatCount(3, autoreverses: true)) {
+        let halfCycle = 0.9
+        // 6 次半程（3 次完整放大+缩小）自动回到 1.0，并用可取消 Task 防止连点竞态。
+        withAnimation(.easeInOut(duration: halfCycle).repeatCount(6, autoreverses: true)) {
             clockControlPulseScale = 1.12
+        }
+        pulseTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(Int(halfCycle * 6 * 1000)))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.18)) {
+                clockControlPulseScale = 1
+            }
         }
     }
 
     private func pulseClockControlOnce() {
+        pulseTask?.cancel()
+        pulseTask = nil
+        guard !reduceMotion else {
+            clockControlPulseScale = 1
+            return
+        }
         withAnimation(.easeOut(duration: 0.12)) {
             clockControlPulseScale = 1.15
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+        pulseTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
             updateClockControlPulse()
         }
     }

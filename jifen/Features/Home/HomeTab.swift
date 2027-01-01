@@ -174,7 +174,6 @@ struct HomeTab: View {
     @State private var privateRecords = PersonalRecordsCloudSync.shared
     @State private var showGroupNoticeLogin = false
     @State private var showHomeQRScan = false
-    @State private var showScoringRoom = false
     @State private var pendingGroupNumber: String?
     @State private var groupReminders = GroupActivityReminder.shared
     @State private var groupPush = GroupPushManager.shared
@@ -207,6 +206,7 @@ struct HomeTab: View {
     @State private var awaitsPostNavigationResumeSave = false
     @AppStorage("home_discard_chip_shown_count") private var discardConfirmationToastShownCount = 0
     @State private var showCreateBookingSheet = false
+    @State private var opensScheduleAfterBookingCreate = false
     @State private var path = NavigationPath()
     @State private var homeSheet: HomeFormSheetDestination?
     @State private var didHandleUITestRoute = false
@@ -253,6 +253,7 @@ struct HomeTab: View {
         case commonPlaces
         case bookingDetail(bookingId: String)
         case cast
+        case scoringRoom
     }
 
     /// iPad 上以对话框（form sheet）呈现的首页页面（对齐安卓平板端 Dialog 形态）。
@@ -306,7 +307,7 @@ struct HomeTab: View {
                                         path.append(NavigationDestination.cast)
                                     }
                                 },
-                                onRooms: { showScoringRoom = true }
+                                onRooms: { path.append(NavigationDestination.scoringRoom) }
                             )
                             .padding(.bottom, Theme.sm)
 
@@ -434,12 +435,16 @@ struct HomeTab: View {
             )) {
                 rankPreviewOverlay
             }
-            .sheet(isPresented: $showCreateBookingSheet) {
-                CreateBookingPage {
-                    loadUpcomingBookings()
-                    DispatchQueue.main.async {
-                        path.append(NavigationDestination.schedule)
-                    }
+            // 预约表单是整页页面：push 进入，保存后收起表单再进入球局列表。
+            .homeCreateBookingDestination(isPresented: $showCreateBookingSheet) {
+                loadUpcomingBookings()
+                opensScheduleAfterBookingCreate = true
+            }
+            .onChange(of: showCreateBookingSheet) { _, shown in
+                guard !shown, opensScheduleAfterBookingCreate else { return }
+                opensScheduleAfterBookingCreate = false
+                DispatchQueue.main.async {
+                    path.append(NavigationDestination.schedule)
                 }
             }
             .navigationDestination(for: NavigationDestination.self) { destination in
@@ -542,6 +547,10 @@ struct HomeTab: View {
                 case .cast:
                     CastConnectionView()
                         .toolbar(.hidden, for: .tabBar)
+                case .scoringRoom:
+                    CoScoringRoomHomeView()
+                        .toolbar(.hidden, for: .navigationBar)
+                        .toolbar(.hidden, for: .tabBar)
                 }
             }
             .navigationDestination(for: ToolItem.self) { tool in
@@ -567,14 +576,8 @@ struct HomeTab: View {
         .sheet(isPresented: $showGroupNoticeLogin, onDismiss: {
             if SessionStore.shared.isAuthenticated { path.append(NavigationDestination.groupNotices) }
         }) { AccountLoginSheet() }
-        .fullScreenCover(isPresented: $showScoringRoom) {
-            CoScoringRoomHomeView()
-        }
-        .fullScreenCover(item: $mahjongLaunchTarget) { target in
-            MahjongLaunchHost(target: target) {
-                mahjongLaunchTarget = nil
-            }
-        }
+        // 麻将牌桌 / 房间与其它计分板一致：在当前导航栈从右侧 push。
+        .homeMahjongDestination(target: $mahjongLaunchTarget)
         .sheet(isPresented: $showHomeQRScan, onDismiss: {
             guard let number = pendingGroupNumber else { return }
             pendingGroupNumber = nil
@@ -1058,7 +1061,7 @@ struct HomeTab: View {
     }
 
     private var rankLaunchAllowed: Bool {
-        canPresentHomeCampaign && !showScoringRoom && !showAppShareInvite && !weekendMembershipPresented
+        canPresentHomeCampaign && !showAppShareInvite && !weekendMembershipPresented
             && !FirstRunPolicy.finishedThisLaunch && watchLinkService.linkedResumeDescriptor == nil
             && !CoScoringSession.shared.isActive && CoScoringSession.shared.recovery == nil
             && !CoScoringSession.shared.isBusy && startingBookingID == nil
@@ -1859,6 +1862,36 @@ private struct HomeFormSheet: View {
             CommonPlacesManagementView()
         case .cast:
             CastConnectionView()
+        }
+    }
+}
+
+// MARK: - 整页 push 目的地
+
+private extension View {
+    /// 首页「预约新球局」：整页表单，在首页导航栈内从右侧 push，避免从底部弹出。
+    func homeCreateBookingDestination(isPresented: Binding<Bool>, onCreated: @escaping () -> Void) -> some View {
+        navigationDestination(isPresented: isPresented) {
+            CreateBookingPage(usesParentNavigation: true, onCreated: onCreated)
+                .toolbar(.hidden, for: .tabBar)
+        }
+    }
+
+    /// 首页麻将入口：牌桌 / 房间整页在首页导航栈内从右侧 push。
+    func homeMahjongDestination(target: Binding<MahjongLaunchTarget?>) -> some View {
+        navigationDestination(
+            isPresented: Binding(
+                get: { target.wrappedValue != nil },
+                set: { if !$0 { target.wrappedValue = nil } }
+            )
+        ) {
+            if let value = target.wrappedValue {
+                MahjongLaunchHost(target: value) {
+                    target.wrappedValue = nil
+                }
+                .toolbar(.hidden, for: .navigationBar)
+                .toolbar(.hidden, for: .tabBar)
+            }
         }
     }
 }

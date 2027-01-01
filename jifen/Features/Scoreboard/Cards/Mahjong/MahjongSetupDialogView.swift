@@ -29,8 +29,16 @@ struct MahjongSetupDialogView: View {
     var onLaunch: (MahjongLaunchTarget) -> Void
     var onCancel: () -> Void
 
+    private struct LocalDraft {
+        var setup: MahjongSetupResult
+        var playerNames: [String]
+        var baseScoreText: String
+        var baseCustomSelected: Bool
+    }
+
     @State private var playMode: PlayMode = .local
     @State private var joiningRoom = false
+    @State private var localDraft: LocalDraft? = nil
     @State private var setup: MahjongSetupResult
     @State private var playerNames: [String]
     @State private var baseScoreText: String
@@ -97,7 +105,9 @@ struct MahjongSetupDialogView: View {
                         if isRoomMode {
                             roomQuickLinks
                         }
-                        seatNameFields
+                        if !isRoomMode {
+                            seatNameFields
+                        }
                         baseScoreSection
                         moreRulesRow
                     }
@@ -154,17 +164,46 @@ struct MahjongSetupDialogView: View {
         .sheet(isPresented: $showQRScanner) {
             QRScanSheet(
                 hint: NSLocalizedString("mahjong_scan_room_qr_hint", value: "扫描麻将房间二维码", comment: ""),
-                prefersPhotoValue: { $0.hasPrefix("JIFEN-MJ:") }
+                prefersPhotoValue: { parseMahjongRoomQRCode($0) != nil }
             ) { raw in
                 showQRScanner = false
-                if raw.hasPrefix("JIFEN-MJ:") {
-                    let code = String(raw.suffix(6))
-                    if code.count == 6, code.allSatisfy(\.isNumber) {
-                        joinCode = code
-                        confirmPrimaryAction()
-                    }
+                if let code = parseMahjongRoomQRCode(raw) {
+                    joinCode = code
+                    confirmPrimaryAction()
                 }
             }
+        }
+    }
+
+    /// 本机与房间各自维护独立草稿：切到房间时回到房间默认规则（不继承单机配置），
+    /// 切回本机时恢复原单机草稿，避免把血战/普通单机记忆写进房间或反向污染单机偏好。
+    private func switchDraft(to mode: PlayMode) {
+        switch mode {
+        case .room:
+            if localDraft == nil {
+                localDraft = LocalDraft(
+                    setup: setup,
+                    playerNames: playerNames,
+                    baseScoreText: baseScoreText,
+                    baseCustomSelected: baseCustomSelected
+                )
+            }
+            let room = createMahjongTableSetup(
+                ruleset: ruleset,
+                room: true,
+                seatNames: MahjongSetupMemory.localizedDefaultSeats()
+            )
+            setup = room
+            playerNames = room.playerNames
+            baseScoreText = String(room.baseScore)
+            baseCustomSelected = ![1, 2, 5, 10].contains(room.baseScore)
+        case .local:
+            guard let draft = localDraft else { return }
+            setup = draft.setup
+            playerNames = draft.playerNames
+            baseScoreText = draft.baseScoreText
+            baseCustomSelected = draft.baseCustomSelected
+            localDraft = nil
         }
     }
 
@@ -180,6 +219,7 @@ struct MahjongSetupDialogView: View {
             if mode == .local {
                 joiningRoom = false
             }
+            switchDraft(to: mode)
         }
     }
 
@@ -429,15 +469,17 @@ struct MahjongSetupDialogView: View {
             return
         }
         let resolved = currentResolvedSetup()
-        MahjongSetupMemory.save(resolved)
-        Task {
-            for name in resolved.playerNames {
-                await commonNamesManager.saveNameIfNeeded(name, .player)
-            }
-        }
         if isRoomMode {
+            // 建房使用独立房间规则，仅同步牌桌配色，不覆盖本机单机的持久化规则。
+            MahjongSetupMemory.updateColor(color, for: ruleset)
             onLaunch(.createRoom(resolved, color: color))
         } else {
+            MahjongSetupMemory.save(resolved)
+            Task {
+                for name in resolved.playerNames {
+                    await commonNamesManager.saveNameIfNeeded(name, .player)
+                }
+            }
             onLaunch(.local(resolved))
         }
     }
@@ -624,7 +666,7 @@ struct MahjongRuleEditorSheet: View {
                             title: NSLocalizedString("mahjong_fan_scoring", value: "计番方式", comment: ""),
                             options: [
                                 NSLocalizedString("mahjong_fan_exponential", value: "翻倍 (底×2ⁿ)", comment: ""),
-                                NSLocalizedString("mahjong_fan_additive", value: "累加 (底×(n+1))", comment: "")
+                                NSLocalizedString("mahjong_fan_additive", value: "累加 (底×n)", comment: "")
                             ],
                             selectedIndex: additiveFan ? 1 : 0
                         ) { additiveFan = ($0 == 1) }
@@ -777,7 +819,7 @@ struct MahjongRuleEditorSheet: View {
                         .disabled(kongs[idx] >= 1000)
                     }
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, Theme.xs)
             }
         }
     }

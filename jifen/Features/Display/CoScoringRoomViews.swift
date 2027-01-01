@@ -10,6 +10,7 @@ struct CoScoringRoomHomeView: View {
 
     @State private var codeInput = ""
     @State private var joinFormVisible = false
+    @GestureState private var swipingRoomAction = false
     @State private var introExpanded = false
     @State private var activeBoard: CoScoringActiveBoard?
     @State private var showBoard = false
@@ -143,10 +144,10 @@ struct CoScoringRoomHomeView: View {
         .sheet(isPresented: $showLoginSheet, onDismiss: consumePendingAction) {
             RoomLoginPrompt()
         }
-        .fullScreenCover(isPresented: $showDisplay) {
+        // 显示端是整页页面：从右侧推入，但保留 3 秒双击/长按防误退保护，禁用单次左滑关闭。
+        .pushCover(isPresented: $showDisplay, allowsEdgeSwipe: false) {
             if let displaySession {
-                RemoteDisplayView(session: displaySession)
-                    .interactiveDismissDisabled()
+                RemoteDisplayView(session: displaySession, onClose: { showDisplay = false })
             }
         }
         .onAppear { session.refreshRecovery() }
@@ -255,8 +256,20 @@ struct CoScoringRoomHomeView: View {
                     joinFormCard
                         .task { codeFocused = true }
                 } else {
-                    createButton
-                    joinToggleButton
+                    VStack(spacing: 12) {
+                        createButton
+                        joinToggleButton
+                    }
+                    // 横滑的起点和终点都可能在同一长按钮内，滑动期间取消按钮按压。
+                    .disabled(swipingRoomAction)
+                    .simultaneousGesture(
+                        DragGesture(minimumDistance: 12, coordinateSpace: .global)
+                            .updating($swipingRoomAction) { value, swiping, _ in
+                                if abs(value.translation.width) > abs(value.translation.height) {
+                                    swiping = true
+                                }
+                            }
+                    )
                 }
 
                 if !joinFormVisible, let errorText {

@@ -32,6 +32,13 @@ enum FootballSnapshot {
 
     static func parse(_ raw: String) -> DetailedScoreAction? {
         let fields = raw.components(separatedBy: "|")
+        // 重置动作由 LineScoreViewModel 以 4 段格式写入（无时钟/事件注解），
+        // 必须解析为 .reset，FootballReport 才能在重置后清空战报、红牌禁赛与两分钟罚下。
+        if fields.count == 4, fields[1] == "snapshot", fields[2] == "reset", let at = Int64(fields[0]) {
+            let scores = fields[3].split(separator: ",").compactMap { Int($0) }
+            guard scores.count == 2 else { return nil }
+            return .init(type: .reset, epochMilliseconds: at, scores: scores, operationCode: "reset")
+        }
         guard fields.count == 8, fields[1] == "snapshot", let at = Int64(fields[0]),
               let clock = FootballClockAnnotation.decode(fields[5]), let team = RecordTeam(rawValue: fields[6]) else { return nil }
         let scores = fields[3].split(separator: ",").compactMap { Int($0) }

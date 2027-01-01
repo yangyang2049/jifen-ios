@@ -304,7 +304,8 @@ final class PhoneWatchLinkServiceTests: XCTestCase {
             _ = try await setup.value
             XCTFail("Expected missing shared intent capability to abort setup")
         } catch let failure as PhoneWatchLinkService.InteractiveStartError {
-            guard case .setupRejected = failure else {
+            // 3.7 联动：协议不兼容的拒绝需要引导手表升级。
+            guard case .watchVersionUpgradeRequired = failure else {
                 return XCTFail("Unexpected setup failure: \(failure)")
             }
         }
@@ -520,7 +521,7 @@ final class PhoneWatchLinkServiceTests: XCTestCase {
                 _ = try await start.value
                 XCTFail("Expected missing supportsCompressedFinish to fail basketballTraining setup")
             } catch let error as PhoneWatchLinkService.InteractiveStartError {
-                guard case .setupRejected = error else { return XCTFail("Unexpected error: \(error)") }
+                guard case .watchVersionUpgradeRequired = error else { return XCTFail("Unexpected error: \(error)") }
             }
             XCTAssertEqual(service.lastSetupRejectionReason, .unsupportedSport)
             XCTAssertNil(service.linkedResumeDescriptor)
@@ -1267,8 +1268,8 @@ final class PhoneWatchLinkServiceTests: XCTestCase {
             _ = try await start.value
             XCTFail("setup must fail")
         } catch let error as PhoneWatchLinkService.InteractiveStartError {
-            guard case .setupRejected = error else {
-                XCTFail("expected setupRejected, got \(error)")
+            guard case .watchVersionUpgradeRequired = error else {
+                XCTFail("expected watchVersionUpgradeRequired, got \(error)")
                 return
             }
         }

@@ -91,6 +91,9 @@ struct SportsSetupDraft: Equatable {
     var customFoosballScoreCapText = ""
     var tennisDeuceMode = "advantage"
     var servingSide: MatchSide = .left
+    /// 网球双打/板式网球/软式网球双打首接发：false=从上排球员开始，true=从下排球员开始。
+    var team0FirstReceiverBottom = false
+    var team1FirstReceiverBottom = false
     var voiceAnnouncement = false
     var showMatchTime = false
     var competitionFormat: CompetitionFormat = .singles
@@ -212,6 +215,11 @@ struct SportsSetupDraft: Equatable {
 }
 
 extension SportsSetupDraft {
+    /// 四槽发球轮换（网球双打/板式网球/软式网球双打）才启用首接发配置，与引擎 serveRotationCycle=4 对齐。
+    static func usesFourPlayerServeRotation(gameType: GameType, isSingles: Bool) -> Bool {
+        gameType == .padel || (gameType == .tennis && !isSingles) || (gameType == .softTennis && !isSingles)
+    }
+
     private static func defaultCompetitionFormat(for gameType: GameType, isSingles: Bool) -> CompetitionFormat {
         switch gameType {
         case .shuttlecock:
@@ -341,6 +349,8 @@ extension SportsSetupDraft {
         basketballOvertimeText = [3, 5, 10].contains(basketballOvertimeMinutes) ? "" : String(basketballOvertimeMinutes)
         tennisDeuceMode = setup?.tennisDeuceMode ?? "advantage"
         servingSide = setup?.servingSide == MatchSide.right.rawValue ? .right : .left
+        team0FirstReceiverBottom = setup?.team0FirstReceiverSlotIndex == 2
+        team1FirstReceiverBottom = setup?.team1FirstReceiverSlotIndex == 3
         voiceAnnouncement = setup?.voiceAnnouncement ?? false
         showMatchTime = setup?.showMatchTime ?? (
             ScoreboardMatchTimePolicy.loadsSportsSetupPreference(for: gameType)
@@ -909,6 +919,10 @@ extension SportsSetupDraft {
             result.isSingles = isSingles
             result.tennisDeuceMode = tennisDeuceMode
             result.servingSide = servingSide.rawValue
+            if Self.usesFourPlayerServeRotation(gameType: gameType, isSingles: isSingles) {
+                result.team0FirstReceiverSlotIndex = team0FirstReceiverBottom ? 2 : 0
+                result.team1FirstReceiverSlotIndex = team1FirstReceiverBottom ? 3 : 1
+            }
             result.voiceAnnouncement = voiceAnnouncement
         case .softTennis:
             result.maxSets = 1
@@ -921,6 +935,10 @@ extension SportsSetupDraft {
             result.isSingles = isSingles
             result.autoChangeSides = autoChangeSides
             result.servingSide = servingSide.rawValue
+            if Self.usesFourPlayerServeRotation(gameType: gameType, isSingles: isSingles) {
+                result.team0FirstReceiverSlotIndex = team0FirstReceiverBottom ? 2 : 0
+                result.team1FirstReceiverSlotIndex = team1FirstReceiverBottom ? 3 : 1
+            }
             result.voiceAnnouncement = voiceAnnouncement
             result.ruleProfileVersion = 1
         case .padel:
@@ -934,6 +952,8 @@ extension SportsSetupDraft {
             result.padelDeuceMode = padelDeuceMode
             result.autoChangeSides = autoChangeSides
             result.servingSide = servingSide.rawValue
+            result.team0FirstReceiverSlotIndex = team0FirstReceiverBottom ? 2 : 0
+            result.team1FirstReceiverSlotIndex = team1FirstReceiverBottom ? 3 : 1
             result.voiceAnnouncement = voiceAnnouncement
             result.ruleProfileVersion = 1
         case .badminton:

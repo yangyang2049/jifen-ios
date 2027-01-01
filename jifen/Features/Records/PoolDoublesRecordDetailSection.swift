@@ -210,6 +210,9 @@ struct PoolDoublesRecordTimelineSection: View {
     var body: some View {
         let racks = model.racks
         LazyVStack(spacing: 12) {
+            if !racks.isEmpty, !model.rules.singles {
+                doublesRosterCard
+            }
             if racks.isEmpty {
                 Text(pairText("pair_empty", "No shots yet"))
                     .foregroundStyle(Theme.textSecondary)
@@ -221,6 +224,38 @@ struct PoolDoublesRecordTimelineSection: View {
                 rackCard(rack, collapsible: racks.count > 1)
             }
         }
+    }
+
+    private var doublesRosterCard: some View {
+        VStack(spacing: 8) {
+            ForEach([0, 1], id: \.self) { row in
+                HStack(spacing: 12) {
+                    rosterItem(seat: row)
+                    rosterItem(seat: row + 2)
+                }
+            }
+        }
+        .padding(.horizontal, Theme.Inset.field)
+        .padding(.vertical, Theme.spacing)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func rosterItem(seat: Int) -> some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(PairDoublesPalette.team(seat >> 1))
+                .frame(width: 7, height: 7)
+            Text(PairHistoryRow.seatCode(seat))
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Theme.textSecondary)
+                .frame(width: 24, alignment: .leading)
+            Text(model.name(seat))
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func rackCard(_ rack: PoolDoublesRackSummary, collapsible: Bool) -> some View {
@@ -248,16 +283,35 @@ struct PoolDoublesRecordTimelineSection: View {
             if expanded {
                 Divider()
                 HStack(spacing: 8) {
-                    Text(pairText("nrec_shot_column", "Shot")).frame(width: 32, alignment: .leading)
-                    Text(pairText("nrec_shooter", "Shooter")).frame(maxWidth: .infinity, alignment: .leading)
-                    Text(pairText("nrec_result", "Result")).frame(maxWidth: .infinity, alignment: .trailing)
+                    Text(pairText("nrec_shot_column", "Shot"))
+                        .frame(width: 32, alignment: .leading)
+                    if model.rules.singles {
+                        Text(pairText("nrec_shooter", "Shooter"))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(pairText("nrec_result", "Result"))
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    } else {
+                        Text(pairText("nrec_shooter", "Shooter"))
+                            .frame(width: 46, alignment: .center)
+                        Text(pairText("nrec_result", "Result"))
+                            .frame(maxWidth: .infinity, alignment: .center)
+                        Text(pairText("nrec_next", "Next"))
+                            .frame(width: 46, alignment: .center)
+                    }
                 }
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.textSecondary)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
                 .padding(.vertical, Theme.sm)
                 ForEach(rack.shots.indices, id: \.self) { index in
                     Divider()
-                    PairHistoryRow(rules: model.rules, shot: rack.shots[index], live: false)
+                    PairHistoryRow(
+                        rules: model.rules,
+                        shot: rack.shots[index],
+                        live: false,
+                        nextSeat: model.rules.singles ? nil : PairHistoryRow.inferredNextSeat(in: rack.shots, at: index)
+                    )
                 }
             }
         }

@@ -198,7 +198,9 @@ enum BookingStartPersistence {
             rightName: names.right,
             rules: rules,
             openingServer: setup.servingSide == MatchSide.right.rawValue ? .right : .left,
-            doublesPlayerNames: doublesNames
+            doublesPlayerNames: doublesNames,
+            team0FirstReceiverSlotIndex: setup.team0FirstReceiverSlotIndex,
+            team1FirstReceiverSlotIndex: setup.team1FirstReceiverSlotIndex
         )
         if isDoubles {
             state.leftName = state.doublesTeamDisplayName(for: .left)

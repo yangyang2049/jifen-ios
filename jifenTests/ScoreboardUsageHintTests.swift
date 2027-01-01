@@ -36,9 +36,12 @@ final class ScoreboardUsageHintTests: XCTestCase {
                 setup: setup
             )?.gameType
         }
-        let covered = Set(baseTypes + doublesTypes)
+        // 麻将由地区入口单独插入，不在固定的 31 个目录项里。
+        let mahjong = ScoreboardUsageHintDescriptor.resolve(gameType: .mahjong, setup: nil)
+        XCTAssertEqual(mahjong?.localizationKey, "mahjong_instructions_body")
+        let covered = Set(baseTypes + doublesTypes + [mahjong?.gameType].compactMap { $0 })
 
-        XCTAssertEqual(covered.count, 36)
+        XCTAssertEqual(covered.count, 37)
         XCTAssertEqual(covered, Set(ScoreCore.GameType.allCases))
     }
 
@@ -228,9 +231,9 @@ final class ScoreboardUsageHintTests: XCTestCase {
         }
     }
 
-    func testTouchGuardBlacklistMatchesAndroidTrueSource() {
-        // 对齐安卓：斗地主/掼蛋/升级/UNO/多分数板固定不启用防误触。
-        let disabled: Set<ScoreCore.GameType> = [.doudizhu, .guandan, .shengji, .uno, .multiScoreboard]
+    func testTouchGuardBlacklistIncludesMahjongAndCardBoards() {
+        // 斗地主/掼蛋/升级/UNO/麻将/多分数板固定不启用防误触。
+        let disabled: Set<ScoreCore.GameType> = [.doudizhu, .guandan, .shengji, .uno, .mahjong, .multiScoreboard]
         for type in ScoreCore.GameType.allCases {
             XCTAssertEqual(
                 ScoreboardUsageHintHelper.disablesTouchGuard(type),

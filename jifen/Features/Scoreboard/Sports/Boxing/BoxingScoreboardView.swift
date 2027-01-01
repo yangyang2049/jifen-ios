@@ -441,6 +441,10 @@ struct BoxingScoreboardView: View {
             return
         }
 
+        let legacyOutcome = BoxingResumeState.legacyOutcome(
+            metadata: record.extraData?["boxingOutcome"]?.value as? [String: Any],
+            actions: record.actions
+        )
         viewModel.restoreLegacyMatch(
             leftName: record.team1Name,
             rightName: record.team2Name,
@@ -448,8 +452,11 @@ struct BoxingScoreboardView: View {
             rightScore: record.team2FinalScore,
             leftSets: (record.extraData?["leftSets"]?.value as? Int) ?? record.team1SetScore ?? 0,
             rightSets: (record.extraData?["rightSets"]?.value as? Int) ?? record.team2SetScore ?? 0,
-            currentRound: (record.extraData?["currentRound"]?.value as? Int) ?? 1,
-            maxRounds: (record.extraData?["maxRounds"]?.value as? Int) ?? 3
+            currentRound: legacyOutcome?.round ?? (record.extraData?["currentRound"]?.value as? Int) ?? 1,
+            maxRounds: max((record.extraData?["maxRounds"]?.value as? Int) ?? 3, legacyOutcome?.round ?? 1),
+            sidesSwapped: (record.extraData?["sidesSwapped"]?.value as? Bool) ?? false,
+            finished: legacyOutcome != nil,
+            outcome: legacyOutcome
         )
     }
 }
@@ -471,7 +478,7 @@ struct BoxingRoundDialog: View {
     var deciding = false
     var onDecision: ((MatchSide, BoxingMethod) -> Void)?
     @State private var winner: MatchSide?
-    @State private var method: BoxingMethod = .ko
+    @State private var method: BoxingMethod?
     let onConfirm: () -> Void
     let onCancel: () -> Void
 
@@ -511,14 +518,15 @@ struct BoxingRoundDialog: View {
 
                     HStack(spacing: Theme.spacing) {
                         actionButton(title: NSLocalizedString("cancel", comment: ""), background: .white.opacity(0.1), action: onCancel)
+                        let decisionIncomplete = deciding && (winner == nil || method == nil)
                         actionButton(title: NSLocalizedString(deciding ? "finish_game" : "confirm", comment: ""),
                                      background: Theme.primary) {
                             if deciding {
-                                if let winner { onDecision?(winner, method) }
+                                if let winner, let method { onDecision?(winner, method) }
                             } else { onConfirm() }
                         }
-                        .disabled(deciding && winner == nil)
-                        .opacity(deciding && winner == nil ? 0.4 : 1)
+                        .disabled(decisionIncomplete)
+                        .opacity(decisionIncomplete ? 0.4 : 1)
                         .accessibilityIdentifier("boxing_confirm")
                     }.padding(.horizontal, Theme.Inset.large).padding(.bottom, Theme.padding)
                 }

@@ -77,6 +77,7 @@ import Observation
         let revision = await repository.client.authSessionRevision()
         do {
             let groups: [ScoreGroup] = try await repository.allPages("", expectedAuthRevision: revision)
+            guard generation == epoch, currentAccountID() == id, !Task.isCancelled else { return }
             var received: [PersonalRecordEnvelope] = []; var current: [String: GroupMember] = [:]
             var seen = Set<String>()
             func append(_ result: GroupResult, name: String, me: GroupMember, roster: [GroupMember]) throws {
@@ -93,11 +94,13 @@ import Observation
             for group in groups {
                 try Task.checkCancellation()
                 let roster: [GroupMember] = try await repository.allPages("/\(group.id)/members", expectedAuthRevision: revision)
+                guard generation == epoch, currentAccountID() == id, !Task.isCancelled else { return }
                 guard let me = roster.first(where: { $0.kind == "account" && $0.accountId == id }) else { continue }
                 current[group.id] = me
                 var cursor: String?
                 repeat {
                     let page = try await repository.results(group.id, cursor: cursor, memberID: me.canonicalMemberId ?? me.id, status: "confirmed", expectedAuthRevision: revision)
+                    guard generation == epoch, currentAccountID() == id, !Task.isCancelled else { return }
                     for result in page.items where Self.isMine(result, member: me) {
                         try append(result, name: group.name, me: me, roster: roster)
                     }

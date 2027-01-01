@@ -93,11 +93,14 @@ struct VolleyballTimeoutControls: View {
 
 struct VolleyballTimeoutCard: View {
     private static let timeoutSoundGraceMilliseconds: Int64 = 2_000
+    /// 前台每秒 tick 一次，到期判定最多滞后约 1 秒；超过该窗口仍未震动说明应用当时不在前台。
+    private static let timeoutHapticGraceMilliseconds: Int64 = 3_000
 
     let store: RallySessionStore
     let event: VolleyballTimeout
     let writable: Bool
     let onTimeUp: () -> Void
+    @Environment(\.scenePhase) private var scenePhase
     @State private var session: OfficialBreakSession
     @State private var notifiedExpiration = false
 
@@ -121,13 +124,19 @@ struct VolleyballTimeoutCard: View {
         .onChange(of: session.state?.remainingSeconds, initial: true) { _, seconds in
             guard seconds == 0, writable, !notifiedExpiration else { return }
             notifiedExpiration = true
-            VibrationManager.shared.vibrateHeavy()
             if let state = session.state {
                 let endMilliseconds = state.startedWallClockMilliseconds + Int64(state.durationSeconds) * 1_000
                 let nowMilliseconds = Int64(Date.now.timeIntervalSince1970 * 1_000)
-                if nowMilliseconds - endMilliseconds <= Self.timeoutSoundGraceMilliseconds {
+                let elapsedMilliseconds = nowMilliseconds - endMilliseconds
+                // 退后台期间计时器不刷新，回前台首次 tick 才把剩余时间归零；此时不再补强震动或提示音。
+                if scenePhase == .active, elapsedMilliseconds <= Self.timeoutHapticGraceMilliseconds {
+                    VibrationManager.shared.vibrateHeavy()
+                }
+                if scenePhase == .active, elapsedMilliseconds <= Self.timeoutSoundGraceMilliseconds {
                     SoundManager.shared.playSound("timeout")
                 }
+            } else if scenePhase == .active {
+                VibrationManager.shared.vibrateHeavy()
             }
             onTimeUp()
         }

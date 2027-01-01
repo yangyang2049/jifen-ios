@@ -672,6 +672,14 @@ struct WatchFinishedOverlay: View {
     let onPlayAgain: () -> Void
     let onExit: () -> Void
     @State private var undoDeadline: Date = .distantPast
+    @State private var actionCooldownUntil: Date = .distantPast
+
+    private func guardedAction(_ action: @escaping () -> Void) {
+        let now = Date()
+        guard now >= actionCooldownUntil else { return }
+        actionCooldownUntil = now.addingTimeInterval(0.35)
+        action()
+    }
 
     private static let actionHeight: CGFloat = 44
     private static let gold = Color(hex: 0xFFD285)
@@ -817,7 +825,7 @@ struct WatchFinishedOverlay: View {
 
     private func actions(compact: Bool) -> some View {
         HStack(spacing: 6) {
-            Button(action: onExit) {
+            Button(action: { guardedAction(onExit) }) {
                 Image(systemName: "house")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(.white)
@@ -836,14 +844,14 @@ struct WatchFinishedOverlay: View {
                     compact: compact,
                     background: WatchTheme.card,
                     countdownDeadline: undoDeadline,
-                    action: onUndo
+                    action: { guardedAction(onUndo) }
                 )
             } else if canPlayAgain {
                 finishedActionButton(
                     title: NSLocalizedString("watch_play_again", value: "再来一场", comment: ""),
                     compact: compact,
                     background: Color(hex: 0x008336),
-                    action: onPlayAgain
+                    action: { guardedAction(onPlayAgain) }
                 )
             }
         }

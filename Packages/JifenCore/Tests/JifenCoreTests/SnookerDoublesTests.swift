@@ -124,6 +124,39 @@ struct SnookerDoublesTests {
         #expect(legacy.teamHighBreaks == nil)
     }
 
+    @Test func frameSummaryStatsResetBetweenFramesWhileMatchTotalsSurvive() {
+        // 第 1 局：A1/A2 轮流打进 1 + 7，单局结算时本局统计为 8 分。
+        let settled = play(start(shot: true), .potBall(points: 1), .potBall(points: 7),
+                           .settleFrame(winner: .left))
+        #expect(settled.doubles?.framePoints == [1, 7, 0, 0])
+        #expect(settled.doubles?.frameTeamHighBreaks == [8, 0])
+        #expect(settled.doubles?.personalPoints == [1, 7, 0, 0])
+        #expect(settled.doubles?.teamHighBreaks == [8, 0])
+
+        // 确认进入第 2 局后本局统计清零，整场累计保留。
+        let next = play(settled, .confirmNextFrame,
+                        .doubles(.chooseOpeners(leftSecond: true, rightSecond: true)))
+        #expect(next.doubles?.framePoints == [0, 0, 0, 0])
+        #expect(next.doubles?.frameTeamHighBreaks == [0, 0])
+        #expect(next.doubles?.personalPoints == [1, 7, 0, 0])
+        #expect(next.doubles?.teamHighBreaks == [8, 0])
+
+        // 第 2 局：右队打进 1 + 6，单局卡只显示本局 7 分，累计仍保留整场最高。
+        let second = play(next, .potBall(points: 1), .potBall(points: 6))
+        #expect(second.doubles?.framePoints == [0, 0, 6, 1])
+        #expect(second.doubles?.frameTeamHighBreaks == [0, 7])
+        #expect(second.doubles?.personalPoints == [1, 7, 6, 1])
+        #expect(second.doubles?.teamHighBreaks == [8, 7])
+
+        // 重开第 2 局（rerack）：整场累计回到第 1 局结束，第 2 局单局统计必须清零而不是倒灌第 1 局数据。
+        let reracked = play(second, .doubles(.rerack))
+        #expect(reracked.doubles?.framePoints == [0, 0, 0, 0])
+        #expect(reracked.doubles?.frameHighestBreak == [0, 0, 0, 0])
+        #expect(reracked.doubles?.frameTeamHighBreaks == [0, 0])
+        #expect(reracked.doubles?.personalPoints == [1, 7, 0, 0])
+        #expect(reracked.doubles?.teamHighBreaks == [8, 0])
+    }
+
     @Test func renamedSeatsAndReset() {
         let state = play(start(shot: true), .potBall(points: 1), .doubles(.rename(["A", "A", "C", "D"])))
         #expect(state.doubles?.seat(.left) == 1)

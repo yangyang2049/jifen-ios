@@ -197,9 +197,19 @@ struct WatchFootballScoreView: View {
                         confirmation = .finish
                     },
                     onReset: {
-                        guard linkedSessionId == nil, !scoringLocked else { return }
+                        guard !scoringLocked else { return }
                         showMenu = false
-                        confirmation = .reset
+                        if linkedSessionId == nil {
+                            confirmation = .reset
+                        } else if canStartLinkedNextMatch {
+                            restartMatch()
+                        } else {
+                            linkService.lastLinkErrorMessage = NSLocalizedString(
+                                "linked_score_reset_unavailable",
+                                value: "联动比赛中无法重置，请先结束比赛。",
+                                comment: ""
+                            )
+                        }
                     },
                     extraActions: menuExtraActions
                 )
@@ -293,25 +303,64 @@ struct WatchFootballScoreView: View {
             GeometryReader { proxy in
                 let halfHeight = proxy.size.height / 2
                 VStack(spacing: 0) {
-                    half(layout.engineSide(onScreen: .left))
-                        .frame(height: halfHeight)
-                    half(layout.engineSide(onScreen: .right))
-                        .frame(height: halfHeight)
+                    half(
+                        layout.engineSide(onScreen: .left),
+                        verticalLayout: VerticalHalfLayout(
+                            height: halfHeight,
+                            topInset: WatchLayout.isCompactScreen ? 18 : 24,
+                            bottomReserve: 0
+                        )
+                    )
+                    .frame(height: halfHeight)
+                    half(
+                        layout.engineSide(onScreen: .right),
+                        verticalLayout: VerticalHalfLayout(
+                            height: halfHeight,
+                            topInset: 4,
+                            bottomReserve: verticalBottomReserve
+                        )
+                    )
+                    .frame(height: halfHeight)
                 }
             }
         }
     }
 
-    private func half(_ side: MatchSide) -> some View {
+    private struct VerticalHalfLayout {
+        let height: CGFloat
+        let topInset: CGFloat
+        let bottomReserve: CGFloat
+    }
+
+    /// 竖屏底栏浮在下方队伍色块上，为底部时钟/按钮预留高度，避免盖住比分。
+    private var verticalBottomReserve: CGFloat {
+        if isFinished { return 4 }
+        if periodCompleted { return WatchLayout.isCompactScreen ? 40 : 46 }
+        if isFiveAside, !kickedOff { return 46 }
+        if isFiveAside { return WatchLayout.isCompactScreen ? 34 : 40 }
+        return WatchLayout.isCompactScreen ? 26 : 30
+    }
+
+    private func half(_ side: MatchSide, verticalLayout: VerticalHalfLayout? = nil) -> some View {
         let isLeft = side == .left
         let name = isLeft ? leftName : rightName
         let score = isLeft ? leftScore : rightScore
         let scoreText = "\(score)"
         let verticalScoreSize: CGFloat = WatchLayout.cachedScreenWidth <= 176 ? 46 : 62
+        let nameFontSize: CGFloat = isHorizontal ? 14 : (WatchLayout.isCompactScreen ? 13 : 15)
+        let nameHeight = nameFontSize + 6
+        let horizontalScoreBase: CGFloat = 56
+        var baseSize: CGFloat = isHorizontal ? horizontalScoreBase : verticalScoreSize
+        var minimumSize: CGFloat = isHorizontal ? 40 : 44
+        if let verticalLayout {
+            let availableForScore = max(20, verticalLayout.height - verticalLayout.topInset - verticalLayout.bottomReserve - nameHeight)
+            baseSize = min(baseSize, max(24, availableForScore - 2))
+            minimumSize = min(minimumSize, baseSize)
+        }
         let scoreFont = WatchScoreTypography.adaptiveFontSize(
-            baseSize: isHorizontal ? 56 : verticalScoreSize,
+            baseSize: baseSize,
             scoreText: scoreText,
-            minimumSize: isHorizontal ? 40 : 44
+            minimumSize: minimumSize
         )
         let scoreLabel = Text(scoreText)
             .font(WatchScoreTypography.primaryScore(size: scoreFont))
@@ -320,18 +369,29 @@ struct WatchFootballScoreView: View {
             .lineLimit(1)
             .minimumScaleFactor(0.55)
         let nameLabel = Text(name)
-            .font(.system(size: 14, weight: .medium))
+            .font(.system(size: nameFontSize, weight: .medium))
             .foregroundStyle(.white.opacity(0.86))
             .lineLimit(1)
-            .minimumScaleFactor(isHorizontal ? 0.6 : 1)
+            .minimumScaleFactor(isHorizontal ? 0.6 : 0.75)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 8)
 
         return ZStack {
-            scoreLabel
-            nameLabel
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .padding(.top, isHorizontal ? WatchLayout.scoreboardTopNameInset : 12)
+            if let verticalLayout {
+                VStack(spacing: 0) {
+                    nameLabel
+                        .padding(.top, verticalLayout.topInset)
+                    scoreLabel
+                        .frame(maxHeight: .infinity)
+                }
+                .padding(.bottom, verticalLayout.bottomReserve)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                scoreLabel
+                nameLabel
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(.top, WatchLayout.scoreboardTopNameInset)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(isLeft ? WatchTheme.teamRed : WatchTheme.teamBlue)
@@ -352,21 +412,9 @@ struct WatchFootballScoreView: View {
     private var bottomControl: some View {
         if !isFinished {
             if periodCompleted {
-                VStack(spacing: 4) {
+                VStack(spacing: isHorizontal ? 4 : 3) {
                     clockPill
-                    Button(action: handleClockTap) {
-                        Text(periodActionTitle)
-                            .font(.system(size: WatchLayout.isCompactScreen ? 12 : 14, weight: .semibold))
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.8)
-                            .multilineTextAlignment(.center)
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 12)
-                            .frame(minHeight: 40)
-                            .background(WatchTheme.successGreen, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("watch_football_period_action")
+                    periodActionButton(lineLimit: isHorizontal ? 2 : 1, minHeight: isHorizontal ? 40 : 32)
                 }
                 .padding(.horizontal, WatchLayout.pageHorizontalPadding)
                 .padding(.bottom, isHorizontal ? 8 : 4)
@@ -378,6 +426,25 @@ struct WatchFootballScoreView: View {
                 clockPill
             }
         }
+    }
+
+    private func periodActionButton(lineLimit: Int, minHeight: CGFloat) -> some View {
+        Button(action: handleClockTap) {
+            Text(periodActionTitle)
+                .font(.system(
+                    size: WatchLayout.isCompactScreen || !isHorizontal ? 11 : 14,
+                    weight: .semibold
+                ))
+                .lineLimit(lineLimit)
+                .minimumScaleFactor(0.7)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.white)
+                .padding(.horizontal, isHorizontal ? 12 : 8)
+                .frame(minHeight: minHeight)
+                .background(WatchTheme.successGreen, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("watch_football_period_action")
     }
 
     private var periodActionTitle: String {
@@ -1055,8 +1122,22 @@ struct WatchFootballScoreView: View {
 
     @discardableResult
     private func finalizeFinish() -> Bool {
-        // The linked coordinator writes the confirmed record under the match ID.
-        guard linkedSessionId == nil else { return true }
+        if linkedSessionId != nil {
+            // 若手机权威已不可达或已离场（canExitBoard == true），放行退出，避免用户在完赛页被卡死。
+            if !hasCurrentLinkedMatch { return true }
+            if !store.isLinkedFinishConfirmed { return canExitBoard }
+            if store.savedRecordID == nil {
+                linkService.intentSync.retryPendingAfterReconnect()
+                store.applyLinkedIntentUpdate(linkService.intentSync.update)
+            }
+            guard store.savedRecordID != nil else {
+                showRecordSaveFailure = true
+                return false
+            }
+            didSaveRecord = true
+            if resumeStore.session?.linkHandle == linkedHandle { resumeStore.clear() }
+            return true
+        }
         guard isFinished, store.savedRecordID == nil, !didSaveRecord, !scoringLocked else { return true }
         finishUndoAvailable = false
         guard store.saveFinishedRecord(into: resumeStore, gameType: gameType, recordID: recordID) else {

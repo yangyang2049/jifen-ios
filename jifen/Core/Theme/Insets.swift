@@ -43,5 +43,6 @@ extension Theme {
         static let footballAction: CGFloat = 78
         static let archeryHeader: CGFloat = 80
         static let bottomActions: CGFloat = 88
+        static let toastClearance: CGFloat = 76
     }
 }

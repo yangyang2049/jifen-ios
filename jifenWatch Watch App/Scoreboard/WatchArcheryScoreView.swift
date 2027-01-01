@@ -75,7 +75,13 @@ struct WatchArcheryScoreView: View {
     }
 
     private var isMatchFinished: Bool { matchState.finished || store.isPendingLinkedFinish }
-    private var winner: MatchSide? { store.isPendingLinkedFinish ? nil : matchState.winnerSide }
+    private var winner: MatchSide? {
+        guard !store.isPendingLinkedFinish else { return nil }
+        if let bySets = matchState.winnerSide { return bySets }
+        // 0:0 局提前结束时按当前累计环数展示领先方胜标，与记录投影口径保持一致。
+        guard matchState.finished, redSets + blueSets == 0, redScore != blueScore else { return nil }
+        return redScore > blueScore ? .left : .right
+    }
 
     private var linkedHandle: LinkedMatchHandle? {
         guard let linkedSessionId, let handle = linkService.activeHandle, handle.sessionId == linkedSessionId else { return nil }
@@ -492,8 +498,14 @@ struct WatchArcheryScoreView: View {
                 ? NSLocalizedString("linked_score_pending_finish", value: "Waiting for sync", comment: "")
                 : NSLocalizedString("watch_match_finished", comment: "Match finished"),
             scoreItems: [
-                WatchFinishedScoreItem(name: leftName, score: redSets),
-                WatchFinishedScoreItem(name: rightName, score: blueSets)
+                WatchFinishedScoreItem(
+                    name: leftName,
+                    score: redSets + blueSets > 0 ? redSets : redScore
+                ),
+                WatchFinishedScoreItem(
+                    name: rightName,
+                    score: redSets + blueSets > 0 ? blueSets : blueScore
+                )
             ],
             winner: .side(winner),
             undoAvailable: linkedSessionId == nil && undoButtonVisible,

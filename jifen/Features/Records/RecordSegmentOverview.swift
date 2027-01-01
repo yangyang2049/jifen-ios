@@ -286,6 +286,8 @@ struct RecordSegmentOverview: View {
     let unit: RecordSegmentUnit
     let team1: String
     let team2: String
+    var team1Lines: [String] = []
+    var team2Lines: [String] = []
     var isShare: Bool
     /// 射箭决胜箭列；nil 表示没有独立的决胜箭结果。
     var shootOff: RecordSegmentScore?
@@ -345,20 +347,29 @@ struct RecordSegmentOverview: View {
             }
             .padding(.vertical, Theme.xs)
             Divider()
-            scoreRow(team1, team: .team1, scores: scores, shootOff: withShootOff ? shootOff : nil)
+            scoreRow(team1, lines: team1Lines, team: .team1, scores: scores, shootOff: withShootOff ? shootOff : nil)
             Divider()
-            scoreRow(team2, team: .team2, scores: scores, shootOff: withShootOff ? shootOff : nil)
+            scoreRow(team2, lines: team2Lines, team: .team2, scores: scores, shootOff: withShootOff ? shootOff : nil)
         }
     }
 
-    private func scoreRow(_ name: String, team: RecordTeam, scores: [RecordSegmentScore],
+    private func scoreRow(_ name: String, lines: [String], team: RecordTeam, scores: [RecordSegmentScore],
                           shootOff: RecordSegmentScore?) -> some View {
-        HStack(spacing: 0) {
-            Text(name)
-                .font(.caption)
-                .lineLimit(2)
-                .padding(.trailing, Theme.xs)
-                .frame(width: 62, alignment: .leading)
+        let resolvedLines = lines.isEmpty ? [name] : lines
+        return HStack(spacing: 0) {
+            Group {
+                if resolvedLines.count == 2 {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(resolvedLines[0]).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(resolvedLines[1]).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                } else {
+                    Text(name).lineLimit(2)
+                }
+            }
+            .font(.caption)
+            .padding(.trailing, Theme.xs)
+            .frame(width: 62, alignment: .leading)
             ForEach(scores) { score in
                 cell(score, team: team)
             }

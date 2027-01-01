@@ -132,11 +132,42 @@ struct PairHistoryRow: View {
     let rules: PairRules
     let shot: PairShot
     let live: Bool
+    /// 非单打记录详情传入：使用 `A1/A2/B1/B2` 席位码并在右侧展示下一杆席位。
+    var nextSeat: Int? = nil
 
+    private var usesSeatColumns: Bool { !live && !rules.singles && nextSeat != nil }
     private var secondary: Color { live ? PairDoublesPalette.light : Theme.textSecondary }
     private var primary: Color { live ? Color.white : Theme.textPrimary }
 
+    private static let seatCodes = ["A1", "A2", "B1", "B2"]
+
+    static func seatCode(_ seat: Int) -> String {
+        seatCodes.indices.contains(seat) ? seatCodes[seat] : "—"
+    }
+
+    /// 推算本局下一杆持杆席位（更正/重开取明确目标；调余球/让球跳过）。
+    static func inferredNextSeat(in shots: [PairShot], at index: Int) -> Int {
+        guard shots.indices.contains(index) else { return -1 }
+        let shot = shots[index]
+        if shot.kind == .correct || shot.kind == .rerack { return shot.choice }
+        if shot.kind == .win || shot.kind == .loss || shot.kind == .remaining || shot.kind == .handicap { return -1 }
+        if index + 1 < shots.count {
+            for nextIndex in (index + 1)..<shots.count {
+                let next = shots[nextIndex]
+                if next.rack != shot.rack { break }
+                if next.kind != .remaining && next.kind != .handicap { return next.seat }
+            }
+        }
+        return -1
+    }
+
     private var result: String {
+        if usesSeatColumns {
+            if shot.kind == .correct { return pairText("pair_correct", "Correct shooter") }
+            if shot.kind == .rerack, shot.choice != shot.seat {
+                return pairText("record_pool_opponent_breaks", "Opponent breaks")
+            }
+        }
         let label = PairDoublesDerive.shotLabel(match: PairMatch(rules: rules, first: 0), shot: shot)
         if shot.kind == .correct, !live { return pairText("pair_correct", "Correct shooter") + " → " + label }
         return label
@@ -161,34 +192,68 @@ struct PairHistoryRow: View {
                         .font(.system(size: 13)).foregroundStyle(secondary)
                         .frame(width: 32, alignment: .leading)
                 }
-                VStack(alignment: .leading, spacing: 3) {
-                    if live {
-                        Text(shot.kind == .remaining ? pairText("pair_remaining_adjust", "Adjust balls left")
-                             : shot.kind == .handicap ? pairText("race_handicap_log", "Handicap removed")
-                             : shot.kind == .correct ? pairText("pair_correct", "Correct shooter")
-                             : pairTextFormat("pair_index", "Rack %1$d · Shot %2$d", shot.rack, shot.stroke))
-                            .font(.system(size: 12)).foregroundStyle(secondary)
+                if usesSeatColumns {
+                    seatTag(shot.kind == .remaining ? -1 : shot.seat, teamFallback: shot.kind == .remaining ? (shot.seat >> 1) : nil)
+                    Text(result)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(resultColor)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                    seatTag(nextSeat ?? -1)
+                } else {
+                    VStack(alignment: .leading, spacing: 3) {
+                        if live {
+                            Text(shot.kind == .remaining ? pairText("pair_remaining_adjust", "Adjust balls left")
+                                 : shot.kind == .handicap ? pairText("race_handicap_log", "Handicap removed")
+                                 : shot.kind == .correct ? pairText("pair_correct", "Correct shooter")
+                                 : pairTextFormat("pair_index", "Rack %1$d · Shot %2$d", shot.rack, shot.stroke))
+                                .font(.system(size: 12)).foregroundStyle(secondary)
+                        }
+                        HStack(spacing: 6) {
+                            Circle().fill(PairDoublesPalette.team(shot.seat >> 1)).frame(width: 7, height: 7)
+                            Text(shot.kind == .remaining ? PairDoublesDerive.teamName(shot.seat >> 1)
+                                 : (rules.names.indices.contains(shot.seat) ? rules.names[shot.seat] : "—"))
+                                .font(.system(size: 14, weight: .medium)).lineLimit(1).foregroundStyle(primary)
+                        }
                     }
-                    HStack(spacing: 6) {
-                        Circle().fill(Color(hex: shot.seat < 2 ? "F55252" : "3896FF")).frame(width: 7, height: 7)
-                        Text(shot.kind == .remaining ? PairDoublesDerive.teamName(shot.seat >> 1)
-                             : (rules.names.indices.contains(shot.seat) ? rules.names[shot.seat] : "—"))
-                            .font(.system(size: 14, weight: .medium)).lineLimit(1).foregroundStyle(primary)
-                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(result)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(resultColor)
+                        .multilineTextAlignment(.trailing)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Text(result)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(resultColor)
-                    .multilineTextAlignment(.trailing)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
             if let detail = shot.detail { detailViews(detail: detail) }
             if let balls = shot.balls, !balls.isEmpty { ballRows(balls) }
         }
         .padding(.vertical, Theme.Inset.compact)
         .frame(minHeight: live ? 38 : 44)
+    }
+
+    private func seatTag(_ seat: Int, teamFallback: Int? = nil) -> some View {
+        HStack(spacing: 4) {
+            if seat >= 0 {
+                Circle().fill(PairDoublesPalette.team(seat >> 1)).frame(width: 7, height: 7)
+            } else if let teamFallback {
+                Circle().fill(PairDoublesPalette.team(teamFallback)).frame(width: 7, height: 7)
+            }
+            let code = seat >= 0
+                ? Self.seatCode(seat)
+                : (teamFallback.map { $0 == 0 ? "A" : "B" } ?? "—")
+            Text(code)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(seat >= 0 || teamFallback != nil ? primary : secondary)
+                .lineLimit(1)
+        }
+        .frame(width: 46, alignment: .center)
+        .accessibilityLabel(
+            seat >= 0 && rules.names.indices.contains(seat)
+                ? "\(Self.seatCode(seat)) \(rules.names[seat])"
+                : (teamFallback.map { PairDoublesDerive.teamName($0) } ?? "—")
+        )
     }
 
     private func ballRows(_ balls: [Int]) -> some View {

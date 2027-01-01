@@ -247,6 +247,9 @@ final class RallySessionStore {
             volleyballTimeouts = VolleyballTimeouts(entries)
         }
         let recordContext = ScoreSessionRecordContext.decode(resumeBundle.auxiliaryPayload)
+        if let gaps = recordContext?.backgroundGaps, !gaps.isEmpty {
+            PlaySessionTracker.shared.restoreBackgroundGaps(recordID: session.sessionId.uuidString, gaps: gaps)
+        }
         reopenedResumeID = recordContext?.reopenedResumeID
         let restoredDetailedActions = recordContext?.detailedActions
             ?? ScoreboardRecordManager.shared.getRecordById(session.sessionId.uuidString)?.detailedActions
@@ -827,7 +830,9 @@ final class RallySessionStore {
             completion?(true)
             return
         }
-        machine.setResumeAuxiliaryPayload(recordContext.encoded)
+        var payloadContext = recordContext
+        payloadContext.captureBackgroundGaps(for: sessionId)
+        machine.setResumeAuxiliaryPayload(payloadContext.encoded)
         let bundle = machine.resumeBundle()
         let actions = detailedActions
         let matchTimeEnabled = showMatchTimeEnabled

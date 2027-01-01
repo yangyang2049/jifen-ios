@@ -934,7 +934,11 @@ struct MultiScoreboardView: View {
 
     /// 本板真实进展：撤销历史 / 比分 / 流水 / 已完赛。无进展时结束只退出，不落库。
     private var multiScoreHasProgress: Bool {
-        !history.isEmpty
+        if isRoundMode {
+            // 逐轮模式只改姓名或未结算第一轮并清空时，不算有可保存的比赛进展。
+            return ledger.hasPendingRound || !(ledger.rounds?.isEmpty ?? true) || gameFinished
+        }
+        return !history.isEmpty
             || players.contains { $0.score != 0 }
             || !actions.isEmpty
             || gameFinished

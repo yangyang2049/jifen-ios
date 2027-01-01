@@ -97,13 +97,13 @@ struct MahjongActionSheetView: View {
                     if !errorMessage.isEmpty {
                         Text(errorMessage)
                             .font(.footnote)
-                            .foregroundStyle(Color(hex: "FFB1AB"))
+                            .foregroundStyle(Theme.Mahjong.negativeText)
                             .multilineTextAlignment(.center)
                     }
 
                     bottomActions
                 }
-                .padding(16)
+                .padding(Theme.padding)
                 .frame(maxWidth: min(geo.size.width - 24, maxCardWidth))
                 .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
@@ -513,7 +513,7 @@ struct MahjongActionSheetView: View {
                  ? NSLocalizedString("mahjong_adjust_hint", value: "输入各家的增减分，合计为 0", comment: "")
                  : effect)
                 .font(.footnote)
-                .foregroundStyle(effect.isEmpty ? .white.opacity(0.7) : Color(hex: "FFB1AB"))
+                .foregroundStyle(effect.isEmpty ? .white.opacity(0.7) : Theme.Mahjong.negativeText)
 
             ForEach(0..<session.scores.count, id: \.self) { index in
                 HStack {
@@ -605,7 +605,7 @@ struct MahjongActionSheetView: View {
                 }
             }
         }
-        .padding(.top, 4)
+        .padding(.top, Theme.xs)
     }
 
     // MARK: - Ledger View
@@ -620,7 +620,7 @@ struct MahjongActionSheetView: View {
                 Text(NSLocalizedString("mahjong_no_entries_yet", value: "暂无流水", comment: ""))
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.65))
-                    .padding(.vertical, 24)
+                    .padding(.vertical, Theme.lg)
             } else {
                 Picker("", selection: $ledgerCumulative) {
                     Text(NSLocalizedString("mahjong_recap_hand_net", value: "本手净分", comment: "")).tag(false)
@@ -657,7 +657,7 @@ struct MahjongActionSheetView: View {
                             }
                         }
                     }
-                    .padding(12)
+                    .padding(Theme.spacing)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
                 }
@@ -695,7 +695,7 @@ struct MahjongActionSheetView: View {
                 }
             }
         }
-        .padding(12)
+        .padding(Theme.spacing)
         .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
     }
 
@@ -719,7 +719,7 @@ struct MahjongActionSheetView: View {
                 .foregroundStyle(selected ? Theme.textOnPrimary : .white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.72)
-                .padding(.horizontal, 8)
+                .padding(.horizontal, Theme.sm)
                 .frame(maxWidth: .infinity)
                 .frame(height: 40)
                 .background(selected ? Theme.primary : Color.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))

@@ -31,58 +31,93 @@ private extension TeamPlayerRole {
     }
 }
 
-private struct RosterPlayerRow: View {
-    let player: TeamPlayer
-
-    var body: some View {
-        HStack {
-            Text(player.displayLabel).foregroundStyle(Theme.textPrimary)
-            Spacer()
-            if player.role != .none {
-                Text(player.role.title).font(.subheadline).foregroundStyle(Theme.accentForeground)
-            }
-        }
-        .frame(minHeight: 32)
-        .contentShape(Rectangle())
-    }
+private func rosterNumberText(_ player: TeamPlayer) -> String {
+    player.number.isEmpty ? "–" : "#\(player.number)"
 }
 
 struct TeamRosterView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var team: SavedTeamEntry
     @State private var selected = Set<String>()
+    @State private var isSelecting = false
     @State private var editing: TeamPlayer?
     @State private var adding = false
     @State private var exporting = false
-    @State private var deleting = false
-    @State private var renaming = false
-    @State private var name = ""
+    @State private var showRenameDialog = false
+    @State private var nameInput = ""
+    @State private var showRemoveConfirm = false
+    @State private var removalIds = Set<String>()
+    @State private var removalAfterEditorDismiss: String?
     @State private var error = ""
-    @State private var editMode: EditMode = .inactive
+    @State private var toastMessage = ""
+    @State private var showToast = false
     private let manager = CommonNamesManager.shared
 
     init(team: SavedTeamEntry) {
         _team = State(initialValue: team)
     }
 
+    private var players: [TeamPlayer] { team.players }
+    private var isFull: Bool { players.count >= TeamRosterRules.maxTeamPlayers }
+    private var allSelected: Bool { !players.isEmpty && selected.count == players.count }
+
     var body: some View {
-        List(selection: $selected) {
-            Section {
-                if team.players.isEmpty {
-                    Text("roster_hint").foregroundStyle(Theme.textSecondary)
-                }
-                ForEach(team.players) { player in
-                    if editMode.isEditing {
-                        RosterPlayerRow(player: player).tag(player.id)
+        ZStack {
+            Theme.backgroundColor.ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    if !isSelecting {
+                        headerRow
+                    }
+                    if players.isEmpty {
+                        emptyState
                     } else {
-                        Button { editing = player } label: { RosterPlayerRow(player: player) }
+                        rosterList
                     }
                 }
-            } header: {
-                HStack {
-                    Text("roster_members")
+                .frame(
+                    maxWidth: CommonDataManagementChrome.contentMaxWidth,
+                    maxHeight: .infinity
+                )
+                .overlay(alignment: .bottom) {
+                    if !isSelecting {
+                        CommonDataFloatingAddButton(
+                            title: isFull
+                                ? NSLocalizedString("roster_full", value: "名单已满（30 人）", comment: "")
+                                : NSLocalizedString("roster_add", value: "添加选手", comment: ""),
+                            isEnabled: !isFull,
+                            showsIcon: !isFull
+                        ) {
+                            adding = true
+                        }
+                        .accessibilityIdentifier("roster_add")
+                        .padding(.bottom, Theme.spacing)
+                    }
+                }
+
+                if isSelecting {
+                    CommonDataTwoButtonBatchBar(
+                        allSelected: allSelected,
+                        destructiveTitle: NSLocalizedString("roster_remove_action", value: "移除", comment: ""),
+                        isDestructiveEnabled: !selected.isEmpty,
+                        onToggleSelectAll: toggleSelectAll,
+                        onDestructive: {
+                            removalIds = selected
+                            showRemoveConfirm = true
+                        }
+                    )
+                }
+            }
+            .expandedPhonePageContent(existingHorizontalInset: Theme.md)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            if showToast {
+                VStack {
                     Spacer()
-                    Text("\(team.players.count)/\(TeamRosterRules.maxTeamPlayers)")
+                    ToastView(message: toastMessage)
+                        .transition(.opacity)
+                        .padding(.bottom, isSelecting ? 84 : (isFull ? 28 : 96))
                 }
             }
         }
@@ -91,184 +126,537 @@ struct TeamRosterView: View {
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                if editMode.isEditing {
-                    Button("done") { endEditing() }
+                if isSelecting {
+                    Button(NSLocalizedString("done", comment: "")) {
+                        endSelection()
+                    }
+                    .foregroundColor(Theme.accentForeground)
                 } else {
                     Menu {
-                        Button("common_names_edit_title", systemImage: "pencil") {
-                            name = team.name
-                            renaming = true
+                        Button(NSLocalizedString("roster_edit_team", value: "修改队名", comment: "")) {
+                            openRenameDialog()
                         }
-                        Button("roster_sort", systemImage: "arrow.up.arrow.down") {
-                            save(TeamRosterRules.sortRoster(team.players))
-                        }.disabled(team.players.count < 2)
-                        Button("roster_export", systemImage: "square.and.arrow.up") {
-                            exporting = true
+                        if !players.isEmpty {
+                            Button(NSLocalizedString("roster_export", comment: "")) {
+                                exporting = true
+                            }
+                            Button(NSLocalizedString("roster_batch_manage", value: "批量管理", comment: "")) {
+                                startSelection()
+                            }
                         }
-                        Button("delete", systemImage: "trash", role: .destructive) {
-                            editMode = .active
-                        }.disabled(team.players.isEmpty)
-                    } label: { Image(systemName: "ellipsis") }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                    }
+                    .accessibilityLabel(NSLocalizedString("more", comment: ""))
                 }
             }
         }
-        .overlay(alignment: .bottom) {
-            if editMode.isEditing {
-                CommonDataBatchEditBar(
-                    allSelected: selected.count == team.players.count,
-                    selectedCount: selected.count,
-                    onToggleSelectAll: {
-                        selected = selected.count == team.players.count ? [] : Set(team.players.map(\.id))
-                    },
-                    onDelete: { deleting = true }
-                )
-            } else if team.players.count < TeamRosterRules.maxTeamPlayers {
-                CommonDataFloatingAddButton(title: NSLocalizedString("roster_add", comment: "")) {
-                    adding = true
-                }.padding(.bottom, Theme.spacing)
-            }
-        }
-        // 只保留滚动余量，底栏/悬浮按钮本身浮在列表之上且不拦截列表触摸（对齐鸿蒙 hitTest Transparent）。
-        .safeAreaInset(edge: .bottom) {
-            Color.clear.frame(height: 56).allowsHitTesting(false)
-        }
-        .environment(\.editMode, $editMode)
         .sheet(isPresented: $adding) {
             TeamRosterAddView(team: team) { team = $0 }
         }
-        .sheet(item: $editing) { player in
-            RosterPlayerEditor(player: player, existing: team.players) { updated in
-                save(team.players.map { $0.id == updated.id ? updated : $0 })
-            }
-        }
-        .alert("common_names_edit_title", isPresented: $renaming) {
-            TextField("common_names_team_placeholder", text: $name)
-            Button("cancel", role: .cancel) {}
-            Button("save") {
-                do {
-                    try manager.updateName(oldName: team.name, newName: name, type: .team)
-                    reload()
-                } catch CommonNamesError.duplicateName {
-                    error = NSLocalizedString("common_names_already_exists", comment: "")
-                } catch {
-                    self.error = NSLocalizedString("common_names_update_failed", comment: "")
+        .fullScreenCover(item: $editing, onDismiss: handleEditorDismiss) { player in
+            RosterPlayerEditorDialog(
+                player: player,
+                existing: players,
+                onRemove: { removalAfterEditorDismiss = player.id },
+                onSave: { updated in
+                    save(players.map { $0.id == updated.id ? updated : $0 })
                 }
-            }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.utf16.count > TeamRosterRules.maxCommonNameLength)
+            )
         }
-        .alert("delete", isPresented: $deleting) {
-            Button("cancel", role: .cancel) {}
-            Button("delete", role: .destructive) {
-                save(team.players.filter { !selected.contains($0.id) })
-                endEditing()
+        .fullScreenCover(isPresented: $showRenameDialog) {
+            renameDialogCover
+        }
+        .alert(
+            NSLocalizedString("roster_remove_action", value: "移除", comment: ""),
+            isPresented: $showRemoveConfirm
+        ) {
+            Button(NSLocalizedString("cancel", comment: ""), role: .cancel) {
+                removalIds.removeAll()
+            }
+            Button(NSLocalizedString("roster_remove_action", value: "移除", comment: ""), role: .destructive) {
+                removeSelected()
             }
         } message: {
-            Text(String.localizedStringWithFormat(NSLocalizedString("roster_remove", comment: ""), selected.count))
+            Text(String.localizedStringWithFormat(
+                NSLocalizedString("roster_remove", comment: ""),
+                removalIds.count
+            ))
         }
-        .fileExporter(isPresented: $exporting, document: RosterCSV(team.players), contentType: .commaSeparatedText,
-                      defaultFilename: TeamRosterRules.sanitizedCsvFilename(for: team.name)) { result in
-            if case .failure = result { error = NSLocalizedString("roster_csv_error", comment: "") }
+        .fileExporter(
+            isPresented: $exporting,
+            document: RosterCSV(players),
+            contentType: .commaSeparatedText,
+            defaultFilename: TeamRosterRules.sanitizedCsvFilename(for: team.name)
+        ) { result in
+            if case .failure = result {
+                error = NSLocalizedString("roster_csv_error", comment: "")
+            } else {
+                showMessage(NSLocalizedString("roster_exported", value: "已导出名单", comment: ""))
+            }
         }
         .rosterError($error)
         .onAppear {
             reload()
-            CommonDataCloudSyncManager.shared.appBecameActive()
+            CommonDataCloudSyncManager.shared.refreshOnPageAppear()
         }
         .onReceive(NotificationCenter.default.publisher(for: .commonNamesDidChange).receive(on: RunLoop.main)) { _ in reload() }
     }
 
-    private func endEditing() {
-        editMode = .inactive
+    private var headerRow: some View {
+        HStack(spacing: 8) {
+            Text(String.localizedStringWithFormat(
+                NSLocalizedString("roster_count", value: "%d 人", comment: ""),
+                players.count
+            ))
+                .font(.system(size: 16))
+                .foregroundStyle(Theme.textSecondary)
+            Spacer(minLength: 0)
+            if players.count > 1 {
+                Button {
+                    save(TeamRosterRules.sortRoster(players))
+                } label: {
+                    Text(NSLocalizedString("roster_sort", comment: ""))
+                        .font(.system(size: 14))
+                        .foregroundStyle(Theme.textPrimary)
+                        .padding(.horizontal, Theme.Inset.field)
+                        .frame(height: 36)
+                        .background(Theme.dialogControlBackground, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("roster_sort")
+            }
+        }
+        .padding(.horizontal, Theme.md)
+        .padding(.top, Theme.md)
+        .padding(.bottom, Theme.Inset.control)
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 12) {
+            Spacer()
+            EmptyStateCourtIcon(size: 56)
+            Text(NSLocalizedString("roster_none", value: "暂未添加选手，可直接使用队名开赛。", comment: ""))
+                .font(.system(size: 16))
+                .foregroundStyle(Theme.textPrimary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, Theme.lg)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var rosterList: some View {
+        ScrollView {
+            LazyVStack(spacing: 8) {
+                ForEach(players) { player in
+                    playerRow(player)
+                }
+            }
+            .padding(.horizontal, Theme.md)
+            .padding(.top, isSelecting ? Theme.md : 0)
+            .padding(.bottom, isSelecting ? Theme.md : 88)
+        }
+    }
+
+    private func playerRow(_ player: TeamPlayer) -> some View {
+        HStack(spacing: 0) {
+            if isSelecting {
+                Button {
+                    toggleSelection(player.id)
+                } label: {
+                    Image(systemName: selected.contains(player.id) ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 22))
+                        .foregroundColor(selected.contains(player.id) ? Theme.accentForeground : Theme.textSecondary)
+                        .frame(width: 44, height: 48)
+                }
+                .buttonStyle(.plain)
+            }
+
+            Button {
+                if isSelecting {
+                    toggleSelection(player.id)
+                } else {
+                    editing = player
+                }
+            } label: {
+                HStack(spacing: 10) {
+                    Text(rosterNumberText(player))
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(Theme.textPrimary)
+                        .frame(width: 48, alignment: .leading)
+                    Text(player.name)
+                        .font(.system(size: 16))
+                        .foregroundStyle(Theme.textPrimary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if player.role != .none {
+                        Text(player.role.title)
+                            .font(.system(size: 14))
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                    if !isSelecting {
+                        Image(systemName: "pencil")
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(Theme.accentForeground)
+                    }
+                }
+                .padding(.horizontal, Theme.Inset.field)
+                .frame(minHeight: 58)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(playerAccessibilityLabel(player))
+        }
+        .commonDataListCardStyle()
+    }
+
+    private func playerAccessibilityLabel(_ player: TeamPlayer) -> String {
+        var parts = [player.displayLabel]
+        if player.role != .none { parts.append(player.role.title) }
+        return parts.joined(separator: ", ")
+    }
+
+    private var renameDialogCover: some View {
+        ZStack {
+            CenteredSetupDialogContainer(onBackdropTap: closeRenameDialog) { _ in
+                CommonDataEntryDialog(
+                    title: NSLocalizedString("roster_edit_team", value: "修改队名", comment: ""),
+                    text: $nameInput,
+                    placeholder: NSLocalizedString("common_names_team_placeholder", comment: ""),
+                    multiline: false,
+                    confirmTitle: NSLocalizedString("save", comment: ""),
+                    inputIdentifier: "roster_rename_input",
+                    confirmIdentifier: "roster_rename_save",
+                    onCancel: closeRenameDialog,
+                    onConfirm: submitRename
+                )
+            }
+        }
+        .presentationBackground(.clear)
+    }
+
+    private func openRenameDialog() {
+        nameInput = team.name
+        showRenameDialog = true
+    }
+
+    private func closeRenameDialog() {
+        showRenameDialog = false
+        nameInput = ""
+    }
+
+    private func submitRename() {
+        let trimmed = nameInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            showRenameDialog = false
+            return
+        }
+        if trimmed.utf16.count > TeamRosterRules.maxCommonNameLength {
+            showRenameDialog = false
+            reportRenameFailure(NSLocalizedString("roster_team_limit", comment: ""))
+            return
+        }
+        do {
+            try manager.updateName(oldName: team.name, newName: trimmed, type: .team)
+            showRenameDialog = false
+            nameInput = ""
+            reload()
+        } catch CommonNamesError.duplicateName {
+            showRenameDialog = false
+            reportRenameFailure(NSLocalizedString("common_names_already_exists", comment: ""))
+        } catch {
+            showRenameDialog = false
+            reportRenameFailure(NSLocalizedString("common_names_update_failed", comment: ""))
+        }
+    }
+
+    private func reportRenameFailure(_ message: String) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            error = message
+        }
+    }
+
+    private func startSelection() {
         selected.removeAll()
+        isSelecting = true
+    }
+
+    private func endSelection() {
+        isSelecting = false
+        selected.removeAll()
+    }
+
+    private func toggleSelection(_ id: String) {
+        if selected.contains(id) {
+            selected.remove(id)
+        } else {
+            selected.insert(id)
+        }
+    }
+
+    private func toggleSelectAll() {
+        if allSelected {
+            selected.removeAll()
+        } else {
+            selected = Set(players.map(\.id))
+        }
+    }
+
+    private func handleEditorDismiss() {
+        guard let id = removalAfterEditorDismiss else { return }
+        removalAfterEditorDismiss = nil
+        removalIds = [id]
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            showRemoveConfirm = true
+        }
+    }
+
+    private func removeSelected() {
+        let ids = removalIds
+        removalIds.removeAll()
+        guard !ids.isEmpty else { return }
+        save(players.filter { !ids.contains($0.id) })
+        if isSelecting {
+            endSelection()
+        }
     }
 
     private func reload() {
         guard let next = manager.teamEntries().first(where: { $0.id == team.id && $0.playersOwnerId == team.playersOwnerId }) else {
-            adding = false
             editing = nil
+            adding = false
             exporting = false
+            showRenameDialog = false
+            showRemoveConfirm = false
             dismiss()
             return
         }
         guard next != team else { return }
-        if editing != nil || adding || deleting || renaming {
+        if editing != nil || adding || showRenameDialog || showRemoveConfirm {
             editing = nil
             adding = false
-            deleting = false
-            renaming = false
+            showRenameDialog = false
+            showRemoveConfirm = false
+            removalAfterEditorDismiss = nil
             error = NSLocalizedString("roster_changed", comment: "")
         }
         team = next
-        endEditing()
+        selected = selected.intersection(Set(next.players.map(\.id)))
+        if next.players.isEmpty {
+            isSelecting = false
+        }
     }
 
     private func save(_ players: [TeamPlayer]) {
+        editing = nil
+        showRemoveConfirm = false
+        removalAfterEditorDismiss = nil
         do {
             try manager.saveRoster(players, for: team)
         } catch {
             self.error = NSLocalizedString("roster_changed", comment: "")
         }
-        editing = nil
         reload()
+    }
+
+    private func showMessage(_ message: String) {
+        toastMessage = message
+        withAnimation(.easeInOut(duration: 0.2)) {
+            showToast = true
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                showToast = false
+            }
+        }
     }
 }
 
-private struct RosterPlayerEditor: View {
+private struct RosterPlayerEditorDialog: View {
     @Environment(\.dismiss) private var dismiss
-    @State var player: TeamPlayer
+    @State private var player: TeamPlayer
     let existing: [TeamPlayer]
+    let onRemove: (() -> Void)?
     let onSave: (TeamPlayer) -> Void
+
+    init(
+        player: TeamPlayer,
+        existing: [TeamPlayer],
+        onRemove: (() -> Void)? = nil,
+        onSave: @escaping (TeamPlayer) -> Void
+    ) {
+        _player = State(initialValue: player)
+        self.existing = existing
+        self.onRemove = onRemove
+        self.onSave = onSave
+    }
 
     private var duplicate: Bool {
         let key = TeamRosterRules.normalizedPlayerKey(player.name)
         return existing.contains { $0.id != player.id && TeamRosterRules.normalizedPlayerKey($0.name) == key }
     }
 
+    private var tooLong: Bool {
+        player.name.utf16.count > TeamRosterRules.maxPlayerNameLength
+    }
+
+    private var canSave: Bool {
+        !duplicate && !tooLong && !TeamRosterRules.sanitizePlayerName(player.name).isEmpty
+    }
+
     var body: some View {
-        NavigationStack {
-            Form {
-                TextField(
-                    "",
-                    text: $player.name,
-                    prompt: Text(NSLocalizedString("common_names_player_placeholder", comment: ""))
-                        .foregroundColor(Theme.helperText)
-                )
-                    .tint(Theme.accentColor)
-                TextField(
-                    "",
-                    text: $player.number,
-                    prompt: Text("#").foregroundColor(Theme.helperText)
-                )
-                    .keyboardType(.numberPad)
-                    .tint(Theme.accentColor)
-                    .onChange(of: player.number) { _, value in player.number = TeamRosterRules.sanitizePlayerNumber(value) }
-                Picker("roster_role", selection: $player.role) {
-                    ForEach(TeamPlayerRole.allCases, id: \.self) { role in
-                        Text(role.title).tag(role)
+        CenteredSetupDialogContainer(onBackdropTap: { dismiss() }) { _ in
+            VStack(spacing: 0) {
+                ZStack {
+                    SetupDialogSecondaryTitle(
+                        title: NSLocalizedString("roster_player_edit", value: "编辑选手", comment: "")
+                    )
+                    HStack {
+                        Spacer()
+                        Button(role: .cancel) {
+                            dismiss()
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(Theme.textPrimary)
+                                .frame(width: 44, height: 44)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(NSLocalizedString("close", value: "关闭", comment: ""))
                     }
                 }
-                if duplicate { Text("common_names_already_exists").foregroundStyle(.red) }
-                if player.name.utf16.count > TeamRosterRules.maxPlayerNameLength {
-                    Text("roster_name_limit").foregroundStyle(.red)
-                }
-            }
-            .navigationTitle("edit")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { ModalCloseButton { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("save") {
-                        player.name = TeamRosterRules.sanitizePlayerName(player.name)
-                        onSave(player)
-                        dismiss()
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(alignment: .top, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(NSLocalizedString("roster_number", value: "背号", comment: ""))
+                                .font(.system(size: 14))
+                                .foregroundStyle(Theme.textPrimary)
+                            TextField(
+                                "",
+                                text: $player.number,
+                                prompt: Text("#").foregroundColor(Theme.helperText)
+                            )
+                            .font(.system(size: 16))
+                            .foregroundStyle(Theme.textPrimary)
+                            .tint(Theme.accentColor)
+                            .keyboardType(.numberPad)
+                            .padding(.horizontal, Theme.spacing)
+                            .frame(height: 46)
+                            .background(
+                                Theme.dialogControlBackground,
+                                in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
+                            )
+                            .onChange(of: player.number) { _, value in
+                                player.number = TeamRosterRules.sanitizePlayerNumber(value)
+                            }
+                            .accessibilityIdentifier("roster_number")
+                        }
+                        .frame(width: 84)
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(NSLocalizedString("roster_player_name", value: "姓名", comment: ""))
+                                .font(.system(size: 14))
+                                .foregroundStyle(Theme.textPrimary)
+                            TextField(
+                                "",
+                                text: $player.name,
+                                prompt: Text(NSLocalizedString("common_names_player_placeholder", comment: ""))
+                                    .foregroundColor(Theme.helperText)
+                            )
+                            .font(.system(size: 16))
+                            .foregroundStyle(Theme.textPrimary)
+                            .tint(Theme.accentColor)
+                            .padding(.horizontal, Theme.spacing)
+                            .frame(height: 46)
+                            .background(
+                                Theme.dialogControlBackground,
+                                in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
+                            )
+                            .accessibilityIdentifier("roster_player_name")
+                        }
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Theme.accentColor)
-                    .foregroundStyle(.white)
-                    .disabled(duplicate || TeamRosterRules.sanitizePlayerName(player.name).isEmpty ||
-                               player.name.utf16.count > TeamRosterRules.maxPlayerNameLength)
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(NSLocalizedString("roster_role", value: "位置", comment: ""))
+                            .font(.system(size: 14))
+                            .foregroundStyle(Theme.textPrimary)
+                        HStack(spacing: 6) {
+                            ForEach(TeamPlayerRole.allCases, id: \.self) { role in
+                                roleButton(role)
+                            }
+                        }
+                    }
+
+                    if duplicate {
+                        Text(NSLocalizedString("roster_duplicate", value: "队内已存在同名选手", comment: ""))
+                            .font(.system(size: 14))
+                            .foregroundStyle(Theme.destructiveText)
+                    } else if tooLong {
+                        Text(NSLocalizedString("roster_name_limit", comment: ""))
+                            .font(.system(size: 14))
+                            .foregroundStyle(Theme.destructiveText)
+                    }
+
+                    HStack(spacing: 12) {
+                        if let onRemove {
+                            Button {
+                                onRemove()
+                                dismiss()
+                            } label: {
+                                Text(NSLocalizedString("roster_remove_action", value: "移除", comment: ""))
+                                    .font(.system(size: 16, weight: .medium))
+                                    .foregroundStyle(Theme.destructiveText)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 46)
+                                    .background(Theme.dialogControlBackground, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("roster_player_remove")
+                        }
+                        Button {
+                            player.name = TeamRosterRules.sanitizePlayerName(player.name)
+                            onSave(player)
+                            dismiss()
+                        } label: {
+                            Text(NSLocalizedString("save", comment: ""))
+                                .font(.system(size: 16, weight: .medium))
+                                .foregroundStyle(Theme.textOnPrimary)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 46)
+                                .background(Theme.accentColor, in: Capsule())
+                                .opacity(canSave ? 1 : 0.45)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!canSave)
+                        .accessibilityIdentifier("roster_player_save")
+                    }
                 }
+                .padding(.horizontal, Theme.padding)
+                .padding(.bottom, Theme.padding)
             }
         }
+        .presentationBackground(.clear)
+    }
+
+    private func roleButton(_ role: TeamPlayerRole) -> some View {
+        let selected = player.role == role
+        return Button {
+            player.role = role
+        } label: {
+            Text(role.title)
+                .font(.system(size: 14, weight: selected ? .semibold : .regular))
+                .foregroundStyle(selected ? Theme.textOnPrimary : Theme.textPrimary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .frame(height: 40)
+                .background(
+                    selected ? Theme.accentColor : Theme.dialogControlBackground,
+                    in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
+                )
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -350,8 +738,8 @@ struct TeamRosterAddView: View {
                         .accessibilityIdentifier("roster_save")
                 }
             }
-            .sheet(item: $editing) { player in
-                RosterPlayerEditor(player: player, existing: existing + preview) { updated in
+            .fullScreenCover(item: $editing) { player in
+                RosterPlayerEditorDialog(player: player, existing: existing + preview) { updated in
                     if let index = preview.firstIndex(where: { $0.id == updated.id }) { preview[index] = updated }
                 }
             }
@@ -411,7 +799,22 @@ struct TeamRosterAddView: View {
             }
             ForEach(preview) { player in
                 HStack {
-                    Button { editing = player } label: { RosterPlayerRow(player: player) }
+                    Button { editing = player } label: {
+                        HStack(spacing: 8) {
+                            Text(rosterNumberText(player))
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundStyle(Theme.textPrimary)
+                                .frame(width: 44, alignment: .leading)
+                            Text(player.name)
+                                .font(.system(size: 16))
+                                .foregroundStyle(Theme.textPrimary)
+                            if player.role != .none {
+                                Text(player.role.title)
+                                    .font(.system(size: 14))
+                                    .foregroundStyle(Theme.textSecondary)
+                            }
+                        }
+                    }
                     Button(role: .destructive) {
                         preview.removeAll { $0.id == player.id }
                     } label: {

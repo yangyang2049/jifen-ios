@@ -215,6 +215,21 @@ public struct MahjongSeatAssignment: Codable, Equatable, Sendable {
     }
 }
 
+/// 单次胡牌的番数来源拆分：`factor`/`winnerFactors` 仍保存最终总番，供旧版回退与校验。
+public struct MahjongWinFanBreakdown: Codable, Equatable, Sendable {
+    public var winnerIndex: Int
+    public var baseFactor: Int
+    public var kongFactor: Int
+    public var kongEntryIds: [String]
+
+    public init(winnerIndex: Int, baseFactor: Int, kongFactor: Int, kongEntryIds: [String] = []) {
+        self.winnerIndex = winnerIndex
+        self.baseFactor = baseFactor
+        self.kongFactor = kongFactor
+        self.kongEntryIds = kongEntryIds
+    }
+}
+
 public struct MahjongLedgerEntry: Codable, Equatable, Sendable, Identifiable {
     public var id: String
     public var timestamp: Int64
@@ -244,6 +259,10 @@ public struct MahjongLedgerEntry: Codable, Equatable, Sendable, Identifiable {
     public var refundEntryIds: [String]?
     public var seatAssignment: MahjongSeatAssignment?
     public var note: String
+    /// 本次杠实际记下的胡牌附加番；旧记录缺省按 0 处理，不用当前桌规回算。
+    public var kongFanAwarded: Int?
+    /// 本次胡牌的番数来源拆分（基础番 + 杠番），旧记录缺省。
+    public var winFanBreakdowns: [MahjongWinFanBreakdown]?
 
     public init(
         id: String,
@@ -273,7 +292,9 @@ public struct MahjongLedgerEntry: Codable, Equatable, Sendable, Identifiable {
         linkedKongIds: [String]? = nil,
         refundEntryIds: [String]? = nil,
         seatAssignment: MahjongSeatAssignment? = nil,
-        note: String = ""
+        note: String = "",
+        kongFanAwarded: Int? = nil,
+        winFanBreakdowns: [MahjongWinFanBreakdown]? = nil
     ) {
         self.id = id
         self.timestamp = timestamp
@@ -303,6 +324,8 @@ public struct MahjongLedgerEntry: Codable, Equatable, Sendable, Identifiable {
         self.refundEntryIds = refundEntryIds
         self.seatAssignment = seatAssignment
         self.note = note
+        self.kongFanAwarded = kongFanAwarded
+        self.winFanBreakdowns = winFanBreakdowns
     }
 }
 
@@ -447,25 +470,32 @@ public func defaultMahjongSeatNames(playerCount: Int = 4, localized: [String]? =
     }
 }
 
-public func createDefaultMahjongSetup(
-    ruleset: MahjongRuleset = .generic,
+/// 单机与房间共用的玩法默认值（对齐鸿蒙 `createMahjongTableSetup` / 安卓同名逻辑）：
+/// 血战到底单机默认底分 2、首胡坐庄；房间仅支持连庄或轮庄，血战房间默认轮庄且流局不连庄、自摸按原番数结算。
+public func createMahjongTableSetup(
+    ruleset: MahjongRuleset,
+    room: Bool = false,
     seatNames: [String]? = nil
 ) -> MahjongSetupResult {
     let sichuan = ruleset == .sichuanBloodBattle
-    let names = defaultMahjongSeatNames(playerCount: 4, localized: seatNames)
+    var tableOptions = mahjongTableOptions(sichuan: sichuan, raw: nil)
+    if room {
+        tableOptions.stayOnDraw = !sichuan
+        tableOptions.selfMode = .plain
+    }
     return normalizeMahjongSetup(
         MahjongSetupResult(
             schemaVersion: MahjongContract.version,
             ruleset: ruleset,
             playerCount: 4,
-            playerNames: names,
+            playerNames: defaultMahjongSeatNames(playerCount: 4, localized: seatNames),
             seatWinds: mahjongSeatWinds(dealerIndex: 0, playerCount: 4),
             fanModel: .exponential,
             cap: sichuan ? MahjongCapConfig(mode: .fan, value: 3) : MahjongCapConfig(mode: .none, value: 0),
             startScore: 0,
-            baseScore: 1,
+            baseScore: sichuan ? 2 : 1,
             initialDealerIndex: 0,
-            dealerRule: sichuan ? .firstWin : .dealerWinOrDrawStays,
+            dealerRule: sichuan ? (room ? .rotateEachHand : .firstWin) : .dealerWinOrDrawStays,
             matchLength: .free,
             customRounds: nil,
             minFanToWin: 0,
@@ -473,10 +503,17 @@ public func createDefaultMahjongSetup(
             allowMultiWinner: true,
             dealerMultiplierEnabled: false,
             dealerMultiplierFactor: 2,
-            tableOptions: mahjongTableOptions(sichuan: sichuan, raw: nil)
+            tableOptions: tableOptions
         ),
         defaultSeatNames: seatNames
     )
+}
+
+public func createDefaultMahjongSetup(
+    ruleset: MahjongRuleset = .generic,
+    seatNames: [String]? = nil
+) -> MahjongSetupResult {
+    createMahjongTableSetup(ruleset: ruleset, room: false, seatNames: seatNames)
 }
 
 public func normalizeMahjongSetup(
@@ -602,7 +639,8 @@ public func mahjongFanWeight(_ fanModel: MahjongFanModel, factor: Int, cap: Mahj
         // 2^effectiveFactor; effectiveFactor <= 30 fits safely in Int32 (2^30 = 1_073_741_824)
         weight = 1 << effectiveFactor
     case .additive:
-        weight = effectiveFactor + 1
+        // 累加番与倍数组合一致：0 档按 1 倍底分计（底 × max(1, n)），对齐鸿蒙/安卓。
+        weight = max(1, effectiveFactor)
     case .multiplicative:
         weight = max(1, effectiveFactor)
     }

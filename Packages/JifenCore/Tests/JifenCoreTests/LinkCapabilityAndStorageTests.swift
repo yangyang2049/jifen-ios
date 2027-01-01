@@ -35,6 +35,7 @@ struct LinkCapabilityNegotiationTests {
     @Test func negotiationPassesWhenRequiredSubsetIsPresent() {
         let peer: Set<LinkCapability> = [
             .independentMatches, .correlatedRequests, .durableTerminalQueue, .sharedIntentSync,
+            LinkCapability(rawValue: "scoreSemantics:\(LinkProtocol.scoreSemanticsVersion)"),
             LinkCapability(rawValue: "unknownFuture")
         ]
         let negotiated = LinkProtocol.negotiate(local: LinkProtocol.capabilities, peer: peer)

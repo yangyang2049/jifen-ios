@@ -825,7 +825,8 @@ struct GroupBilliardsEntryView: View {
         do {
             try rules.validate()
             let points = try scores.prefix(count).enumerated().map { index, text -> GroupBilliardsScore in
-                guard let value = Int(text.trimmingCharacters(in: .whitespacesAndNewlines)) else { throw GroupBilliardsError.result }
+                let raw = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard let value = raw.isEmpty ? 0 : Int(raw) else { throw GroupBilliardsError.result }
                 return .init(participantId: "p\(index)", points: value)
             }
             if backendVariant == .folk {

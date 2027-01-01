@@ -1160,11 +1160,12 @@ final class ScoreboardRecordV4Tests: XCTestCase {
         XCTAssertEqual(Set(publicGameTypes).count, 31)
 
         let exactGameTypes = ScoreCore.GameType.allCases
-        XCTAssertEqual(exactGameTypes.count, 36)
+        XCTAssertEqual(exactGameTypes.count, 37)
         let mappedExactTypes = try exactGameTypes.map { exactType in
             try XCTUnwrap(jifen.GameType(scoreCoreGameType: exactType), "Missing public catalog mapping for \(exactType)")
         }
-        XCTAssertEqual(Set(mappedExactTypes), Set(publicGameTypes))
+        // `.mahjong` 由 MahjongEntry 独立入口控制，不在静态 scoreboardItems（31 项）里。
+        XCTAssertEqual(Set(mappedExactTypes), Set(publicGameTypes).union([.mahjong]))
 
         for game in publicGameTypes {
             let policy = ScoreboardRecordProjectPolicy.policy(for: game)
@@ -1184,9 +1185,10 @@ final class ScoreboardRecordV4Tests: XCTestCase {
             )
         }
 
+        let reachablePublicTypes = Set(publicGameTypes).union([.mahjong])
         for exactType in exactGameTypes {
             let publicType = try XCTUnwrap(jifen.GameType(scoreCoreGameType: exactType))
-            XCTAssertTrue(publicGameTypes.contains(publicType), "\(exactType) is not reachable from GameCatalog")
+            XCTAssertTrue(reachablePublicTypes.contains(publicType), "\(exactType) is not reachable from GameCatalog")
             XCTAssertTrue(
                 RecordsProjectFilter(gameType: publicType, scope: .exact(exactType))
                     .matches(scoreCoreGameType: exactType),

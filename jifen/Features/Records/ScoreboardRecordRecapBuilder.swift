@@ -382,6 +382,10 @@ private extension ScoreboardRecordProjectPolicy.RecapKind {
         case .tennisSets:
             return String(format: NSLocalizedString("record_recap_tennis_set_format", value: "第 %d 盘", comment: ""), number ?? 1)
         case .periods:
+            if let number, number >= 5 {
+                // 加时赛动作记为第 5 节及以后，统一展示 OT / OT2…，避免误用按钮动词「进入加时」。
+                return number == 5 ? "OT" : "OT\(number - 4)"
+            }
             return String(format: NSLocalizedString("record_recap_period_format", value: "第 %d 节", comment: ""), number ?? 1)
         case .rounds, .cardRounds:
             return String(format: NSLocalizedString("record_recap_round_format", value: "第 %d 回合", comment: ""), number ?? 1)

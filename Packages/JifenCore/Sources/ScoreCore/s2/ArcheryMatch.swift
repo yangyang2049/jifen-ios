@@ -164,7 +164,15 @@ public struct ArcheryMatchState: Codable, Equatable, Sendable {
         // Administrative edits must not settle a match without running the
         // normal set-completion flow, which also updates `finished` and emits
         // the corresponding completion events.
-        return next >= 0 && next < rules.setPointsToWin
+        guard next >= 0 && next < rules.setPointsToWin else { return false }
+        // 决胜局（双方都到 regulationSets）会把每局箭数切到决胜箭数；若本局已射箭，
+        // 切换会被 reducer 拒绝，这里提前拦住，避免编辑按钮可点但点了没反应。
+        let tie = rules.setPointsToWin - 1
+        let nextLeft = side == .left ? next : leftSetPoints
+        let nextRight = side == .right ? next : rightSetPoints
+        let required = nextLeft == tie && nextRight == tie
+            ? rules.shootOffArrowsPerSet : rules.normalArrowsPerSet
+        return required == arrowsPerSet || (arrowsLeftThisSet == 0 && arrowsRightThisSet == 0)
     }
 }
 
@@ -284,9 +292,17 @@ public struct ArcheryMatchReducer: DomainReducer {
                 let count = players.count / 2
                 for (side, name) in [next.leftName, next.rightName].enumerated() {
                     if name == (side == 0 ? state.leftName : state.rightName) { continue }
+                    // 2V2/3V3 记分板上每侧只有一个队名输入框，用户可能只改队名（不含 "/"）。
+                    // 仅当显式给出 "/" 多席位串时才按席位覆盖；缺省或留空的席位保留原队员，
+                    // 避免单框改名把第 2/3 名队员清空（对齐安卓 ArcheryMatchEngine.rename）。
+                    guard name.contains("/") else { continue }
                     let parts = name.components(separatedBy: "/")
-                    for i in 0..<count {
-                        players[side * count + i] = i < parts.count ? parts[i].trimmingCharacters(in: .whitespaces) : ""
+                    for index in 0..<count {
+                        let supplied = index < parts.count
+                            ? parts[index].trimmingCharacters(in: .whitespaces) : ""
+                        if !supplied.isEmpty {
+                            players[side * count + index] = supplied
+                        }
                     }
                 }
                 next.archers = players

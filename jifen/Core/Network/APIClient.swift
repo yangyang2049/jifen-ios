@@ -27,7 +27,11 @@ nonisolated struct APIErrorPayload: Decodable, Sendable {
     var nextAvailableAt: String? = nil
     var currentResultId: String? = nil
     var details: PrivateSyncRecoveryDetails? = nil
-    private enum CodingKeys: String, CodingKey { case error, code, message, nextAvailableAt, currentResultId, details }
+    /// 麻将房间 409 STALE 会在错误响应里附带服务端最新牌桌，用于客户端直接收敛。
+    var room: MahjongRoomDTO? = nil
+    private enum CodingKeys: String, CodingKey {
+        case error, code, message, nextAvailableAt, currentResultId, details, room
+    }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         error = (try? c.decode(String.self, forKey: .code))
@@ -37,7 +41,27 @@ nonisolated struct APIErrorPayload: Decodable, Sendable {
         currentResultId = try c.decodeIfPresent(String.self, forKey: .currentResultId)
         // Validation errors may carry an array of issues instead of sync details.
         details = try? c.decode(PrivateSyncRecoveryDetails.self, forKey: .details)
+        room = try? c.decode(MahjongRoomDTO.self, forKey: .room)
     }
+}
+
+/// 麻将房间冲突（如 409 STALE）：错误响应携带服务端最新牌桌，供房间页直接收敛。
+nonisolated struct APIClientRoomConflictError: LocalizedError, Sendable {
+    var underlying: APIClientError
+    var room: MahjongRoomDTO
+    var status: Int {
+        if case .server(let status, _, _, _) = underlying { return status }
+        return 409
+    }
+    var code: String? {
+        if case .server(_, let code, _, _) = underlying { return code }
+        return nil
+    }
+    var message: String? {
+        if case .server(_, _, let message, _) = underlying { return message }
+        return nil
+    }
+    var errorDescription: String? { underlying.errorDescription }
 }
 
 nonisolated struct PrivateSyncMutationOutcome: Decodable, Sendable {
@@ -533,6 +557,9 @@ actor APIClient {
             }
             if path.hasPrefix("/api/groups/"), let resultID = payload?.currentResultId, !resultID.isEmpty {
                 throw APIClientServerContextError(underlying: error, currentResultID: resultID)
+            }
+            if path.hasPrefix("/api/mahjong/"), let room = payload?.room {
+                throw APIClientRoomConflictError(underlying: error, room: room)
             }
             throw error
         }

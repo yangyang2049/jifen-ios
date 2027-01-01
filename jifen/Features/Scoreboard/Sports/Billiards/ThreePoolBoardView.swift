@@ -750,10 +750,11 @@ struct ThreePoolBoardView<BoardTools: View>: View {
             }
 
             if !seatLabel(seat).isEmpty {
+                let narrowCornerClearance = controls && seatWidth < 180
                 Text(seatLabel(seat))
                     .font(.system(size: 18 * scale, weight: .medium))
                     .foregroundStyle(Color.white)
-                    .padding(.bottom, gap * 1.55)
+                    .padding(.bottom, narrowCornerClearance ? touch + gap * 1.5 : gap * 1.55)
             }
         }
         .frame(width: seatWidth)

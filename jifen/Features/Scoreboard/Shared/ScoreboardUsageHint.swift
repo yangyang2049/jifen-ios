@@ -126,7 +126,7 @@ struct ScoreboardUsageHintDescriptor: Equatable, Hashable, Identifiable {
         case .shengji: "scoreboard_usage_hint_shengji"
         case .uno: "scoreboard_usage_hint_uno"
         case .doudizhu: "scoreboard_usage_hint_doudizhu"
-        case .mahjong: "scoreboard_usage_hint_multi_scoreboard"
+        case .mahjong: "mahjong_instructions_body"
         case .foosball: "scoreboard_usage_hint_foosball"
         case .foosballDoubles: "scoreboard_usage_hint_foosball_doubles"
         case .simpleScore: "scoreboard_usage_hint_simple_score"
@@ -244,18 +244,8 @@ enum ScoreboardUsageHintAutomaticPresentationPolicy {
         return setup?.startOnWatch != true && setup?.linkedWatchSessionId == nil
     }
 
-    /// 羽毛球双打从新建入口进来时先做站位确认；使用说明延后到确认之后再弹，
-    /// 避免两个全屏遮罩同时出现。续赛、手表联动与单打保持原有节奏。
-    static func defersToOpeningCourt(
-        gameType: GameType,
-        setup: SportsSetupResult?,
-        resumesSession: Bool
-    ) -> Bool {
-        [.badminton, .pingpong, .pickleball].contains(gameType)
-            && setup?.isSingles == false
-            && !resumesSession
-            && setup?.linkedWatchSessionId == nil
-    }
+    /// 羽毛球双打等开局弹窗不在使用说明之前弹出：入口统一先展示使用说明，
+    /// 关闭后再放行计分板内部的开局弹窗（见 ScoreboardEntryPresentation）。
 }
 
 @MainActor
@@ -287,10 +277,12 @@ final class ScoreboardUsageHintCoordinator {
         descriptor = guide.map { .init(poolGuide: $0) } ?? .init(gameType: descriptor.gameType)
     }
 
-    func presentAutomaticallyIfNeeded() {
+    @discardableResult
+    func presentAutomaticallyIfNeeded() -> Bool {
         guard !Self.skipsAutomaticPresentationForUITests,
-              !store.hasShown(descriptor) else { return }
+              !store.hasShown(descriptor) else { return false }
         isPresented = true
+        return true
     }
 
     func presentFromMenu() {

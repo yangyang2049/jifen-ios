@@ -135,7 +135,9 @@ import Testing
         constructedTypes.insert(gameType)
     }
 
-    #expect(constructedTypes == Set(GameType.allCases))
+    // Mahjong is scored from the native SwiftUI state (`MahjongSessionState`)
+    // through `MahjongReducer`, not through the generic session factory.
+    #expect(constructedTypes == Set(GameType.allCases).subtracting([.mahjong]))
 }
 
 @Test func typedFootballAndTrainingFactoriesKeepLegacyPhoneLineSessionsAvailable() async throws {

@@ -9,6 +9,7 @@ struct PoolRabbitScoreboardView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isSceneCaptured) private var captured
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.scoreboardEntryPresentation) private var entryPresentation
 
     let initialSetup: SportsSetupResult?
     var initialResumeSessionId: String? = nil
@@ -52,7 +53,6 @@ struct PoolRabbitScoreboardView: View {
     @State private var calloutTask: Task<Void, Never>?
     @State private var showPersistenceError = false
     @State private var leavingSession = false
-    @State private var sessionGeneration = 0
 
     init(
         initialSetup: SportsSetupResult? = nil,
@@ -102,6 +102,9 @@ struct PoolRabbitScoreboardView: View {
         isDark && ((isClaiming && claimStep == "hand") || viewerSeat >= 0)
     }
 
+    /// 入口统一先展示首次使用说明，关闭后才放行开局抽签弹窗。
+    private var entryOpeningPopupsAllowed: Bool { entryPresentation?.openingPopupsAllowed ?? true }
+
     private func coverPrivatePanel() {
         guard privatePanelOpen else { return }
         privacyCovered = true
@@ -124,7 +127,7 @@ struct PoolRabbitScoreboardView: View {
                 scoreboardSurface
             }
 
-            if panel == .draw {
+            if entryOpeningPopupsAllowed, panel == .draw {
                 NineBallOpeningBreakerDialog(
                     names: (0..<state.config.playerCount).map { PoolRabbitEventFormatter.seatName(state.names, seat: $0) },
                     breaker: state.opener,
@@ -830,15 +833,51 @@ struct PoolRabbitScoreboardView: View {
 
     private func doUndo() {
         guard !leavingSession, let prev = PoolRabbit.undo(state) else { return }
-        let wasFinished = state.finished
+        let previousState = state
+        let previousSavedEarly = savedEarly
+        let previousPanel = panel
+        let reopensFinishedMatch = previousState.finished && !prev.finished
         state = prev
-        if wasFinished && !prev.finished {
+        if reopensFinishedMatch {
             savedEarly = false
-            sessionGeneration &+= 1
         }
         if !prev.finished && panel == .result { panel = .none }
+        if reopensFinishedMatch {
+            // 终局撤销必须原子重开；若重开落盘失败则回滚内存状态，避免界面与已完赛记录脱节。
+            if !reopenFinishedMatchAsDraft() {
+                state = previousState
+                savedEarly = previousSavedEarly
+                panel = previousPanel
+                return
+            }
+        } else {
+            persistRecord()
+        }
         VibrationManager.shared.vibrateLight()
-        persistRecord()
+    }
+
+    @discardableResult
+    private func reopenFinishedMatchAsDraft() -> Bool {
+        let draft = PoolRabbitRecordSupport.makeRecord(
+            state: state,
+            startedAt: startedAt,
+            endedAt: nil,
+            note: nil
+        )
+        guard let finished = ScoreboardRecordManager.shared.getRecordById(state.id),
+              finished.status == .finished else {
+            persistRecord()
+            return true
+        }
+        do {
+            try ScoreboardLifecyclePersistence.reopen(draft, replacing: finished)
+            ScoreboardRecordsViewModel.shared.refreshRecords()
+            return true
+        } catch {
+            ScoreboardPersistenceFailureReporter.report(error, context: "Failed to reopen rabbit record \(state.id)")
+            showPersistenceError = true
+            return false
+        }
     }
 
     private func doNextRack() {
@@ -858,8 +897,8 @@ struct PoolRabbitScoreboardView: View {
         let id = ScoreboardRecordIdentity.next(prefix: "rabbit")
         state = PoolRabbit.rematch(state, id: id, now: Int64(now.timeIntervalSince1970 * 1000))
         savedEarly = false
-        sessionGeneration &+= 1
         startedAt = now
+        PlaySessionTracker.shared.rebindForRematch(recordID: id)
         panel = .none
         claimStep = "handoff"
         claimInput = []

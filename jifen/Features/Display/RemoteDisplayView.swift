@@ -7,6 +7,8 @@ import SwiftUI
 /// 返回按钮 3 秒内双击退出（长按直接退出）。
 struct RemoteDisplayView: View {
     @ObservedObject var session: RemoteDisplaySession
+    /// 覆盖层（pushCover）展示时由宿主关闭；为空时沿用 dismiss。
+    var onClose: (() -> Void)? = nil
 
     /// 左上联动入口与左下返回共用一个 3 秒可见状态。
     @State private var controlsVisible = false
@@ -486,7 +488,7 @@ struct RemoteDisplayView: View {
 
     private func exitImmediately() {
         session.stop()
-        dismiss()
+        if let onClose { onClose() } else { dismiss() }
     }
 
     private func showToast(_ message: String) {

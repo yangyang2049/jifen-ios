@@ -43,7 +43,7 @@ enum MatchEndSession {
 
     static func kind(for gameType: GameType) -> MatchEndKind {
         switch gameType {
-        case .simpleScore, .doudizhu, .multiScoreboard, .nineBall:
+        case .simpleScore, .doudizhu, .multiScoreboard, .nineBall, .mahjong:
             return .free
         case .guandan, .shengji, .uno:
             return .series
@@ -138,6 +138,21 @@ enum MatchEndSession {
         var result = record
         var extra = result.extraData ?? [:]
         extra[endedEarlyKey] = AnyCodable(true)
+        if extra["winnerPlayerIds"] != nil {
+            extra["winnerPlayerIds"] = AnyCodable([Int]())
+        }
+        if var rabbit = extra["rabbit"]?.value as? [String: Any] {
+            rabbit["winnerPlayerIds"] = [Int]()
+            if (rabbit["endedReason"] as? String) == nil || (rabbit["endedReason"] as? String) == "none" {
+                rabbit["endedReason"] = "early"
+            }
+            extra["rabbit"] = AnyCodable(rabbit)
+        }
+        if var douniu = extra["douniu"]?.value as? [String: Any] {
+            douniu["winnerPlayerIds"] = [Int]()
+            douniu["endReason"] = "early"
+            extra["douniu"] = AnyCodable(douniu)
+        }
         result.extraData = extra
         result.winner = nil
         result.winnerIdentity = nil
@@ -198,6 +213,12 @@ enum MatchEndSession {
 
     private static func settledFreeWinner(_ record: ScoreboardRecord) -> ScoreboardRecord {
         var result = record
+        // 麻将摘要的 team1/team2 仅表示头两个座位，不能据此判定胜者；排名统一由 RecordStandings 计算。
+        if result.gameType == .mahjong {
+            result.winnerIdentity = nil
+            result.winner = nil
+            return result
+        }
         let participants = result.displayParticipants
         if !participants.isEmpty {
             let scores = participants.map(\.score)

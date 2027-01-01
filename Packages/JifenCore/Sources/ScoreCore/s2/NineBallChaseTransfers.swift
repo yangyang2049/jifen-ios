@@ -115,6 +115,7 @@ extension NineBallChaseReducer {
         if let reward {
             for index in players { next.playerPoints[index] += reward.deltas[index] }
             next.lastFolkReward = reward
+            next.lastFolkRewardNet = reward
         }
         guard let index = NineBallChaseKind.allCases.firstIndex(of: kind) else {
             return .rejected(state: state, reason: "Invalid event kind")
@@ -255,7 +256,8 @@ extension NineBallChaseReducer {
         payer: Int?, continuePlayer: Int?, shotBalls: [Int]?, joinPrevious: Bool,
         penaltyAmount: Int?, penaltyReceiver: NineBallPenaltyReceiver?, penaltyName: String?,
         blackNine: Bool, overrideShotWin: Bool, roundNumber: Int, breakerPlayer: Int,
-        blackGold: Bool, endRack: Bool, handoffInterrupted: Bool = false
+        blackGold: Bool, endRack: Bool, handoffInterrupted: Bool = false,
+        previousActionReward: NineBallFolkReward? = nil
     ) -> ReduceResult<NineBallChaseState, NineBallChaseEvent> {
         func reject(_ reason: String) -> ReduceResult<NineBallChaseState, NineBallChaseEvent> {
             .rejected(state: state, reason: reason)
@@ -282,11 +284,12 @@ extension NineBallChaseReducer {
             return reject("Invalid shot result")
         }
         var table = state.table
+        let joinedPotBalls = joinPrevious ? (state.table?.lastPot ?? []) : []
         if joinPrevious {
             guard let current = table, let before = current.beforeLastPot(player: player) else {
                 return reject("Rack context changed")
             }
-            let joined = (current.lastPot ?? []) + [9]
+            let joined = joinedPotBalls + [9]
             let also = before.nineOrigin.flatMap { joined.contains($0) ? nil : $0 }
             if kind == .foul && !special { return reject("Rack context changed") }
             if kind == .foul {
@@ -338,6 +341,7 @@ extension NineBallChaseReducer {
                     for index in 0..<count { next.playerPoints[index] += reward.deltas[index] }
                     next.folkRewardedBalls = Array(Set(next.folkRewardedBalls + reward.balls)).sorted()
                     next.lastFolkReward = reward
+                    next.lastFolkRewardNet = reward
                 }
                 // 未进/更正击球人都会中断接杆访问；连续合法进球（pot）保留挂起。
                 if kind != .pot {
@@ -469,13 +473,14 @@ extension NineBallChaseReducer {
         }
         let reward: NineBallFolkReward?
         let previousReward: NineBallFolkReward?
+        let carriedReward: NineBallFolkReward?
         if chaseKind.endsRack && chaseKind != .foul && chaseKind != .handoff {
             if shotBalls != nil {
                 let opening = (table?.shots ?? 0) == 0
                 reward = state.folkReward(for: balls, player: player, opening: opening, shotMode: true)
                 if joinPrevious, let current = state.table, let lastPot = current.lastPot {
                     previousReward = state.folkReward(
-                        for: lastPot, player: player, opening: current.shots == 1, shotMode: true
+                        for: lastPot, player: player, opening: opening, shotMode: true
                     )
                 } else {
                     previousReward = nil
@@ -484,9 +489,34 @@ extension NineBallChaseReducer {
                 reward = state.folkReward(for: [9], player: player, opening: false, shotMode: false)
                 previousReward = nil
             }
+            carriedReward = nil
+        } else if chaseKind == .foul && joinPrevious && shotBalls != nil {
+            // 合并上一杆进特殊犯规：上一杆奖励球已计入总分且其流水会被本次合并替换，
+            // 这里按上一杆进球确定性重算并结转到犯规流水，即使续局或中途换边清掉了 transient lastFolkReward 也不丢流水。
+            reward = nil
+            previousReward = nil
+            if !joinedPotBalls.isEmpty {
+                let recomputed = state.folkReward(
+                    for: joinedPotBalls,
+                    player: player,
+                    opening: table?.shots == 0,
+                    shotMode: true
+                )
+                if let recomputed {
+                    carriedReward = recomputed
+                } else if let last = previousActionReward,
+                          Set(last.balls).isSubset(of: Set(joinedPotBalls)) {
+                    carriedReward = last
+                } else {
+                    carriedReward = nil
+                }
+            } else {
+                carriedReward = nil
+            }
         } else {
             reward = nil
             previousReward = nil
+            carriedReward = nil
         }
         for index in 0..<count {
             next.playerPoints[index] += deltas[index]
@@ -495,6 +525,19 @@ extension NineBallChaseReducer {
         }
         if let reward {
             next.lastFolkReward = reward
+            if let previousReward {
+                // 记录口径保留整杆毛额；确认页等增量预览只用本次新增球的净额。
+                let previousBalls = Set(previousReward.balls)
+                next.lastFolkRewardNet = NineBallFolkReward(
+                    balls: reward.balls.filter { !previousBalls.contains($0) },
+                    deltas: (0..<4).map { reward.deltas[$0] - previousReward.deltas[$0] }
+                )
+            } else {
+                next.lastFolkRewardNet = reward
+            }
+        } else if let carriedReward {
+            next.lastFolkReward = carriedReward
+            next.lastFolkRewardNet = nil
         }
         guard let kindIndex = NineBallChaseKind.allCases.firstIndex(of: chaseKind) else {
             return reject("Invalid event kind")

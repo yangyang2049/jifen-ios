@@ -41,10 +41,14 @@ struct RecordListRow: View {
 
     private func recordLabels(_ record: RecordListPresentation) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(record.title)
-                .font(.system(size: Theme.fontBody2, weight: .medium))
-                .foregroundStyle(Theme.textPrimary)
-                .lineLimit(record.names == nil ? 1 : 2)
+            if let pair = record.matchupPair, record.names == nil {
+                RecordMatchupTitle(left: pair.left, right: pair.right)
+            } else {
+                Text(record.title)
+                    .font(.system(size: Theme.fontBody2, weight: .medium))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(record.names == nil ? 1 : 2)
+            }
             if let names = record.names {
                 Text(names)
                     .font(.system(size: Theme.fontCaption))
@@ -69,12 +73,10 @@ struct RecordListRow: View {
                 .foregroundStyle(Theme.accentForeground)
                 .lineLimit(1)
                 .minimumScaleFactor(0.65)
-            if record.isDraft {
-                Text(NSLocalizedString(
-                    "record_list_unfinished_label",
-                    value: "未完赛",
-                    comment: "Unfinished draft row label"
-                ))
+            if record.isDraft || record.endedEarly {
+                Text(record.isDraft
+                     ? NSLocalizedString("record_list_unfinished_label", value: "未完赛", comment: "Unfinished draft row label")
+                     : NSLocalizedString("match_end_early_label", value: "提前结束", comment: "Ended early row label"))
                 .font(.system(size: Theme.fontCaption))
                 .foregroundStyle(Theme.textSecondary)
                 .lineLimit(1)
@@ -106,6 +108,38 @@ struct RecordListRow: View {
         .frame(width: 40, height: 40)
     }
 
+}
+
+/// 双方对阵标题：单行能完整放下时一行显示 `A vs B`，放不下时自动折成两行并对长名智能省略。
+private struct RecordMatchupTitle: View {
+    let left: String
+    let right: String
+
+    private var truncationMode: Text.TruncationMode {
+        left.prefix(2) == right.prefix(2) ? .head : .middle
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            Text("\(left) vs \(right)")
+                .font(.system(size: Theme.fontBody2, weight: .medium))
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(left)
+                    .font(.system(size: Theme.fontBody2, weight: .medium))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                    .truncationMode(truncationMode)
+                Text(right)
+                    .font(.system(size: Theme.fontBody2, weight: .medium))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                    .truncationMode(truncationMode)
+            }
+        }
+    }
 }
 
 struct RecentRowView: View {

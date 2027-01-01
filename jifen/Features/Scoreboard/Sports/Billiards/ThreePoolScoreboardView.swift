@@ -1275,6 +1275,14 @@ struct ThreePoolScoreboardView: View {
             return nil
         }
         let totalChanges = mode == .rotation ? (rotation?.racks.count ?? 0) : (three?.shots.count ?? 0)
+        // 动作时间戳写入时间线，供有效时长分段与退后台扣时使用。
+        let actionTimes: [Int64] = (mode == .rotation ? rotationActions : threeActions)
+            .map(\.timestamp)
+            .filter { $0 > 0 }
+            .sorted()
+        let actionTimeline: [String] = actionTimes.enumerated().map { index, at in
+            "\(at)|snapshot|three_pool_play_\(index)|\(scores.map(String.init).joined(separator: ","))"
+        }
         return ScoreboardRecord(
             id: recordID,
             gameType: .eightBall,
@@ -1289,7 +1297,7 @@ struct ThreePoolScoreboardView: View {
             team2SetScore: nil,
             winner: winner,
             winnerIdentity: winnerIdentity,
-            actions: [],
+            actions: actionTimeline,
             detailedActions: nil,
             setResults: nil,
             totalScoreChanges: totalChanges,

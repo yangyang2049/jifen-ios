@@ -165,6 +165,8 @@ struct SportsSetupDialogView: View {
     @State private var showWatchNotForegroundAlert = false
     @State private var watchOpeningCourt: BadmintonOpeningCourt?
     @State private var groupOpeningCourt: BadmintonOpeningCourt?
+    /// 网球家族双打（网球/板式/软式网球）开赛前的场地站位与首接发确认。
+    @State private var tennisOpeningCourt: BadmintonOpeningCourt?
     @State private var showEightBallRulesHelp = false
 
     // Managers
@@ -301,6 +303,32 @@ struct SportsSetupDialogView: View {
                         ),
                         onBack: { groupOpeningCourt = nil },
                         onConfirm: { finishGroupOpeningCourt() }
+                    )
+                }
+                .presentationBackground(.clear)
+            }
+        }
+        .fullScreenCover(isPresented: Binding(
+            get: { tennisOpeningCourt != nil },
+            set: { if !$0 { tennisOpeningCourt = nil } }
+        )) {
+            if let court = tennisOpeningCourt {
+                ZStack {
+                    Theme.black.ignoresSafeArea()
+                    BadmintonOpeningCourtDialog(
+                        sport: .tennisDoubles,
+                        rallyScoring: false,
+                        nextGame: false,
+                        playerNames: watchOpeningCourtNames,
+                        servingTeam0: draft.servingSide == .left,
+                        redTeamName: draft.team1Name.isEmpty ? defaultTeam1Name : draft.team1Name,
+                        blueTeamName: draft.team2Name.isEmpty ? defaultTeam2Name : draft.team2Name,
+                        court: Binding(
+                            get: { tennisOpeningCourt ?? court },
+                            set: { tennisOpeningCourt = $0 }
+                        ),
+                        onBack: { tennisOpeningCourt = nil },
+                        onConfirm: { finishTennisOpeningCourt() }
                     )
                 }
                 .presentationBackground(.clear)
@@ -485,12 +513,22 @@ struct SportsSetupDialogView: View {
         case .badminton: return .badmintonDoubles
         case .pingpong: return .pingpongDoubles
         case .pickleball: return .pickleballDoubles
+        // 网球家族双打共用网球场地确认面板。
+        case .tennis, .softTennis, .padel: return .tennisDoubles
         default: return nil
         }
     }
 
     private var requiresWatchOpeningCourt: Bool {
         watchOpeningCourtSport != nil && !draft.isSingles
+    }
+
+    /// 网球家族双打（本机开赛）也先确认站位：发球方与各队首接发。
+    private var requiresTennisOpeningCourt: Bool {
+        groupSelection == nil && SportsSetupDraft.usesFourPlayerServeRotation(
+            gameType: gameType,
+            isSingles: draft.isSingles
+        )
     }
 
     /// 小组双打的羽毛球 / 乒乓球 / 匹克球与安卓一致：开赛前先确认站位。
@@ -516,9 +554,17 @@ struct SportsSetupDialogView: View {
         guard !isStartBlocked else { return }
         if !startOnWatch, requiresGroupOpeningCourt, groupSelection?.ready(groupSeatIndices) == true {
             groupOpeningCourt = .initial
+        } else if !startOnWatch, requiresTennisOpeningCourt {
+            tennisOpeningCourt = .initial
         } else {
             Task { await confirmSetup(startOnWatch: startOnWatch) }
         }
+    }
+
+    private func finishTennisOpeningCourt() {
+        guard let court = tennisOpeningCourt else { return }
+        tennisOpeningCourt = nil
+        Task { await confirmSetup(openingCourt: court) }
     }
 
     private func finishGroupOpeningCourt() {
@@ -561,7 +607,9 @@ struct SportsSetupDialogView: View {
         Button {
             requestStart(startOnWatch: startOnWatch)
         } label: {
-            Text(NSLocalizedString("start_game", comment: "Start Game button"))
+            Text(requiresTennisOpeningCourt
+                 ? NSLocalizedString("doubles_setup_next", value: "Next", comment: "")
+                 : NSLocalizedString("start_game", comment: "Start Game button"))
                 .font(SetupDialogActionMetrics.confirmFont)
                 .foregroundStyle(isStartBlocked ? Theme.textSecondary : Theme.textOnPrimary)
                 .frame(maxWidth: .infinity)
@@ -766,7 +814,14 @@ struct SportsSetupDialogView: View {
             usesDoublesPlayerInputs: shouldUseDoublesPlayerInputs()
         )
         if let openingCourt {
-            finalConfig.doublesOpeningCourt = openingCourt
+            if SportsSetupDraft.usesFourPlayerServeRotation(gameType: gameType, isSingles: draft.isSingles) {
+                // 网球家族在第二面板确认的是各队首接发（红/蓝换位 = 槽位 0↔2、1↔3）。
+                finalConfig.team0FirstReceiverSlotIndex = openingCourt.redSwapped ? 2 : 0
+                finalConfig.team1FirstReceiverSlotIndex = openingCourt.blueSwapped ? 3 : 1
+                finalConfig.doublesOpeningCourt = nil
+            } else {
+                finalConfig.doublesOpeningCourt = openingCourt
+            }
         }
 
         if let groupSelection {

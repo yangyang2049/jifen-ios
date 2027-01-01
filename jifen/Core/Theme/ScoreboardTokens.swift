@@ -5,6 +5,9 @@ extension Theme {
     enum Mahjong {
         static let tile = Color(hex: "7C4A27")
         static let tileShade = Color(hex: "5C351B")
+        static let negativeText = Color(hex: "FFB1AB")
+        static let roomBackground = Color(hex: "111416")
+        static let roomToastSurface = Color(hex: "252627")
     }
 
     enum Chrome {

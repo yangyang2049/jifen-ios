@@ -192,6 +192,9 @@ struct WatchSportsSetupDraft: Hashable {
             foosballDoubles = preferences.string(forKey: "watchFoosballSetupMode", defaultValue: "singles") == "doubles"
             maxSets = savedRule("watchFoosballSetupMaxSets", defaultValue: 3, requiresOdd: true)
             pointsPerSet = savedRule("watchFoosballSetupPointsPerSet", defaultValue: 5)
+            foosballWinByTwo = preferences.bool(forKey: "watchFoosballSetupWinByTwo", defaultValue: false)
+            let savedCap = preferences.int(forKey: "watchFoosballSetupScoreCap", defaultValue: 0)
+            foosballScoreCap = foosballWinByTwo && savedCap > 0 ? savedCap : nil
         case .tennis, .tennisDoubles:
             tennisGamesPerSet = preferences.int(forKey: "watchTennisGamesPerSet", defaultValue: 6) == 4 ? 4 : 6
             maxSets = savedRule("watchTennisSetupMaxSets", defaultValue: 3, requiresOdd: true)
@@ -327,6 +330,8 @@ struct WatchSportsSetupDraft: Hashable {
             preferences.setString(foosballDoubles ? "doubles" : "singles", forKey: "watchFoosballSetupMode")
             preferences.setInt(maxSets, forKey: "watchFoosballSetupMaxSets")
             preferences.setInt(pointsPerSet, forKey: "watchFoosballSetupPointsPerSet")
+            preferences.setBool(foosballWinByTwo, forKey: "watchFoosballSetupWinByTwo")
+            preferences.setInt(foosballWinByTwo ? (foosballScoreCap ?? 0) : 0, forKey: "watchFoosballSetupScoreCap")
         case .tennis, .tennisDoubles:
             preferences.setInt(tennisGamesPerSet, forKey: "watchTennisGamesPerSet")
             preferences.setInt(maxSets, forKey: "watchTennisSetupMaxSets")

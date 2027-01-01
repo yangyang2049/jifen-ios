@@ -551,8 +551,14 @@ private struct RotationTotalsTable: View {
     }
 }
 
-/// 三人黑八个人战绩表（列随规则变化）。
+/// 三人黑八个人战绩表（列随规则变化；竖屏名次模式拆分为名次统计 + 技术统计，避免多列挤压）。
 private struct ThreeTotalsTable: View {
+    enum GroupKind {
+        case combined
+        case places
+        case shots
+    }
+
     let model: ThreePoolRecordModel
     let match: ThreeEightMatch
 
@@ -562,66 +568,74 @@ private struct ThreeTotalsTable: View {
         match.rules.five || match.shots.contains { $0.threeShot == .foul }
     }
 
-    private var labels: [String] {
+    private func labels(for group: GroupKind) -> [String] {
         var list: [String] = [
-            NSLocalizedString("rotation_player", value: "球员", comment: "Player header"),
-            NSLocalizedString("trio_balls", value: "进球", comment: "Pots header")
+            NSLocalizedString("rotation_player", value: "球员", comment: "Player header")
         ]
-        if !match.rules.five {
-            list.append(NSLocalizedString("trio_miss", value: "未进球", comment: "Miss header"))
+        if group != .places {
+            list.append(NSLocalizedString("trio_balls", value: "进球", comment: "Pots header"))
+            if !match.rules.five {
+                list.append(NSLocalizedString("trio_miss", value: "未进球", comment: "Miss header"))
+            }
+            if showFouls {
+                list.append(NSLocalizedString("trio_foul", value: "犯规", comment: "Foul header"))
+            }
+            if !match.rules.five {
+                list.append(NSLocalizedString("trio_black", value: "黑八", comment: "8-ball header"))
+                list.append(NSLocalizedString("trio_bonus", value: "奖励", comment: "Bonus header"))
+            }
         }
-        if showFouls {
-            list.append(NSLocalizedString("trio_foul", value: "犯规", comment: "Foul header"))
+        if group != .shots {
+            if match.rules.isRanked {
+                list.append(NSLocalizedString("trio_first_label", value: "第一", comment: "1st header"))
+                list.append(NSLocalizedString("trio_second_label", value: "第二", comment: "2nd header"))
+                list.append(NSLocalizedString("trio_third_label", value: "第三", comment: "3rd header"))
+            }
+            let lastKey = match.rules.five && !match.rules.isRanked ? "trio_won" : "trio_total"
+            let lastValue = match.rules.five && !match.rules.isRanked ? "胜局" : "总分"
+            list.append(NSLocalizedString(lastKey, value: lastValue, comment: "Totals header"))
         }
-        if !match.rules.five {
-            list.append(NSLocalizedString("trio_black", value: "黑八", comment: "8-ball header"))
-            list.append(NSLocalizedString("trio_bonus", value: "奖励", comment: "Bonus header"))
-        }
-        if match.rules.isRanked {
-            list.append(NSLocalizedString("trio_first_label", value: "第一", comment: "1st header"))
-            list.append(NSLocalizedString("trio_second_label", value: "第二", comment: "2nd header"))
-            list.append(NSLocalizedString("trio_third_label", value: "第三", comment: "3rd header"))
-        }
-        let lastKey = match.rules.five && !match.rules.isRanked ? "trio_won" : "trio_total"
-        let lastValue = match.rules.five && !match.rules.isRanked ? "胜局" : "总分"
-        list.append(NSLocalizedString(lastKey, value: lastValue, comment: "Totals header"))
         return list
     }
 
-    private func rowValues(_ seat: Int) -> [String] {
+    private func rowValues(_ seat: Int, group: GroupKind) -> [String] {
         let rules = match.rules
         let plays = match.shots.filter { ThreeSeats.seat(fromTeamType: $0.team) == seat }
         var values: [String] = [model.names[seat]]
 
-        if rules.five {
-            let balls = racks.reduce(0) { $0 + $1.scores[seat] }
-            values.append(String(balls))
-        } else {
-            values.append(String(plays.filter { $0.threeShot == .pot }.count))
-            values.append(String(plays.filter { $0.threeShot == .miss }.count))
-        }
-        if showFouls {
-            values.append(String(plays.filter { $0.threeShot == .foul }.count))
-        }
-        if !rules.five {
-            var black = 0
-            var bonus = 0
-            for shot in plays {
-                guard shot.threeShot == .priorityEight || shot.threeShot == .rotationEight else { continue }
-                let extra = ThreePoolRecordShotLabel.clearanceBonus(shot: shot)
-                black += (shot.scoreChange ?? 0) - extra
-                bonus += extra
+        if group != .places {
+            if rules.five {
+                let balls = racks.reduce(0) { $0 + $1.scores[seat] }
+                values.append(String(balls))
+            } else {
+                values.append(String(plays.filter { $0.threeShot == .pot }.count))
+                values.append(String(plays.filter { $0.threeShot == .miss }.count))
             }
-            values.append(String(black))
-            values.append(String(bonus))
-        }
-        if rules.isRanked {
-            for rank in 0..<3 {
-                values.append(String(racks.filter { $0.places[safe: rank] == seat }.count))
+            if showFouls {
+                values.append(String(plays.filter { $0.threeShot == .foul }.count))
+            }
+            if !rules.five {
+                var black = 0
+                var bonus = 0
+                for shot in plays {
+                    guard shot.threeShot == .priorityEight || shot.threeShot == .rotationEight else { continue }
+                    let extra = ThreePoolRecordShotLabel.clearanceBonus(shot: shot)
+                    black += (shot.scoreChange ?? 0) - extra
+                    bonus += extra
+                }
+                values.append(String(black))
+                values.append(String(bonus))
             }
         }
-        let totals = (try? match.totals()) ?? [0, 0, 0]
-        values.append(String(totals[seat]))
+        if group != .shots {
+            if rules.isRanked {
+                for rank in 0..<3 {
+                    values.append(String(racks.filter { $0.places[safe: rank] == seat }.count))
+                }
+            }
+            let totals = (try? match.totals()) ?? [0, 0, 0]
+            values.append(String(totals[seat]))
+        }
         return values
     }
 
@@ -631,23 +645,51 @@ private struct ThreeTotalsTable: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                ForEach(labels.indices, id: \.self) { index in
-                    Text(labels[index])
-                        .font(.system(size: 14))
+        if match.rules.isRanked {
+            VStack(alignment: .leading, spacing: 8) {
+                groupTitle(NSLocalizedString("record_pool_places", value: "名次统计", comment: "Placements section title"))
+                statsTable(group: .places)
+                Divider()
+                groupTitle(NSLocalizedString("record_pool_technique", value: "技术统计", comment: "Shot stats section title"))
+                statsTable(group: .shots)
+            }
+        } else {
+            statsTable(group: .combined)
+        }
+    }
+
+    private func groupTitle(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 14, weight: .medium))
+            .foregroundStyle(Theme.textPrimary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, Theme.xs)
+    }
+
+    private func statsTable(group: GroupKind) -> some View {
+        let columnLabels = labels(for: group)
+        return VStack(spacing: 0) {
+            HStack(spacing: 4) {
+                ForEach(columnLabels.indices, id: \.self) { index in
+                    Text(columnLabels[index])
+                        .font(.system(size: 13))
                         .foregroundStyle(Theme.textSecondary)
                         .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: index == 0 ? .leading : .center)
+                        .minimumScaleFactor(0.72)
+                        .frame(
+                            minWidth: index == 0 ? 84 : nil,
+                            maxWidth: .infinity,
+                            alignment: index == 0 ? .leading : .center
+                        )
                 }
             }
             .frame(height: 30)
 
             ForEach(order, id: \.self) { seat in
-                let values = rowValues(seat)
-                HStack(spacing: 0) {
+                let values = rowValues(seat, group: group)
+                HStack(spacing: 4) {
                     ForEach(values.indices, id: \.self) { index in
-                        let isLast = index == values.count - 1
+                        let highlightTotal = group != .shots && index == values.count - 1
                         HStack(spacing: 5) {
                             if index == 0 {
                                 Circle()
@@ -655,14 +697,19 @@ private struct ThreeTotalsTable: View {
                                     .foregroundStyle(ThreePoolRecordStyle.seatDot(seat))
                             }
                             Text(values[index])
-                                .font(.system(size: 14, weight: isLast ? .semibold : .regular))
-                                .foregroundStyle(isLast ? Theme.accentForeground : Theme.textPrimary)
+                                .font(.system(size: 14, weight: highlightTotal ? .semibold : .regular))
+                                .foregroundStyle(highlightTotal ? Theme.accentForeground : Theme.textPrimary)
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.75)
                         }
-                        .frame(maxWidth: .infinity, alignment: index == 0 ? .leading : .center)
+                        .frame(
+                            minWidth: index == 0 ? 84 : nil,
+                            maxWidth: .infinity,
+                            alignment: index == 0 ? .leading : .center
+                        )
                     }
                 }
-                .frame(height: 39)
+                .frame(minHeight: 39)
                 if seat != order.last { Divider() }
             }
         }

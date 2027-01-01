@@ -6,6 +6,12 @@ public struct BoxingOutcome: Codable, Equatable, Sendable {
     public let winner: MatchSide
     public let method: BoxingMethod
     public let round: Int
+
+    public init(winner: MatchSide, method: BoxingMethod, round: Int) {
+        self.winner = winner
+        self.method = method
+        self.round = round
+    }
 }
 
 public struct BoxingMatchState: Codable, Equatable, Sendable {

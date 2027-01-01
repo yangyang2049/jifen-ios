@@ -195,4 +195,63 @@ struct ArcheryMatchReducerTests {
         #expect(state.finished)
         #expect(state.leftSetPoints == 6)
     }
+
+    @Test
+    func renamingOnlyTeamKeepsTeammatesInDoublesAndTeamFormats() {
+        for format in [CompetitionFormat.mixedDoubles, .team] {
+            let rules = ArcheryMatchRules.forFormat(format)
+            let count = format == .team ? 3 : 2
+            let roster = (0..<(2 * count)).map { "P\($0)" }
+            var state = ArcheryMatchState(
+                leftName: "A / B",
+                rightName: "C / D",
+                archers: roster,
+                rules: rules
+            )
+            // 单框只改队名（不含 "/"）时保留原队员名单。
+            state = reduce(state, .setNames(left: "红队", right: "蓝队"))
+            #expect(state.leftName == "红队" && state.rightName == "蓝队")
+            #expect(state.archers == roster)
+            // 显式用 "/" 编辑席位时只覆盖给出的席位，空缺/留空保留原队员。
+            state = reduce(state, .setNames(left: "新甲 / 新乙", right: "蓝队"))
+            var expected = roster
+            expected[0] = "新甲"
+            expected[1] = "新乙"
+            #expect(state.archers == expected)
+            state = reduce(state, .setNames(left: "红队", right: " / 新丁"))
+            expected[count + 1] = "新丁"
+            #expect(state.archers == expected)
+        }
+    }
+
+    @Test
+    func setPointEditEnteringShootOffRequiresCleanArrowCount() {
+        // 单打 5:4 时把右侧调到 5:5 会切换到一箭决胜；本局已射箭时必须禁止编辑。
+        var state = ArcheryMatchState(
+            leftName: "A",
+            rightName: "B",
+            leftSetPoints: 5,
+            rightSetPoints: 4
+        )
+        #expect(state.canAdjustSetPoints(side: .right, delta: 1))
+        var dirty = state
+        dirty.arrowsLeftThisSet = 1
+        dirty.arrowsRightThisSet = 1
+        #expect(!dirty.canAdjustSetPoints(side: .right, delta: 1))
+        let rejected = reducer.reduce(state: dirty, intent: .adjustSetPoints(side: .right, delta: 1), at: 0)
+        #expect(!rejected.accepted)
+
+        state = reduce(state, .adjustSetPoints(side: .right, delta: 1))
+        #expect(state.leftSetPoints == 5 && state.rightSetPoints == 5 && state.arrowsPerSet == 1)
+
+        // 一箭决胜已开箭（5:5、arrowsPerSet == 1）后，缩减局分回到常规箭数同样受已射箭限制。
+        var startedShootOff = state
+        startedShootOff.arrowsLeftThisSet = 1
+        startedShootOff.arrowsRightThisSet = 1
+        #expect(!startedShootOff.canAdjustSetPoints(side: .left, delta: -1))
+        let denied = reducer.reduce(state: startedShootOff, intent: .adjustSetPoints(side: .left, delta: -1), at: 0)
+        #expect(!denied.accepted)
+        startedShootOff = reduce(state, .adjustSetPoints(side: .left, delta: -1))
+        #expect(startedShootOff.leftSetPoints == 4 && startedShootOff.arrowsPerSet == 3)
+    }
 }

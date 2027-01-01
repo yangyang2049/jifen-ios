@@ -134,23 +134,39 @@ func mahjongFormIntent(form: MahjongFormDraft, session: MahjongSessionState) -> 
     let special = manual || form.action == .draw || form.action == .kongRefund
     let kongMode = session.setup.tableOptions.kongMode
     let kongPays = form.action == .kong && kongMode == .fixed
-    var manualDeltas: [Int]? = manual
-        ? form.deltas.map { mahjongParseInteger($0.isEmpty ? "0" : $0, signed: true) ?? Int.max }
-        : nil
+    var manualDeltas: [Int]?
+    if manual {
+        var parsed: [Int] = []
+        var allValid = true
+        for raw in form.deltas {
+            guard let value = mahjongParseInteger(raw.isEmpty ? "0" : raw, signed: true),
+                  value >= Int(Int32.min), value <= Int(Int32.max) else {
+                allValid = false
+                break
+            }
+            parsed.append(value)
+        }
+        manualDeltas = allValid ? parsed : nil
+    }
 
     if let penaltyRaw = form.penaltyAmount {
         let active = activeMahjongPlayers(session)
-        let value = mahjongParseInteger(penaltyRaw, signed: false) ?? 0
+        let parsedValue = mahjongParseInteger(penaltyRaw, signed: false)
+        let value = parsedValue ?? 0
+        let totalCheck = value.multipliedReportingOverflow(by: form.winners.count)
+        let fitsInt32 = !totalCheck.overflow
+            && totalCheck.partialValue <= Int(Int32.max)
+            && value <= Int(Int32.max)
         let valid = active.contains(form.payer)
             && !form.winners.contains(form.payer)
             && !form.winners.isEmpty
             && form.winners.allSatisfy { active.contains($0) }
             && value > 0
-        manualDeltas = mahjongSeatIndexes(session.scores.count).map { i in
-            guard valid else { return 0 }
-            if i == form.payer { return -value * form.winners.count }
+            && fitsInt32
+        manualDeltas = valid ? mahjongSeatIndexes(session.scores.count).map { i in
+            if i == form.payer { return -totalCheck.partialValue }
             return form.winners.contains(i) ? value : 0
-        }
+        } : nil
     }
 
     let payerIndexes: [Int] = (form.action == .discardWin || (kongPays && form.payment == .onePayer))

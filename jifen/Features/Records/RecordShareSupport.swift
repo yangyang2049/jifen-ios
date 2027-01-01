@@ -190,8 +190,27 @@ struct RecordOverviewContentView: View {
                 let scores = RecordSegmentScore.completed(in: record, unit: segmentUnit)
                 let shootOff = segmentUnit.hasShootOffColumn ? RecordSegmentScore.archeryShootOff(in: record) : nil
                 if !scores.isEmpty || shootOff != nil {
-                    RecordSegmentOverview(scores: scores, unit: segmentUnit, team1: record.team1Name,
-                                          team2: record.team2Name, isShare: forShare, shootOff: shootOff)
+                    let competitionFormat = record.mergedProjectConfiguration["competitionFormat"]?.value as? String
+                    RecordSegmentOverview(
+                        scores: scores,
+                        unit: segmentUnit,
+                        team1: record.team1Name,
+                        team2: record.team2Name,
+                        team1Lines: RecordDetailLayoutHelper.segmentNameLines(
+                            gameType: record.gameType,
+                            scoreCoreGameType: record.resolvedScoreCoreGameType,
+                            name: record.team1Name,
+                            competitionFormat: competitionFormat
+                        ),
+                        team2Lines: RecordDetailLayoutHelper.segmentNameLines(
+                            gameType: record.gameType,
+                            scoreCoreGameType: record.resolvedScoreCoreGameType,
+                            name: record.team2Name,
+                            competitionFormat: competitionFormat
+                        ),
+                        isShare: forShare,
+                        shootOff: shootOff
+                    )
                 }
             }
             if showTimeDivider {
@@ -215,7 +234,21 @@ struct RecordOverviewContentView: View {
     @ViewBuilder
     private var scoreBlock: some View {
         let players = record.displayParticipants
-        if forShare, !players.isEmpty, record.gameType == .multiScoreboard || (record.gameType == .uno && players.count > 2) {
+        let mahjongWinnerSeat: Int? = {
+            guard record.gameType == .mahjong,
+                  record.status == .finished,
+                  !record.endedEarly,
+                  !record.winnerSuppressed else { return nil }
+            let standings = RecordStandings.standings(for: record)
+            let leaders = standings.filter { $0.rank == 1 }
+            return leaders.count == 1 ? leaders[0].seatIndex : nil
+        }()
+        let usesGrid: Bool = !players.isEmpty && (
+            record.gameType == .mahjong
+            || (forShare && (record.gameType == .multiScoreboard || (record.gameType == .uno && players.count > 2)))
+            || (!forShare && record.gameType != .multiScoreboard && players.count >= 4)
+        )
+        if usesGrid {
             let columns = players.count <= 4 ? 2 : 3
             let winner = record.resolvedWinnerIdentity
             Grid(horizontalSpacing: 8, verticalSpacing: 12) {
@@ -224,8 +257,11 @@ struct RecordOverviewContentView: View {
                         ForEach(0..<columns, id: \.self) { column in
                             let index = row * columns + column
                             if players.indices.contains(index) {
+                                let isWinner = record.gameType == .mahjong
+                                    ? mahjongWinnerSeat == index
+                                    : winner == .participant(index: index)
                                 scoreSide(players[index].name, score: players[index].score,
-                                          isWinner: winner == .participant(index: index))
+                                          isWinner: isWinner, compactFont: players.count >= 4)
                             } else {
                                 Color.clear.gridCellUnsizedAxes(.vertical)
                             }
@@ -256,31 +292,35 @@ struct RecordOverviewContentView: View {
                 team1Score: score.left,
                 team2Score: score.right
             )
+            let leftText = cardLabels?.left ?? "\(score.left)"
+            let rightText = cardLabels?.right ?? "\(score.right)"
             HStack(alignment: VerticalAlignment(ScoreCenter.self), spacing: 12) {
                 scoreSide(
                     record.team1Name,
-                    scoreText: cardLabels?.left ?? "\(score.left)",
+                    scoreText: leftText,
                     isWinner: record.resolvedWinnerRecordTeam == .team1
                 )
                 Text(":").font(.title.bold()).foregroundStyle(Theme.textSecondary)
                 scoreSide(
                     record.team2Name,
-                    scoreText: cardLabels?.right ?? "\(score.right)",
+                    scoreText: rightText,
                     isWinner: record.resolvedWinnerRecordTeam == .team2
                 )
             }
         }
     }
 
-    private func scoreSide(_ name: String, score: Int, isWinner: Bool) -> some View {
-        scoreSide(name, scoreText: "\(score)", isWinner: isWinner)
+    private func scoreSide(_ name: String, score: Int, isWinner: Bool, compactFont: Bool = false) -> some View {
+        scoreSide(name, scoreText: "\(score)", isWinner: isWinner, compactFont: compactFont)
     }
 
-    private func scoreSide(_ name: String, scoreText: String, isWinner: Bool) -> some View {
+    private func scoreSide(_ name: String, scoreText: String, isWinner: Bool, compactFont: Bool = false) -> some View {
         VStack(spacing: 6) {
             Text(name).font(.subheadline).lineLimit(forShare ? 2 : 1)
                 .multilineTextAlignment(.center).minimumScaleFactor(0.8)
-            Text(scoreText).lineLimit(1).minimumScaleFactor(0.5).font(.system(size: forShare && record.displayParticipants.count >= 4 ? 34 : 42, weight: .bold, design: .rounded)).foregroundStyle(isWinner ? Theme.positiveText : Theme.textPrimary)
+            Text(scoreText).lineLimit(1).minimumScaleFactor(0.5)
+                .font(.system(size: (compactFont || (forShare && record.displayParticipants.count >= 4)) ? 34 : 42, weight: .bold, design: .rounded))
+                .foregroundStyle(isWinner ? Theme.positiveText : Theme.textPrimary)
                 .alignmentGuide(VerticalAlignment(ScoreCenter.self)) { $0[VerticalAlignment.center] }
         }
         .frame(maxWidth: .infinity)

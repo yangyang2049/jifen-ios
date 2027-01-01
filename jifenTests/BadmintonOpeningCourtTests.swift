@@ -453,7 +453,8 @@ final class BadmintonOpeningCourtTests: XCTestCase {
         XCTAssertEqual(GroupDoublesOpening.sport(for: .pickleball, isSingles: false, inGroup: true), .pickleballDoubles)
         XCTAssertNil(GroupDoublesOpening.sport(for: .badminton, isSingles: true, inGroup: true))
         XCTAssertNil(GroupDoublesOpening.sport(for: .badminton, isSingles: false, inGroup: false))
-        XCTAssertNil(GroupDoublesOpening.sport(for: .tennis, isSingles: false, inGroup: true))
+        XCTAssertEqual(GroupDoublesOpening.sport(for: .tennis, isSingles: false, inGroup: true), .tennisDoubles)
+        XCTAssertNil(GroupDoublesOpening.sport(for: .tennis, isSingles: true, inGroup: true))
         XCTAssertNil(GroupDoublesOpening.sport(for: .shuttlecock, isSingles: false, inGroup: true))
     }
 

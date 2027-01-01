@@ -72,7 +72,7 @@ extension BadmintonOpeningCourt {
     func openingSlot(red: Bool, sport: ScoreCore.GameType) -> Int {
         let alternate = red ? redSwapped : blueSwapped
         let bottom: Bool = switch sport {
-        case .pingpongDoubles: alternate
+        case .pingpongDoubles, .tennisDoubles: alternate
         case .pickleballDoubles: !alternate
         default: red != alternate
         }

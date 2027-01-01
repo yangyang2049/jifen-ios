@@ -223,6 +223,7 @@ struct RoomSeriesChoiceView: View {
                                         }
                                     }
                                     .buttonStyle(.borderedProminent)
+                                    .foregroundStyle(.white)
                                 }
                             }
                         }
@@ -407,7 +408,7 @@ struct NativeSpecialtyRoomBoard: View {
                                 boxingVersion = adapter.rules.revisionKey(root, action: action)
                                 leftRoundPoints = 10
                                 rightRoundPoints = 9
-                            }.buttonStyle(.borderedProminent)
+                            }.buttonStyle(.borderedProminent).foregroundStyle(.white)
                         }
                         if adapter.gameType == "snooker", projection.controls.contains(where: { item in
                             if case .sport("foul", _, _) = item.action { return true }; return false
@@ -416,7 +417,7 @@ struct NativeSpecialtyRoomBoard: View {
                         }
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 140))]) {
                             ForEach(projection.controls) { item in
-                                Button(item.label) { activate(item.action, adapter, root: root, projection: projection) }.buttonStyle(.borderedProminent)
+                                Button(item.label) { activate(item.action, adapter, root: root, projection: projection) }.buttonStyle(.borderedProminent).foregroundStyle(.white)
                             }
                         }
                     }

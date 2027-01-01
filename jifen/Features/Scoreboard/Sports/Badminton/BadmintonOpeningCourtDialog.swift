@@ -30,7 +30,14 @@ struct BadmintonOpeningCourtDialog: View {
     @State private var showNames = false
     private var ping: Bool { sport == .pingpongDoubles }
     private var pickle: Bool { sport == .pickleballDoubles }
+    /// 网球家族（网球双打/板式网球/软式网球双打）共用网球场地确认面板，统一以 .tennisDoubles 表示。
+    private var tennis: Bool { sport == .tennisDoubles }
     private var order: [Int] {
+        if tennis {
+            let server = servingTeam0 ? 0 : 1
+            let receiver = court.openingSlot(red: !servingTeam0, sport: sport)
+            return [server, receiver, doublesPartnerSlot(server), doublesPartnerSlot(receiver)]
+        }
         let s = court.openingSlot(red: servingTeam0, sport: sport)
         let r = court.openingSlot(red: !servingTeam0, sport: sport)
         return [s, r, doublesPartnerSlot(s), doublesPartnerSlot(r)]
@@ -152,7 +159,11 @@ struct BadmintonOpeningCourtDialog: View {
 
     private var headerRow: some View {
         HStack(spacing: 8) {
-            Text(ping ? (nextGame ? NSLocalizedString("court_locked", comment: "") : NSLocalizedString("court_choose", comment: "")) : NSLocalizedString(
+            Text(ping ? (nextGame ? NSLocalizedString("court_locked", comment: "") : NSLocalizedString("court_choose", comment: "")) : tennis ? NSLocalizedString(
+                "tennis_opening_hint",
+                value: "Tap “Swap” on the receiving side to change the first receiver.",
+                comment: ""
+            ) : NSLocalizedString(
                 "badminton_opening_orientation",
                 value: "Left and right as you face the net",
                 comment: ""
@@ -162,25 +173,27 @@ struct BadmintonOpeningCourtDialog: View {
             .lineLimit(2)
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            Button {
-                court = court.swappingEnds()
-                VibrationManager.shared.vibrateLight()
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "arrow.left.arrow.right")
-                        .font(.system(size: 13, weight: .semibold))
-                    Text(NSLocalizedString("badminton_opening_swap_ends", value: "Swap ends", comment: ""))
-                        .font(.system(size: 12, weight: .semibold))
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
+            if !tennis {
+                Button {
+                    court = court.swappingEnds()
+                    VibrationManager.shared.vibrateLight()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.left.arrow.right")
+                            .font(.system(size: 13, weight: .semibold))
+                        Text(NSLocalizedString("badminton_opening_swap_ends", value: "Swap ends", comment: ""))
+                            .font(.system(size: 12, weight: .semibold))
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    }
+                    .foregroundStyle(CourtPalette.swapInk)
+                    .padding(.horizontal, 5)
+                    .frame(minHeight: 36)
                 }
-                .foregroundStyle(CourtPalette.swapInk)
-                .padding(.horizontal, 5)
-                .frame(minHeight: 36)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("badminton_opening_swap_ends")
+                .disabled(nextGame).opacity(nextGame ? 0 : 1)
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("badminton_opening_swap_ends")
-            .disabled(nextGame).opacity(nextGame ? 0 : 1)
         }
     }
 
@@ -193,7 +206,7 @@ struct BadmintonOpeningCourtDialog: View {
         }
         .frame(height: height)
         .background {
-            Image(ping ? "ic_opening_ping" : pickle ? "ic_opening_pickle" : "ic_badminton_opening_net")
+            Image(ping ? "ic_opening_ping" : pickle ? "ic_opening_pickle" : tennis ? "ic_opening_tennis" : "ic_badminton_opening_net")
                 .resizable()
                 .accessibilityLabel(Text(NSLocalizedString("badminton_opening_net", value: "Net", comment: "")))
         }
@@ -220,10 +233,16 @@ struct BadmintonOpeningCourtDialog: View {
     }
 
     private func seatRow(screenLeft: Bool, topRow: Bool, width: CGFloat) -> some View {
-        let isRightCourt = BadmintonOpeningCourt.isRightCourt(screenLeft: screenLeft, topRow: topRow)
-        let active = court.openingSlot(red: court.isRedHalf(screenLeft: screenLeft), sport: sport)
-        let slot = isRightCourt ? active : doublesPartnerSlot(active)
+        let redHalf = court.isRedHalf(screenLeft: screenLeft)
+        let swapped = redHalf ? court.redSwapped : court.blueSwapped
         let serving = court.servesOnHalf(screenLeft: screenLeft, servingTeam0: servingTeam0)
+        // 网球家族：发球半场固定高亮上格（该队首发球者），接发半场高亮首接发者。
+        let tennisHighlightTop = serving || !swapped
+        let isRightCourt = tennis
+            ? (topRow == tennisHighlightTop)
+            : BadmintonOpeningCourt.isRightCourt(screenLeft: screenLeft, topRow: topRow)
+        let active = court.openingSlot(red: redHalf, sport: sport)
+        let slot = tennis ? (redHalf ? 0 : 1) + (topRow ? 0 : 2) : (isRightCourt ? active : doublesPartnerSlot(active))
         let serveInk = ping ? Color(hex: "FFF19A") : CourtPalette.serveInk
         let ink = isRightCourt ? (serving ? serveInk : Color.white) : CourtPalette.seatInk
         let zone = zoneLabel(isRightCourt: isRightCourt)
@@ -238,7 +257,7 @@ struct BadmintonOpeningCourtDialog: View {
             }
 
         return HStack(spacing: 0) {
-            if !screenLeft { marker } else if !pickle && !ping { zone }
+            if !screenLeft { marker } else if !pickle && !ping && !tennis { zone }
             Text(short(playerName(at: slot)))
                 .font(.system(size: 15, weight: isRightCourt ? .bold : .medium))
                 .foregroundStyle(ink)
@@ -247,7 +266,7 @@ struct BadmintonOpeningCourtDialog: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 3)
                 .frame(maxWidth: .infinity)
-            if screenLeft { marker } else if !pickle && !ping { zone }
+            if screenLeft { marker } else if !pickle && !ping && !tennis { zone }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: topRow ? (screenLeft ? .topLeading : .topTrailing) : (screenLeft ? .bottomLeading : .bottomTrailing)) {
@@ -328,8 +347,13 @@ struct BadmintonOpeningCourtDialog: View {
     }
 
     private func roleSummary(screenLeft: Bool) -> some View {
+        let redHalf = court.isRedHalf(screenLeft: screenLeft)
         let serving = court.servesOnHalf(screenLeft: screenLeft, servingTeam0: servingTeam0)
-        let name = playerName(at: court.openingSlot(red: court.isRedHalf(screenLeft: screenLeft), sport: sport))
+        // 网球家族：发球方高亮的是该队首发球者（上格），接发方高亮的是首接发者。
+        let nameSlot = tennis
+            ? (serving ? (redHalf ? 0 : 1) : court.openingSlot(red: redHalf, sport: sport))
+            : court.openingSlot(red: redHalf, sport: sport)
+        let name = playerName(at: nameSlot)
         let roleLabel = serving
             ? NSLocalizedString("badminton_opening_serve", value: "Serve", comment: "")
             : NSLocalizedString("badminton_opening_receive", value: "Receive", comment: "")
@@ -359,7 +383,9 @@ struct BadmintonOpeningCourtDialog: View {
     }
 
     private func roleIcon(serving: Bool, size: CGFloat) -> some View {
-        let original = serving ? "ic_badminton_serve" : "ic_badminton_receive_racket"
+        let original = tennis
+            ? (serving ? "ic_tennis_serve" : "ic_tennis_receive_racket")
+            : (serving ? "ic_badminton_serve" : "ic_badminton_receive_racket")
         let prefix = ping ? "ic_opening_ping" : "ic_opening_pickle"
         return Image(ping || pickle ? prefix + (serving ? "_ball" : "_paddle") : original)
             .renderingMode(.template)

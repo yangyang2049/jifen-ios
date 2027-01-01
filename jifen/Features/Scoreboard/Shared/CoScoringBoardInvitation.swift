@@ -133,9 +133,13 @@ private struct ScoreboardRoomInvitationModifier: ViewModifier {
             .sheet(isPresented: $login, onDismiss: loginDismissed) {
                 RoomLoginPrompt()
             }
-            .fullScreenCover(isPresented: $showingRoom, onDismiss: roomDismissed) {
+            // 计分房间是整页导航：活跃房间与计分板内禁用左缘右滑，避免绕过房间退出/结束确认。
+            .pushCover(
+                isPresented: $showingRoom,
+                allowsEdgeSwipe: !CoScoringSession.shared.isActive,
+                onDismiss: roomDismissed
+            ) {
                 CoScoringRoomHomeView(initialBoard: board, onExit: closeRoom)
-                    .interactiveDismissDisabled()
             }
             .alert(error ?? "", isPresented: showsError, actions: {
                 Button(NSLocalizedString("confirm", comment: ""), action: clearError)

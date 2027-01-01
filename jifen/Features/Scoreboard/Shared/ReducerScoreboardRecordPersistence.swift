@@ -36,6 +36,15 @@ struct ScoreSessionRecordContext: Codable, Equatable {
     var reopenedResumeID: UUID?
     /// Active elapsed milliseconds for folk timed nine-ball (excludes away/offline gaps).
     var folkTimeElapsedMs: Int64? = nil
+    /// session-machine 系（篮球/网球/球拍/台球）草稿持久化的退后台区间：
+    /// 杀进程后恢复草稿时重新灌回 PlaySessionTracker，避免离场时长被计入有效时长。
+    var backgroundGaps: [PlayBackgroundGap]? = nil
+
+    mutating func captureBackgroundGaps(for sessionID: UUID) {
+        let gaps = PlaySessionTracker.shared.backgroundGaps(forRecordID: sessionID.uuidString)
+        // 没有离场区间时沿用旧草稿的缺省值，避免撤销后凭空多出空数组。
+        backgroundGaps = gaps.isEmpty ? nil : gaps
+    }
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion
@@ -48,6 +57,7 @@ struct ScoreSessionRecordContext: Codable, Equatable {
         case basketballClockTicks
         case reopenedResumeID
         case folkTimeElapsedMs
+        case backgroundGaps
     }
 
     init(
@@ -58,7 +68,8 @@ struct ScoreSessionRecordContext: Codable, Equatable {
         undoCheckpoints: [ScoreSessionRecordCheckpoint] = [],
         presentationFlags: [String: Bool] = [:],
         reopenedResumeID: UUID? = nil,
-        folkTimeElapsedMs: Int64? = nil
+        folkTimeElapsedMs: Int64? = nil,
+        backgroundGaps: [PlayBackgroundGap]? = nil
     ) {
         self.actionLog = actionLog
         self.detailedActions = detailedActions
@@ -68,6 +79,7 @@ struct ScoreSessionRecordContext: Codable, Equatable {
         self.presentationFlags = presentationFlags
         self.reopenedResumeID = reopenedResumeID
         self.folkTimeElapsedMs = folkTimeElapsedMs
+        self.backgroundGaps = backgroundGaps
     }
 
     init(from decoder: Decoder) throws {
@@ -82,6 +94,7 @@ struct ScoreSessionRecordContext: Codable, Equatable {
         basketballClockTicks = try container.decodeIfPresent(Int.self, forKey: .basketballClockTicks)
         reopenedResumeID = try container.decodeIfPresent(UUID.self, forKey: .reopenedResumeID)
         folkTimeElapsedMs = try container.decodeIfPresent(Int64.self, forKey: .folkTimeElapsedMs)
+        backgroundGaps = try container.decodeIfPresent([PlayBackgroundGap].self, forKey: .backgroundGaps)
     }
 
     mutating func pushUndoCheckpoint() {

@@ -49,8 +49,18 @@ struct ScoreboardTab: View {
             .navigationTitle(NSLocalizedString("tab_score", comment: "Score"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(pendingSetupSport == nil && mahjongEntry == nil ? .automatic : .hidden, for: .tabBar)
-            .fullScreenCover(item: $mahjongLaunchTarget) { target in
-                MahjongLaunchHost(target: target) { mahjongLaunchTarget = nil }
+            // 麻将牌桌 / 房间与其它计分板一致：从右侧 push。
+            .navigationDestination(isPresented: Binding(
+                get: { mahjongLaunchTarget != nil },
+                set: { if !$0 { mahjongLaunchTarget = nil } }
+            )) {
+                if let target = mahjongLaunchTarget {
+                    MahjongLaunchHost(target: target) {
+                        mahjongLaunchTarget = nil
+                    }
+                    .toolbar(.hidden, for: .navigationBar)
+                    .toolbar(.hidden, for: .tabBar)
+                }
             }
             .navigationDestination(item: $selectedSport) { sport in
                 getScoreboardView(

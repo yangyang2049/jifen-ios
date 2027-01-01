@@ -86,56 +86,88 @@ public func recentMahjongKongs(_ session: MahjongSessionState, seatIndex: Int) -
     return collected
 }
 
-/// Extra kong fan accumulated by `seatIndex` in the current hand when `kongMode == .fan`.
-public func mahjongKongFanBonus(_ session: MahjongSessionState, seatIndex: Int) -> Int {
-    guard session.setup.tableOptions.kongMode == .fan else { return 0 }
-    let usedIds = Set(session.ledger.flatMap { ($0.refundEntryIds ?? []) + ($0.linkedKongIds ?? []) })
-    let rates = session.setup.tableOptions.kongs
-    var total = 0
-    for entry in session.ledger where entry.handNumber == session.handNumber && entry.actionType == .kong {
-        guard entry.winnerIndexes.contains(seatIndex), !usedIds.contains(entry.id) else { continue }
-        let idx: Int
-        switch entry.kongKind {
-        case .exposed, .none: idx = 0
-        case .added: idx = 1
-        case .concealed: idx = 2
-        }
-        total += idx < rates.count ? rates[idx] : 0
+private func mahjongKongKindFanValue(_ setup: MahjongSetupResult, kind: MahjongKongKind?) -> Int {
+    guard setup.tableOptions.kongMode == .fan else { return 0 }
+    let rates = setup.tableOptions.kongs
+    let idx: Int
+    switch kind {
+    case .exposed, .none: idx = 0
+    case .added: idx = 1
+    case .concealed: idx = 2
     }
-    return total
+    return idx < rates.count ? rates[idx] : 0
 }
 
+private func mahjongKongFanBreakdown(_ session: MahjongSessionState, seatIndex: Int) -> (bonus: Int, entryIds: [String]) {
+    guard session.setup.tableOptions.kongMode == .fan else { return (0, []) }
+    let usedIds = Set(session.ledger.flatMap { ($0.refundEntryIds ?? []) + ($0.linkedKongIds ?? []) })
+    var total = 0
+    var entryIds: [String] = []
+    for entry in session.ledger where entry.handNumber == session.handNumber && entry.actionType == .kong {
+        guard entry.winnerIndexes.contains(seatIndex), !usedIds.contains(entry.id) else { continue }
+        total += mahjongKongKindFanValue(session.setup, kind: entry.kongKind)
+        entryIds.append(entry.id)
+    }
+    return (total, entryIds)
+}
+
+/// Extra kong fan accumulated by `seatIndex` in the current hand when `kongMode == .fan`.
+public func mahjongKongFanBonus(_ session: MahjongSessionState, seatIndex: Int) -> Int {
+    mahjongKongFanBreakdown(session, seatIndex: seatIndex).bonus
+}
+
+private func isMahjongWinAction(_ action: MahjongActionType) -> Bool {
+    action == .selfDraw || action == .discardWin
+}
+
+/// 下一手庄家判定（对齐鸿蒙 `nextMahjongDealer`）：
+/// - 首胡坐庄：按本手第一笔胡牌判定归属，一炮多响由点炮方接庄，单胡由胡牌者接庄；
+/// - 流局：`stayOnDraw` 为真时连庄，否则下家坐庄（不再被血战首庄规则覆盖）；
+/// - 庄胡连庄：只有庄家本手胡牌才连庄。
 public func nextMahjongDealer(
     _ session: MahjongSessionState,
     actionType: MahjongActionType,
     existingHandWinners: [Int],
-    newWinners: [Int]
+    newWinners: [Int],
+    payers: [Int] = []
 ) -> Int {
     let count = clampMahjongPlayerCount(session.setup.playerCount)
     let current = session.dealerIndex
     let rotated = (current + 1) % count
     let rule = session.setup.dealerRule
+    let stay = rule == .dealerWinOrDrawStays
     let stayOnDraw = session.setup.tableOptions.stayOnDraw
 
-    if actionType == .draw {
-        if mahjongCapabilities(session.setup.ruleset).continueAfterWin, let firstWinner = existingHandWinners.first {
-            return rule == .rotateEachHand ? rotated : firstWinner
-        }
-        return stayOnDraw ? current : rotated
+    var combinedWinners: [Int] = []
+    for index in existingHandWinners + newWinners where !combinedWinners.contains(index) {
+        combinedWinners.append(index)
     }
 
-    switch rule {
-    case .rotateEachHand:
-        return rotated
-    case .firstWin:
-        if let first = existingHandWinners.first ?? newWinners.first {
-            return first
+    if rule == .firstWin {
+        let priorWin = session.ledger.first {
+            $0.handNumber == session.handNumber && isMahjongWinAction($0.actionType)
         }
-        return stayOnDraw ? current : rotated
-    case .dealerWinOrDrawStays:
-        let allWinners = existingHandWinners + newWinners
-        return allWinners.contains(current) ? current : rotated
+        let winners: [Int]
+        let firstPayer: Int?
+        if let priorWin {
+            winners = priorWin.winnerIndexes
+            firstPayer = priorWin.payerIndexes.first
+        } else {
+            winners = combinedWinners
+            firstPayer = payers.first
+        }
+        if winners.count > 1 {
+            // 一炮多响：由点炮方接庄。
+            return firstPayer ?? rotated
+        }
+        if let winner = winners.first {
+            return winner
+        }
     }
+
+    if actionType == .draw && stayOnDraw { return current }
+    if stay && actionType != .draw && combinedWinners.contains(current) { return current }
+    return rotated
 }
 
 public struct MahjongReducer: Sendable {
@@ -337,10 +369,18 @@ public struct MahjongReducer: Sendable {
         guard let deltas = intent.manualDeltas, deltas.count == count else {
             return .reject(state, "invalid_adjustment")
         }
+        guard deltas.allSatisfy({ isWithinInt32($0) }) else {
+            return .reject(state, "score_overflow")
+        }
         guard deltas.contains(where: { $0 != 0 }) else {
             return .reject(state, "invalid_adjustment")
         }
-        let sum = deltas.reduce(0, +)
+        var sum = 0
+        for delta in deltas {
+            let (nextSum, overflow) = sum.addingReportingOverflow(delta)
+            if overflow { return .reject(state, "score_overflow") }
+            sum = nextSum
+        }
         if sum != 0 {
             return .reject(state, intent.actionType == .adjustment ? "not_zero_sum" : "penalty_not_zero_sum")
         }
@@ -456,6 +496,7 @@ public struct MahjongReducer: Sendable {
         }
         let kind = intent.kongKind ?? .exposed
         let kongMode = state.setup.tableOptions.kongMode
+        let kongFanValue = mahjongKongKindFanValue(state.setup, kind: kind)
         let paymentMode: MahjongPaymentMode = intent.paymentMode ?? (kind == .exposed ? .onePayer : .allOpponents)
 
         var deltas = Array(repeating: 0, count: count)
@@ -530,7 +571,8 @@ public struct MahjongReducer: Sendable {
             zeroSum: true,
             completesHand: false,
             sourceIndex: kind == .exposed ? (intent.sourceIndex ?? payers.first) : nil,
-            note: intent.note
+            note: intent.note,
+            kongFanAwarded: kongFanValue > 0 ? kongFanValue : nil
         )
         next.ledger.append(entry)
         return .accept(next, entry: entry)
@@ -563,8 +605,11 @@ public struct MahjongReducer: Sendable {
         guard !payers.isEmpty else { return .reject(state, "invalid_self_draw") }
 
         let selfMode = state.setup.tableOptions.selfMode
-        let kongBonus = mahjongKongFanBonus(state, seatIndex: winner)
-        let effectiveFan = min(MahjongContract.maxFanTier, rawFactor + (selfMode == .fan ? 1 : 0) + kongBonus)
+        let selfFan = selfMode == .fan ? 1 : 0
+        let kongBreakdown = mahjongKongFanBreakdown(state, seatIndex: winner)
+        let kongBonus = kongBreakdown.bonus
+        let baseFactor = rawFactor + selfFan
+        let effectiveFan = min(MahjongContract.maxFanTier, baseFactor + kongBonus)
         guard let weight = mahjongFanWeight(state.setup.fanModel, factor: effectiveFan, cap: state.setup.cap) else {
             return .reject(state, "score_overflow")
         }
@@ -597,7 +642,7 @@ public struct MahjongReducer: Sendable {
         next.scores = scoresAfter
         next.lastDeltas = deltas
         if handComplete {
-            let nextDealer = nextMahjongDealer(state, actionType: .selfDraw, existingHandWinners: state.currentHandWinnerIndexes, newWinners: [winner])
+            let nextDealer = nextMahjongDealer(state, actionType: .selfDraw, existingHandWinners: state.currentHandWinnerIndexes, newWinners: [winner], payers: payers)
             let dealerChanged = nextDealer != state.dealerIndex
             next.handNumber = state.handNumber + 1
             next.roundOrdinal = state.roundOrdinal + (dealerChanged ? 1 : 0)
@@ -632,7 +677,15 @@ public struct MahjongReducer: Sendable {
             zeroSum: true,
             completesHand: handComplete,
             winKind: intent.winKind == .flower ? .flower : .normal,
-            note: intent.note
+            note: intent.note,
+            winFanBreakdowns: [
+                MahjongWinFanBreakdown(
+                    winnerIndex: winner,
+                    baseFactor: baseFactor,
+                    kongFactor: kongBonus,
+                    kongEntryIds: kongBreakdown.entryIds
+                )
+            ]
         )
         next.ledger.append(entry)
         return .accept(next, entry: entry)
@@ -676,6 +729,7 @@ public struct MahjongReducer: Sendable {
 
         var deltas = Array(repeating: 0, count: count)
         var resolvedFactors = Array(repeating: 0, count: count)
+        var winBreakdowns: [MahjongWinFanBreakdown] = []
         var maxWinAmount = 0
 
         for winner in uniqueWinners {
@@ -692,7 +746,14 @@ public struct MahjongReducer: Sendable {
                 return .reject(state, "below_min_fan")
             }
             resolvedFactors[winner] = rawFactor
-            let kongBonus = mahjongKongFanBonus(state, seatIndex: winner)
+            let kongBreakdown = mahjongKongFanBreakdown(state, seatIndex: winner)
+            let kongBonus = kongBreakdown.bonus
+            winBreakdowns.append(MahjongWinFanBreakdown(
+                winnerIndex: winner,
+                baseFactor: rawFactor,
+                kongFactor: kongBonus,
+                kongEntryIds: kongBreakdown.entryIds
+            ))
             let effectiveFan = min(MahjongContract.maxFanTier, rawFactor + kongBonus)
             guard let weight = mahjongFanWeight(state.setup.fanModel, factor: effectiveFan, cap: state.setup.cap) else {
                 return .reject(state, "score_overflow")
@@ -755,7 +816,7 @@ public struct MahjongReducer: Sendable {
         next.scores = scoresAfter
         next.lastDeltas = deltas
         if handComplete {
-            let nextDealer = nextMahjongDealer(state, actionType: .discardWin, existingHandWinners: state.currentHandWinnerIndexes, newWinners: uniqueWinners)
+            let nextDealer = nextMahjongDealer(state, actionType: .discardWin, existingHandWinners: state.currentHandWinnerIndexes, newWinners: uniqueWinners, payers: [payer])
             let dealerChanged = nextDealer != state.dealerIndex
             next.handNumber = state.handNumber + 1
             next.roundOrdinal = state.roundOrdinal + (dealerChanged ? 1 : 0)
@@ -792,7 +853,8 @@ public struct MahjongReducer: Sendable {
             completesHand: handComplete,
             winKind: winKind,
             linkedKongIds: linkedKongIds,
-            note: intent.note
+            note: intent.note,
+            winFanBreakdowns: winBreakdowns
         )
         next.ledger.append(entry)
         return .accept(next, entry: entry)

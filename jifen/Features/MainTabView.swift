@@ -84,8 +84,12 @@ struct MainTabView: View {
         }
         .sheet(isPresented: $showWechatBinding) { WechatBindingSheet() }
         .sheet(isPresented: $showBindingLogin) { AccountLoginSheet() }
-        .fullScreenCover(isPresented: $showGlobalScoringRoom) {
-            CoScoringRoomHomeView()
+        // 计分房间是整页导航：未进入活跃房间时支持左缘右滑退出；进入活跃房间后禁用右滑防止绕过退出确认。
+        .pushCover(
+            isPresented: $showGlobalScoringRoom,
+            allowsEdgeSwipe: !CoScoringSession.shared.isActive
+        ) {
+            CoScoringRoomHomeView(onExit: { showGlobalScoringRoom = false })
         }
         .onChange(of: CountdownReminderRoute.shared.requested, initial: true) { _, requested in
             guard requested else { return }
@@ -141,6 +145,9 @@ struct MainTabView: View {
             configureTabBarPresentation()
             if let url = initialInvitationURL { RankCardLaunch.shared.cancel(); receiveGroupInvitation(url) }
             #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-UITestOpenGlobalScoringRoom") {
+                showGlobalScoringRoom = true
+            }
             if !hasOpenedBindingPreview && ProcessInfo.processInfo.arguments.contains("-PreviewWechatBindingPrompt") {
                 hasOpenedBindingPreview = true
                 previewsWechatBindingPrompt = true

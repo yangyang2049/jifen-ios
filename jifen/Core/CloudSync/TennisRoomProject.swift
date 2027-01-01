@@ -33,14 +33,19 @@ final class TennisRoomProject: NativeRoomProjectAdapter {
     func initial(setup: SportsSetupResult) -> CoScoreProjectState {
         let rules = sport == .padel ? setup.padelRules : sport == .softTennis ? setup.softTennisRules : setup.tennisRules
         let opening: MatchSide = setup.servingSide == MatchSide.right.rawValue ? .right : .left
-        let names: [String]? = sport == .tennisDoubles ? [
+        let isDoubles: Bool = sport == .tennisDoubles
+            || sport == .padel
+            || (sport == .softTennis && setup.isSingles == false)
+        let names: [String]? = isDoubles ? [
             setup.team1Player1Name ?? "", setup.team2Player1Name ?? "",
             setup.team1Player2Name ?? "", setup.team2Player2Name ?? ""
         ] : nil
         let defaults = DefaultParticipantNames.resolve(for: GameType(scoreCoreGameType: sport) ?? .tennis, isSingles: names == nil)
         var state = TennisMatchState(leftName: resolvedScoreboardSetupName(setup.team1Name, fallback: defaults.left),
             rightName: resolvedScoreboardSetupName(setup.team2Name, fallback: defaults.right), rules: rules,
-            openingServer: opening, doublesPlayerNames: names)
+            openingServer: opening, doublesPlayerNames: names,
+            team0FirstReceiverSlotIndex: setup.team0FirstReceiverSlotIndex,
+            team1FirstReceiverSlotIndex: setup.team1FirstReceiverSlotIndex)
         if names != nil {
             state.leftName = state.doublesTeamDisplayName(for: .left)
             state.rightName = state.doublesTeamDisplayName(for: .right)
@@ -57,6 +62,8 @@ final class TennisRoomProject: NativeRoomProjectAdapter {
             "setScoringMode": .string(rules.setScoringMode.rawValue), "matchCompletionMode": .string(rules.matchCompletionMode.rawValue),
             "tieBreakPoints": number(rules.tieBreakPoints), "tennisDeuceMode": .string(deuce),
             "showServingIndicator": .bool(true), "serveRotationCycle": number(names != nil || sport == .padel ? 4 : 2),
+            "team0FirstReceiverSlotIndex": number(state.team0FirstReceiverSlotIndex ?? 0),
+            "team1FirstReceiverSlotIndex": number(state.team1FirstReceiverSlotIndex ?? 1),
             "autoChangeSides": .bool(rules.autoChangeSides), "ruleProfile": .string(rules.familyProfile.rawValue),
             "softTennisMatchGames": number(rules.softTennisMatchGames ?? 7)
         ]
@@ -90,7 +97,8 @@ final class TennisRoomProject: NativeRoomProjectAdapter {
               let ls = logical["leftSets"]?.intValue, let rs = logical["rightSets"]?.intValue else { return nil }
         func side(_ key: String) -> MatchSide? { logical[key]?.stringValue.flatMap { MatchSide(rawValue: $0.lowercased()) } }
         let names = root["doublesNames"]?.objectValue
-        let playerNames = sport == .tennisDoubles ? ["redTop","blueTop","redBottom","blueBottom"].map { names?[$0]?.stringValue ?? "" } : nil
+        let hasDoubles = sport == .tennisDoubles || sport == .padel || names != nil
+        let playerNames = hasDoubles ? ["redTop","blueTop","redBottom","blueBottom"].map { names?[$0]?.stringValue ?? "" } : nil
         var state = TennisMatchState(leftName: leftName, rightName: rightName, rules: rules,
             openingServer: side("openingServerSide") ?? .left, doublesPlayerNames: playerNames)
         state.isTieBreak = logical["isTieBreak"]?.boolValue ?? (lg == 6 && rg == 6)
@@ -110,6 +118,12 @@ final class TennisRoomProject: NativeRoomProjectAdapter {
         state.starPointReturnedAdvantages = logical["starPointReturnedAdvantages"]?.intValue ?? 0
         state.sidesSwapped = raw["sidesSwapped"]?.boolValue ?? false
         state.finished = raw["finished"]?.boolValue ?? false
+        if playerNames != nil {
+            let team0First = logical["team0FirstReceiverSlotIndex"]?.intValue ?? spec["team0FirstReceiverSlotIndex"]?.intValue
+            let team1First = logical["team1FirstReceiverSlotIndex"]?.intValue ?? spec["team1FirstReceiverSlotIndex"]?.intValue
+            state.team0FirstReceiverSlotIndex = TennisDoublesServing.normalizedReceiverSlot(team0First, team: .left)
+            state.team1FirstReceiverSlotIndex = TennisDoublesServing.normalizedReceiverSlot(team1First, team: .right)
+        }
         return state
     }
 
@@ -136,6 +150,8 @@ final class TennisRoomProject: NativeRoomProjectAdapter {
             "sidesSwapped": .bool(s.sidesSwapped), "isTieBreak": .bool(s.isTieBreak),
             "firstServerInSet": .string(s.firstServerInSet.rawValue.uppercased()),
             "firstServerNumberInSet": number(s.doublesFirstServerSlotInSet ?? (s.firstServerInSet == .left ? 0 : 1)),
+            "team0FirstReceiverSlotIndex": number(TennisDoublesServing.normalizedReceiverSlot(s.team0FirstReceiverSlotIndex, team: .left)),
+            "team1FirstReceiverSlotIndex": number(TennisDoublesServing.normalizedReceiverSlot(s.team1FirstReceiverSlotIndex, team: .right)),
             "openingServerSide": .string(s.openingServerSide.rawValue.uppercased()),
             "openingServerNumber": number(s.openingServerSide == .left ? 0 : 1),
             "starPointReturnedAdvantages": number(s.starPointReturnedAdvantages ?? 0)]
@@ -177,16 +193,29 @@ final class TennisRoomProject: NativeRoomProjectAdapter {
         guard let s = decode(project) else { return nil }
         let left: MatchSide = s.sidesSwapped ? .right : .left
         let names = s.doublesPlayerNames
+        let serverSlot = TennisDoublesServing.currentServerSlot(in: s)
         let players = names?.enumerated().map { index, name in
-            ScoreboardDisplayPlayer(id: "player_\(index)", name: name, teamID: index.isMultiple(of: 2) ? "team_0" : "team_1",
-                slot: index < 2 ? "top" : "bottom", order: index, isServer: TennisDoublesServing.currentServerSlot(in: s) == index)
+            let slot = index < 2 ? "top" : "bottom"
+            let team = index.isMultiple(of: 2) ? "team_0" : "team_1"
+            return ScoreboardDisplayPlayer(id: "\(team)_\(slot)", name: name, teamID: team,
+                slot: slot, order: index, isServer: serverSlot == index)
+        }
+        var sportState: [String: ScoreboardDisplayValue] = [
+            "leftDisplayScore": .string(s.scoreDisplay(for: left)),
+            "rightDisplayScore": .string(s.scoreDisplay(for: left.opposite)),
+            "team0ScreenSide": .string(s.sidesSwapped ? "right" : "left"),
+            "servingTeam": .string(s.servingSide == .left ? "team_0" : "team_1"),
+            "competitionFormat": .string(names == nil ? "singles" : "doubles")
+        ]
+        if names != nil, let serverSlot, let receiverSlot = TennisDoublesServing.currentReceiverSlot(in: s) {
+            sportState["serverSlotIndex"] = .integer(serverSlot)
+            sportState["receiverSlotIndex"] = .integer(receiverSlot)
+            sportState["doublesRotationVersion"] = .integer(2)
         }
         return ScoreboardDisplayState(gameType: gameType, orientation: .landscape, layoutKind: .resolve(gameID: gameType), teams: [
             .init(id: "team_0", name: s.leftName, score: s.leftPoints, sets: s.leftSets, games: s.leftGames, color: CoScoreS1Display.team0Color, order: 0),
             .init(id: "team_1", name: s.rightName, score: s.rightPoints, sets: s.rightSets, games: s.rightGames, color: CoScoreS1Display.team1Color, order: 1)
-        ], players: players, sportState: ["leftDisplayScore": .string(s.scoreDisplay(for: left)),
-            "rightDisplayScore": .string(s.scoreDisplay(for: left.opposite)), "team0ScreenSide": .string(s.sidesSwapped ? "right" : "left"),
-            "servingTeam": .string(s.servingSide == .left ? "team_0" : "team_1")],
+        ], players: players, sportState: sportState,
             appearance: .init(snapshot: ScoreboardAppearanceSnapshot.current()), updatedAt: UInt64(Date().timeIntervalSince1970 * 1000))
     }
 }

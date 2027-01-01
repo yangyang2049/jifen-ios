@@ -141,6 +141,8 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
     let portraitNavigation: PortraitNavigation
     /// 民间追分到点（打完当前局模式）：本局结束后不允许进入下一局，只能撤销或结束本场。
     var folkTimeExpired: Bool = false
+    /// 民间追分限时已用秒数，用于顶部胶囊显示倒计时。
+    var folkElapsedSeconds: Int = 0
 
     private var folkLimitReached: Bool {
         state.folkLimitReached || folkTimeExpired
@@ -463,8 +465,7 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
                     }
                     .scoreboardEntryControls(opening: openingPending, reservesSpace: true)
                 }
-                .padding(.top, topSafeInset)
-                .background(portraitLayout && proxy.size.width < 620 ? Color.black : tray)
+                .background(portraitLayout && proxy.size.width < 620 ? Color.black : tray, ignoresSafeAreaEdges: .all)
             }
             .allowsHitTesting(!presentsDialog)
             .accessibilityHidden(presentsDialog)
@@ -483,6 +484,9 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
             value: presentsDialog
         )
         .onChange(of: state.roundNumber) { _, _ in resetForNewState() }
+        .onChange(of: state.finished) { _, finished in
+            if finished { resetForNewState() }
+        }
         .onChange(of: table) { _, _ in
             if confirmation == nil { resetInput() }
         }
@@ -499,7 +503,8 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
             // 分数区实际可用高度 = 单元格高度 - 顶部留白 38 - 名字行 34 - 持杆行 20 - 底部留白 11；
             // 同时受每列宽度约束，保证小屏手机与大屏 iPad 都按视口自适应且不溢出。
             let seatWidth = proxy.size.width / CGFloat(columns)
-            let scoreAreaHeight = max(0, proxy.size.height / CGFloat(rows) - 103)
+            let topInsetPerRow = twoByTwo ? topSafeInset / 2 : topSafeInset
+            let scoreAreaHeight = max(0, proxy.size.height / CGFloat(rows) - 103 - topInsetPerRow)
             let scoreSize = max(44, min(scoreAreaHeight * 0.84, seatWidth * 0.72))
             Group {
                 if twoByTwo {
@@ -508,7 +513,7 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
                             HStack(spacing: 0) {
                                 ForEach(0..<2, id: \.self) { column in
                                     seat(index: row * 2 + column, landscape: landscape, scoreSize: scoreSize,
-                                         topPadding: row == 0 ? 38 : 14)
+                                         topPadding: row == 0 ? topSafeInset + 38 : 14)
                                 }
                             }
                             .frame(height: proxy.size.height / 2)
@@ -517,29 +522,50 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
                 } else {
                     HStack(spacing: 0) {
                         ForEach(0..<playerCount, id: \.self) { index in
-                            seat(index: index, landscape: landscape, scoreSize: scoreSize, topPadding: 38)
+                            seat(index: index, landscape: landscape, scoreSize: scoreSize, topPadding: topSafeInset + 38)
                         }
                     }
                 }
             }
             .overlay(alignment: .top) {
                 let round = completed?.action.roundNumber
-                Text(round.map { String(format: nineBallText("nine_shot_log_end", "第 %d 局结束"), $0) }
-                     ?? String(format: nineBallText("nine_shot_log_rack", "第 %d 局"), state.roundNumber))
+                Text(rackCapsuleText(round: round))
                     .textCase(pairBoardLabelCase)
                     .font(.system(size: 14, weight: .semibold).monospacedDigit())
                     .foregroundStyle(.white)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .padding(.horizontal, Theme.Inset.field)
                     .frame(height: 28)
                     .background(Color.black.opacity(0.63), in: Capsule())
-                    .padding(.top, Theme.Inset.chip)
+                    .padding(.horizontal, Theme.Inset.chip)
+                    .padding(.top, topSafeInset + Theme.Inset.chip)
                     .accessibilityIdentifier("nine_shot_rack")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+
+    private func rackCapsuleText(round: Int?) -> String {
+        if let round {
+            var base = String(format: nineBallText("nine_shot_log_end", "第 %d 局结束"), round)
+            if let rules = state.folkRulesConfig, rules.hasLimit {
+                if rules.rackLimit > 0 {
+                    base += " (\(round)/\(rules.rackLimit))"
+                }
+                if let suffix = NineBallChaseText.folkProgressSuffix(state: state, elapsedSeconds: folkElapsedSeconds) {
+                    base += " · " + suffix
+                }
+            }
+            return base
+        }
+        return NineBallChaseText.folkProgressText(state: state, elapsedSeconds: folkElapsedSeconds)
+            ?? NineBallChaseText.rackLabel(
+                state.roundNumber,
+                total: state.isTournament ? state.config.totalRacks : 0
+            )
+    }
 
     private func seat(index: Int, landscape: Bool, scoreSize: CGFloat, topPadding: CGFloat) -> some View {
         let turn = !locked && index == player
@@ -859,14 +885,16 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
                     showFinishConfirmation = true
                 }
                 .disabled(state.finished)
-                shotButton(nineBallText("nine_shot_log_next", "继续下一局"), id: "nine_shot_next",
-                           foreground: .white, background: green) {
-                    VibrationManager.shared.vibrateMedium()
-                    onNext()
-                    resetForNewState()
+                // 民间追分达到局数/目标分上限后本局只能撤销或结束本场，不再展示「继续下一局」。
+                if !folkLimitReached {
+                    shotButton(nineBallText("nine_shot_log_next", "继续下一局"), id: "nine_shot_next",
+                               foreground: .white, background: green) {
+                        VibrationManager.shared.vibrateMedium()
+                        onNext()
+                        resetForNewState()
+                    }
+                    .disabled(state.finished)
                 }
-                // 民间追分达到局数/目标分上限后本局只能撤销或结束本场。
-                .disabled(state.finished || folkLimitReached)
             } else if hasSelection {
                 if !whitePicked {
                     shotButton(nineBallText("nine_ball_event_foul", "犯规"), id: "nine_shot_foul",
@@ -914,7 +942,7 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
     }
 
     private var footerWeights: [CGFloat] {
-        if complete { return [1, 1.5, 1.5] }
+        if complete { return folkLimitReached ? [1, 1.5] : [1, 1.5, 1.5] }
         if hasSelection { return whitePicked ? [2, 1] : [1, 2, 1] }
         return handoffEnabled ? [1, 2, 1] : [1, 2]
     }
@@ -957,7 +985,8 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
             default: return nil
             }
         } ?? []
-        let reward = result.accepted ? result.state.lastFolkReward : nil
+        // 预览按本次实际计入总分的净奖励计算，避免合并上一杆时毛额重复显示。
+        let reward = result.accepted ? result.state.lastFolkRewardNet : nil
         let deltas = mergedDeltas(baseDeltas, reward: reward)
         let doubledInfo = shotHandoffDoubleInfo(result)
         let nextBreaker: Int? = {
@@ -1274,7 +1303,7 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
                 paymentBlock(confirmation, result: result)
                     .padding(.top, Theme.xs)
             }
-            if result.accepted, let reward = result.state.lastFolkReward, !reward.balls.isEmpty {
+            if result.accepted, let reward = result.state.lastFolkRewardNet, !reward.balls.isEmpty {
                 Text(folkRewardLine(reward, result: result))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.NineBall.gold)
@@ -1429,7 +1458,7 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
                         .foregroundStyle(muted)
                     Spacer(minLength: 4)
                     let delta = playerDelta(result, player: player)
-                        + (result.accepted ? result.state.lastFolkReward?.delta(for: player) ?? 0 : 0)
+                        + (result.accepted ? result.state.lastFolkRewardNet?.delta(for: player) ?? 0 : 0)
                     Text(String(format: nineBallText("nine_shot_log_received", "共收 %d 分"), delta))
                         .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(mint)

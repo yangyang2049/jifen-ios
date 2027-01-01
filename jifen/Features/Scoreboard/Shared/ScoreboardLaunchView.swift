@@ -257,8 +257,9 @@ struct ScoreboardLaunchView: View {
     @State private var iPadOrientationOwnerID = UUID()
     @State private var matchClockSession: ScoreboardMatchClockSession?
     @State private var matchClockOutputOwnerID = "scoreboard-match-clock-\(UUID().uuidString)"
-    /// 双打站位及追分开球确认完成后，再按原策略显示首次使用说明。
-    @State private var openingSelectionSettled = false
+    /// 入口展示协调：转场遮罩 → 首次使用说明（若需）→ 计分板开局弹窗，串行展示。
+    @State private var entryPresentation = ScoreboardEntryPresentation(openingPopupsAllowed: false)
+    @State private var entryPresentationSettled = false
     @State private var checkingEntryHints = true
     /// 入口会在 onSetupConsumed 后清空表单。保留这局的单双打选项，避免重绘时退回单打。
     @State private var rallySetup: SportsSetupResult?
@@ -339,10 +340,6 @@ struct ScoreboardLaunchView: View {
                     initialResumeSessionId: initialResumeSessionId,
                     onSetupConsumed: onSetupConsumed,
                     usageHintCoordinatorOverride: usageHintCoordinator,
-                    onOpeningCourtConfirmed: {
-                        openingSelectionSettled = true
-                        presentAutomaticUsageHintIfNeeded()
-                    },
                     onSetupReplaced: replaceScoreboardSetup
                 )
                 .id(scoreboardSurfaceGeneration)
@@ -441,12 +438,7 @@ struct ScoreboardLaunchView: View {
                     initialSetup: setupResult,
                     initialResumeSessionId: initialResumeSessionId,
                     onSetupConsumed: onSetupConsumed,
-                    onNavigationBack: onBack,
-                    onOpeningFlowCompleted: {
-                        guard !openingSelectionSettled else { return }
-                        openingSelectionSettled = true
-                        presentAutomaticUsageHintIfNeeded()
-                    }
+                    onNavigationBack: onBack
                 )
             case .snooker:
                 SnookerScoreboardView(initialSetup: setupResult, initialResumeSessionId: initialResumeSessionId, onSetupConsumed: onSetupConsumed, onNavigationBack: onBack)
@@ -491,6 +483,7 @@ struct ScoreboardLaunchView: View {
             }
         }
         .environment(\.scoreboardEntryGameType, gameType)
+        .environment(\.scoreboardEntryPresentation, entryPresentation)
         .environment(\.scoreboardEntryHintPending, checkingEntryHints || blockingHintIsPresented)
         .environment(\.scoreboardUsageHintCoordinator, usageHintCoordinator)
         .environment(\.scoreboardUsageHintPresenter, {
@@ -544,11 +537,13 @@ struct ScoreboardLaunchView: View {
         }
         .task {
             await Task.yield()
+            // 先等入口转场遮罩退场，再展示首次使用说明；
+            // 使用说明关闭后才放行计分板内部的开局弹窗（随机分组等）。
+            await waitForEntryTransitionToFinish()
+            guard !Task.isCancelled else { return }
             presentIPadLandscapeHintIfNeeded()
-            if !iPadLandscapeHintIsPresented {
-                presentAutomaticUsageHintIfNeeded()
-            }
-            checkingEntryHints = false
+            guard !iPadLandscapeHintIsPresented else { return }
+            settleEntryPresentation()
         }
         .onAppear {
             if Theme.usesPadLayout && gameType != .douniu {
@@ -634,6 +629,11 @@ struct ScoreboardLaunchView: View {
     private func dismissUsageHint() {
         usageHintCoordinator?.dismissAndMarkShown()
         manuallyPresentedUsageHint = false
+        // 首次使用说明关闭后才放行计分板内部的开局弹窗（随机分组、站位确认等）。
+        if entryPresentationSettled, !entryPresentation.openingPopupsAllowed {
+            entryPresentation.openingPopupsAllowed = true
+            checkingEntryHints = false
+        }
     }
 
     private func presentIPadLandscapeHintIfNeeded() {
@@ -650,7 +650,7 @@ struct ScoreboardLaunchView: View {
     private func dismissIPadLandscapeHint() {
         PreferencesManager.shared.hasShownIPadLandscapeHint = true
         iPadLandscapeHintIsPresented = false
-        presentAutomaticUsageHintIfNeeded()
+        settleEntryPresentation()
     }
 
     private func enableForcedIPadLandscape() {
@@ -666,28 +666,47 @@ struct ScoreboardLaunchView: View {
             orientation: .landscape
         )
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-            presentAutomaticUsageHintIfNeeded()
+            settleEntryPresentation()
             checkingEntryHints = false
         }
     }
 
-    private func presentAutomaticUsageHintIfNeeded() {
-        // 开局确认独占屏幕：首次使用说明推迟到确认之后，
-        // 其余判断（是否请求、手表开局、联动）仍由原策略决定。
-        if !openingSelectionSettled,
-           gameType == .nineBall || ScoreboardUsageHintAutomaticPresentationPolicy.defersToOpeningCourt(
-               gameType: gameType,
-               setup: rallySetup ?? setupResult,
-               resumesSession: initialResumeSessionId != nil
-           ) {
-            return
+    /// 等待入口转场遮罩退场后再展示首次使用说明。没有入口表面的页面
+    /// （例如无方向锁的棋盘）最多短暂等待后直接继续。
+    private func waitForEntryTransitionToFinish() async {
+        var waited = 0
+        while !entryPresentation.transitionResolved, waited < 200 {
+            try? await Task.sleep(for: .milliseconds(16))
+            waited += 16
         }
-        if ScoreboardUsageHintAutomaticPresentationPolicy.allows(
+        guard entryPresentation.transitionResolved else { return }
+        let deadline = Date().addingTimeInterval(2.0)
+        while entryPresentation.transitionActive, Date() < deadline {
+            try? await Task.sleep(for: .milliseconds(24))
+        }
+    }
+
+    /// 入口串行门：首次使用说明优先展示，用户关闭后再放行计分板开局弹窗。
+    private func settleEntryPresentation() {
+        guard !entryPresentationSettled else { return }
+        entryPresentationSettled = true
+        if !presentAutomaticUsageHintIfNeeded() {
+            entryPresentation.openingPopupsAllowed = true
+            checkingEntryHints = false
+        }
+    }
+
+    @discardableResult
+    private func presentAutomaticUsageHintIfNeeded() -> Bool {
+        guard ScoreboardUsageHintAutomaticPresentationPolicy.allows(
             requested: automaticallyShowsUsageHint,
             setup: rallySetup ?? setupResult
-        ) {
-            usageHintCoordinator?.presentAutomaticallyIfNeeded()
+        ) else { return false }
+        let presented = usageHintCoordinator?.presentAutomaticallyIfNeeded() ?? false
+        if presented {
+            entryPresentation.openingPopupsAllowed = false
         }
+        return presented
     }
 
     /// 站位确认前把双打改成单打：用同一启动入口重开一局，保留刚确认的设置。
@@ -695,8 +714,7 @@ struct ScoreboardLaunchView: View {
     private func replaceScoreboardSetup(_ setup: SportsSetupResult) {
         rallySetup = setup
         scoreboardSurfaceGeneration += 1
-        // 新的一局没有站位确认弹窗，首次使用说明按原策略立即判断。
-        presentAutomaticUsageHintIfNeeded()
+        settleEntryPresentation()
     }
 
     private func registerMatchClockOutput() {

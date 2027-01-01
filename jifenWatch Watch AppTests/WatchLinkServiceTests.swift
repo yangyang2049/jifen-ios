@@ -72,6 +72,7 @@ final class WatchLinkServiceTests: XCTestCase {
         let service = WatchLinkService(transport: transport, contextStore: store, outboxStore: store)
         let fixture = makeWatchLinkSetup()
         let offered = LinkProtocol.requiredCapabilities.union([
+            LinkCapability(rawValue: "scoreSemantics:\(LinkProtocol.scoreSemanticsVersion)"),
             .fileTransfer, .compressedFinish, LinkCapability(rawValue: "futureCapability")
         ])
         func request(version: Int, capabilities: Set<LinkCapability>) -> LinkEnvelope<LinkedScoreboardSetup> {

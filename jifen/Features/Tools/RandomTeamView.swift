@@ -84,22 +84,71 @@ struct RandomTeamView: View {
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Picker("", selection: $activeTab) {
-                    ForEach(RandomTeamTab.allCases) { tab in
-                        Text(tab.title).tag(tab)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .controlSize(.small)
-                .frame(maxWidth: 240)
-                .accessibilityIdentifier("random_team_tab_picker")
+                tabSelector()
             }
         }
         .onDisappear {
             animationTask?.cancel()
             animationTask = nil
         }
+    }
+
+    /// 导航栏标题位上的分组 / 配对切换。
+    /// 原生分段控件放到 iOS 26 工具栏里会被压成几乎贴字的小玻璃胶囊，中文字没有
+    /// 左右留白，长语种标签还会被截断。这里改为自绘的等宽胶囊轨道：先按最宽的标签
+    /// 测量总宽，每段至少留 10pt 左右内边距；超过导航栏可容纳宽度（248pt）时收紧
+    /// 并允许文字缩小，避免溢出或贴边。
+    private func tabSelector() -> some View {
+        let tabs = RandomTeamTab.allCases
+        let totalWidth = tabSelectorWidth(for: tabs)
+        let spacing: CGFloat = 2
+        let inset: CGFloat = Theme.Inset.tight
+        let segmentWidth = (totalWidth - inset * 2 - spacing * CGFloat(max(tabs.count - 1, 0))) / CGFloat(max(tabs.count, 1))
+
+        return HStack(spacing: spacing) {
+            ForEach(tabs) { tab in
+                let selected = tab == activeTab
+                Button {
+                    activeTab = tab
+                } label: {
+                    Text(tab.title)
+                        .font(.system(size: 15, weight: selected ? .semibold : .regular))
+                        .foregroundStyle(selected ? Theme.textOnPrimary : Theme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                        .padding(.horizontal, Theme.Inset.control)
+                        .frame(width: segmentWidth, height: 32)
+                        .background {
+                            if selected {
+                                Capsule(style: .continuous).fill(Theme.primary)
+                            }
+                        }
+                        .contentShape(Capsule(style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tab.title)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("random_team_tab_\(tab.rawValue)")
+            }
+        }
+        .padding(inset)
+        .background(Capsule(style: .continuous).fill(Theme.controlBackground))
+        .animation(.easeInOut(duration: 0.18), value: activeTab)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("random_team_tab_picker")
+    }
+
+    /// 以最宽标签文字测量等宽胶囊的总宽：每段文字 + 左右各 10pt 内边距，
+    /// 再加轨道 6pt 与段间距 2pt，限制在 152...248pt 内。
+    private func tabSelectorWidth(for tabs: [RandomTeamTab]) -> CGFloat {
+        guard !tabs.isEmpty else { return 152 }
+        let font = UIFont.systemFont(ofSize: 15, weight: .semibold)
+        let widest = tabs
+            .map { ($0.title as NSString).size(withAttributes: [.font: font]).width }
+            .max() ?? 0
+        let count = CGFloat(tabs.count)
+        let ideal = ceil(widest + 20) * count + 6 + 2 * (count - 1)
+        return min(max(ideal, 152), 248)
     }
 
     private func playerSelection(isPad: Bool) -> some View {

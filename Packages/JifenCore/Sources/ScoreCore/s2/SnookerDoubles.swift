@@ -24,6 +24,16 @@ public struct SnookerDoubles: Codable, Equatable, Sendable {
     // Optional so a pre-statistics snapshot can still be resumed.
     public private(set) var teamHighBreaks: [Int]? = [0, 0]
     private var priorTeamHighBreaks: [Int]? = [0, 0]
+    // 上面三项是整场累计（记录落盘用）；单局结算卡展示本局统计，按局清零。
+    private var framePointsStore: [Int]?
+    private var frameHighestBreakStore: [Int]?
+    private var frameTeamHighBreaksStore: [Int]?
+    private var priorFramePointsStore: [Int]?
+    private var priorFrameHighestBreakStore: [Int]?
+    private var priorFrameTeamHighBreaksStore: [Int]?
+    public var framePoints: [Int] { framePointsStore ?? [0, 0, 0, 0] }
+    public var frameHighestBreak: [Int] { frameHighestBreakStore ?? [0, 0, 0, 0] }
+    public var frameTeamHighBreaks: [Int] { frameTeamHighBreaksStore ?? [0, 0] }
     private var openingSeats: [Int]?
     private var priorPoints = [0, 0, 0, 0]
     private var priorHighest = [0, 0, 0, 0]
@@ -45,6 +55,10 @@ public struct SnookerDoubles: Codable, Equatable, Sendable {
     var valid: Bool {
         names.count == 4 && [personalPoints, highestBreak, priorPoints, priorHighest].allSatisfy { $0.count == 4 }
             && [teamHighBreaks, priorTeamHighBreaks].compactMap { $0 }.allSatisfy { $0.count == 2 }
+            && [framePointsStore, frameHighestBreakStore, priorFramePointsStore, priorFrameHighestBreakStore]
+                .compactMap { $0 }.allSatisfy { $0.count == 4 }
+            && [frameTeamHighBreaksStore, priorFrameTeamHighBreaksStore]
+                .compactMap { $0 }.allSatisfy { $0.count == 2 }
             && [first, next, initialSeats].allSatisfy { $0.count == 2 && (0...1).contains($0[0]) && (2...3).contains($0[1]) }
             && (lastShooter.map { (0..<4).contains($0) } ?? true)
     }
@@ -62,10 +76,20 @@ public struct SnookerDoubles: Codable, Equatable, Sendable {
             personalPoints = priorPoints
             highestBreak = priorHighest
             teamHighBreaks = priorTeamHighBreaks
+            // 重开本局（rerack）只回滚整场累计统计，本局统计必须归零，不能把上一局单局统计倒灌回新局。
+            framePointsStore = [0, 0, 0, 0]
+            frameHighestBreakStore = [0, 0, 0, 0]
+            frameTeamHighBreaksStore = [0, 0]
         } else {
             priorPoints = personalPoints
             priorHighest = highestBreak
             priorTeamHighBreaks = teamHighBreaks
+            priorFramePointsStore = framePoints
+            priorFrameHighestBreakStore = frameHighestBreak
+            priorFrameTeamHighBreaksStore = frameTeamHighBreaks
+            framePointsStore = [0, 0, 0, 0]
+            frameHighestBreakStore = [0, 0, 0, 0]
+            frameTeamHighBreaksStore = [0, 0]
         }
         frameBreaker = breaker
         next = first
@@ -100,6 +124,17 @@ public struct SnookerDoubles: Codable, Equatable, Sendable {
             teamHighBreaks?[team] = teamBreak
         }
         if !byShot { highestBreak[actor] = max(highestBreak[actor], teamBreak) }
+        var currentFramePoints = framePoints
+        currentFramePoints[actor] += points
+        framePointsStore = currentFramePoints
+        var currentFrameTeamHigh = frameTeamHighBreaks
+        if teamBreak > currentFrameTeamHigh[team] { currentFrameTeamHigh[team] = teamBreak }
+        frameTeamHighBreaksStore = currentFrameTeamHigh
+        if !byShot {
+            var currentFrameHighest = frameHighestBreak
+            currentFrameHighest[actor] = max(currentFrameHighest[actor], teamBreak)
+            frameHighestBreakStore = currentFrameHighest
+        }
         if byShot && !extra { next[actor / 2] = actor ^ 1 }
         lastShooter = actor
     }

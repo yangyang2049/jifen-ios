@@ -100,6 +100,8 @@ enum NineBallScoreboardLayerZIndex {
     static let breakerPicker: Double = 45
     static let openingBreaker: Double = 47
     static let breakerIntro: Double = 50
+    /// 终局弹窗必须压在残留在场的追分/罚分/转分/开球弹窗之上。
+    static let gameOver: Double = 60
     static let toast: Double = 100
 }
 
@@ -108,6 +110,36 @@ enum NineBallChaseText {
     static func rackLabel(_ rack: Int, total: Int = 0) -> String {
         if total > 0 && rack <= total { return "\(rack)/\(total)" }
         return String(format: nineBallText("nine_shot_log_rack", "Rack %d"), rack)
+    }
+
+    /// 民间追分目标分与倒计时后缀（不含局次，便于局末胶囊复用而不重复或错位局号）。
+    static func folkProgressSuffix(state: NineBallChaseState, elapsedSeconds: Int) -> String? {
+        guard let rules = state.folkRulesConfig, rules.hasLimit else { return nil }
+        var parts: [String] = []
+        if rules.target > 0 {
+            parts.append(String(format: nineBallText("nine_ball_folk_target_format", "目标 %d 分"), rules.target))
+        }
+        if rules.timeLimitMinutes > 0 {
+            if rules.timeExpired(elapsedSeconds) {
+                parts.append(rules.timeFinishCurrentRack
+                    ? nineBallText("nine_ball_folk_time_up_finish_rack", "时间已到 · 本局结束")
+                    : nineBallText("nine_ball_folk_time_up", "时间已到"))
+            } else {
+                parts.append(NineBallFolkRules.formatCountdown(rules.remainingSeconds(elapsedSeconds)))
+            }
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// 民间追分结束条件进度（对齐鸿蒙 `folkProgress`）：有局数上限时显示 当前/上限，
+    /// 有目标分时追加「目标 N 分」，有时间上限时显示倒计时或时间已到状态。
+    static func folkProgressText(state: NineBallChaseState, elapsedSeconds: Int) -> String? {
+        guard let rules = state.folkRulesConfig, rules.hasLimit else { return nil }
+        var text = rackLabel(state.roundNumber, total: rules.rackLimit)
+        if let suffix = folkProgressSuffix(state: state, elapsedSeconds: elapsedSeconds) {
+            text += " · " + suffix
+        }
+        return text
     }
 
     static func signedDelta(_ value: Int) -> String {

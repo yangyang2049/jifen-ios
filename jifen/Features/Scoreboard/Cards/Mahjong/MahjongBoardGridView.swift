@@ -126,7 +126,7 @@ struct MahjongBoardGridView: View {
                     .foregroundStyle(fg)
                     .lineLimit(1)
                     .minimumScaleFactor(0.35)
-                    .padding(.horizontal, 6)
+                    .padding(.horizontal, Theme.Inset.small)
                     .accessibilityIdentifier("mahjong_seat_score_\(index)")
 
                 if handDelta != 0 {
@@ -148,7 +148,7 @@ struct MahjongBoardGridView: View {
                             .scaledToFit()
                             .frame(height: min(40, quickSize * 0.9))
                             .rotationEffect(.degrees(-12))
-                            .padding(.trailing, 10)
+                            .padding(.trailing, Theme.Inset.control)
                     }
                     .frame(height: quickSize)
                     .padding(.bottom, isLandscape ? 58 : 14)
@@ -182,7 +182,7 @@ struct MahjongBoardGridView: View {
                     Spacer().frame(height: isLandscape ? 58 : 14)
                 }
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, Theme.sm)
             .frame(width: size.width, height: size.height)
         }
         .frame(width: size.width, height: size.height)
@@ -206,8 +206,11 @@ struct MahjongBoardGridView: View {
         Text(text)
             .font(.system(size: 12, weight: .bold))
             .foregroundStyle(foreground)
-            .frame(width: 22, height: 22)
-            .background(foreground.opacity(0.22), in: Circle())
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .padding(.horizontal, Theme.xs)
+            .frame(minWidth: 22, minHeight: 22)
+            .background(foreground.opacity(0.22), in: Capsule())
     }
 
     private func quickActionButton(
@@ -224,6 +227,9 @@ struct MahjongBoardGridView: View {
             Text(title)
                 .font(.system(size: max(14, size * 0.38), weight: .semibold))
                 .foregroundStyle(foreground)
+                .lineLimit(1)
+                .minimumScaleFactor(0.55)
+                .padding(.horizontal, Theme.xs)
                 .frame(width: size, height: size)
                 .background(foreground.opacity(0.18), in: Circle())
                 .overlay(Circle().strokeBorder(foreground.opacity(0.32), lineWidth: 1))

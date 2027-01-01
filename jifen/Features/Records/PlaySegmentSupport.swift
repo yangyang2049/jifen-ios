@@ -164,7 +164,7 @@ enum PlaySessionTimeline {
 
 /// A background pause strictly longer than `PlaySessionTracker.backgroundExclusionThresholdMs`
 /// that must be excluded from active play duration without wiping active time before it.
-struct PlayBackgroundGap: Equatable, Hashable, Sendable {
+struct PlayBackgroundGap: Codable, Equatable, Hashable, Sendable {
     let startedAt: Int64
     let endedAt: Int64
 }
@@ -223,7 +223,55 @@ final class PlaySessionTracker: @unchecked Sendable {
         isBoardSessionOpen = false
         activeID = nil
         backgroundAtMs = 0
+        // 匿名退后台区间必须保留到下一次开局：退出计分板后异步存盘仍要读取它们扣时。
+        // 真正的清理发生在下一次 `beginBoardSession`（或显式 resetAll）。
+        lock.unlock()
+    }
+
+    /// 把当前会话的匿名退后台区间归属到已知记录 ID（首次存盘时调用），
+    /// 之后同一局产生的区间直接记在记录名下。已绑定且原局仍在打时不覆盖；
+    /// 若 `forceRebind` 为真（如原位「再来一场」开启新局），则切换绑定并迁移未归属区间。
+    func bindRecordIfNeeded(recordID: String, forceRebind: Bool = false) {
+        guard !recordID.isEmpty else { return }
+        lock.lock()
+        if activeID == nil || (forceRebind && activeID != recordID) {
+            if !anonymousBackgroundGaps.isEmpty {
+                for gap in anonymousBackgroundGaps {
+                    recordBackgroundGapLocked(recordID, gap: gap)
+                }
+                anonymousBackgroundGaps.removeAll()
+            }
+            if isBoardSessionOpen {
+                activeID = recordID
+            }
+        }
+        lock.unlock()
+    }
+
+    /// 原位「再来一场」切换新记录 ID 时重绑当前活跃计分板，避免第二场退后台扣时错归到上一场。
+    func rebindForRematch(recordID: String) {
+        guard !recordID.isEmpty else { return }
+        lock.lock()
+        isBoardSessionOpen = true
+        backgroundAtMs = 0
         anonymousBackgroundGaps.removeAll()
+        activeID = recordID
+        lock.unlock()
+    }
+
+    func activeRecordID() -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return activeID
+    }
+
+    /// 恢复杀进程前随草稿持久化的退后台区间（session-machine 系草稿恢复时调用）。
+    func restoreBackgroundGaps(recordID: String, gaps: [PlayBackgroundGap]) {
+        guard !recordID.isEmpty, !gaps.isEmpty else { return }
+        lock.lock()
+        for gap in gaps where gap.endedAt > gap.startedAt {
+            recordBackgroundGapLocked(recordID, gap: gap)
+        }
         lock.unlock()
     }
 
@@ -331,7 +379,8 @@ final class PlaySessionTracker: @unchecked Sendable {
         for key in lookupKeys(for: recordID) {
             collected.append(contentsOf: backgroundGapsByID[key] ?? [])
         }
-        if activeID == nil && isBoardSessionOpen && !anonymousBackgroundGaps.isEmpty {
+        // 计分板退出后异步存盘时，isBoardSessionOpen 已为 false，匿名区间仍需参与扣时。
+        if activeID == nil && !anonymousBackgroundGaps.isEmpty {
             collected.append(contentsOf: anonymousBackgroundGaps)
         }
         return Self.mergedGaps(collected)
@@ -445,6 +494,14 @@ enum PlaySessionRecordPreparer {
         fromCoScoringRoom: Bool = false
     ) -> ScoreboardRecord {
         guard !fromCoScoringRoom else { return input }
+        // 首次落盘把匿名退后台区间绑定到该记录；若原绑定记录已完赛（原位「再来一场」新开局），
+        // 自动重绑到新记录 ID，确保第二场及之后的退后台扣时生效。
+        let shouldRebind: Bool = {
+            guard let current = PlaySessionTracker.shared.activeRecordID(),
+                  current != input.id else { return false }
+            return ScoreboardRecordManager.shared.getRecordById(current)?.status == .finished
+        }()
+        PlaySessionTracker.shared.bindRecordIfNeeded(recordID: input.id, forceRebind: shouldRebind)
         let previous: ScoreboardRecord? = ManualResumeSessionStore.load(recordID: input.id)?.draftRecord
             ?? ScoreboardRecordManager.shared.getRecordById(input.id)
         let now = input.endTime ?? (finished ? finishedAt : Date())
@@ -465,7 +522,7 @@ enum PlaySessionRecordPreparer {
            Int(rawVersion) != 1 {
             return input
         }
-        if input.status == .finished,
+        if (input.status == .finished || input.gameType == .mahjong),
            numberOf(input.extraData?[Keys.sessionVersion]) == 1,
            !PlaySessionTimeline.validSegments(in: input).isEmpty {
             return input

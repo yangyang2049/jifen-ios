@@ -148,14 +148,11 @@ struct SchedulePage: View {
                 .settingValue: .string(value.rawValue)
             ])
         }
-        .sheet(isPresented: $showCreatePage) {
-            CreateBookingPage {
-                reload()
-                onChanged?()
-            }
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
-        }
+        // 新建预约是整页表单：沿用当前导航栈从右侧 push。
+        .modifier(ScheduleCreateDestinationModifier(isPresented: $showCreatePage) {
+            reload()
+            onChanged?()
+        })
         .navigationDestination(item: $selectedBooking) { booking in
             BookingDetailPage(
                 bookingId: booking.id,
@@ -337,5 +334,19 @@ struct SchedulePage: View {
                     .stroke(style.borderColor, lineWidth: 1)
             )
             .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+
+/// 球局列表的新建入口：整页表单在当前导航栈内从右侧 push。
+private struct ScheduleCreateDestinationModifier: ViewModifier {
+    @Binding var isPresented: Bool
+    let onCreated: () -> Void
+
+    func body(content: Content) -> some View {
+        content.navigationDestination(isPresented: $isPresented) {
+            CreateBookingPage(usesParentNavigation: true, onCreated: onCreated)
+                .toolbar(.hidden, for: .tabBar)
+        }
     }
 }

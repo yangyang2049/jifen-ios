@@ -1,12 +1,17 @@
 import Foundation
 
-/// 乒乓球双打接发人标记（对齐鸿蒙 `scoreboard_style_receiver_indicator` / `ReceiverIndicator`）。
-/// 只作用于 `pingpong_doubles`，不改动其他项目的发球指示。
+/// 双打接发人标记（对齐鸿蒙 `scoreboard_style_receiver_indicator` / `ReceiverIndicator`）。
+/// 覆盖乒乓球双打、网球双打、板式网球及软式网球双打；其余项目不显示接发标记。
 enum RallyReceiverIndicator {
     static let gameType = "pingpong_doubles"
+    private static let doublesGameTypes: Set<String> = [
+        "pingpong_doubles", "tennis_doubles", "padel"
+    ]
 
-    static func isSupported(_ gameType: String) -> Bool {
-        gameType == Self.gameType
+    static func isSupported(_ gameType: String, competitionFormat: String? = nil) -> Bool {
+        if doublesGameTypes.contains(gameType) { return true }
+        if gameType == "soft_tennis" { return competitionFormat != "singles" }
+        return false
     }
 
     /// 接发拍与发球指示同色；`sport`（项目图标）样式跟随鸿蒙/安卓使用浅色 `#F2F2F2`。
@@ -21,9 +26,10 @@ enum RallyReceiverIndicator {
         gameType: String,
         ended: Bool,
         serverIndicatorHidden: Bool?,
-        receiverIndicatorHidden: Bool?
+        receiverIndicatorHidden: Bool?,
+        competitionFormat: String? = nil
     ) -> Bool {
-        isSupported(gameType)
+        isSupported(gameType, competitionFormat: competitionFormat)
             && !ended
             && serverIndicatorHidden != true
             && receiverIndicatorHidden != true
@@ -41,9 +47,11 @@ enum RallyReceiverIndicator {
         gameType: String,
         receiverSlotIndex: Int?,
         team0ScreenSide: String?,
-        players: [ScoreboardDisplayPlayer]?
+        players: [ScoreboardDisplayPlayer]?,
+        competitionFormat: String? = nil
     ) -> ScreenTarget? {
-        guard isSupported(gameType), let slot = receiverSlotIndex, (0...3).contains(slot) else { return nil }
+        guard isSupported(gameType, competitionFormat: competitionFormat),
+              let slot = receiverSlotIndex, (0...3).contains(slot) else { return nil }
         let normalized = ((slot % 4) + 4) % 4
         let player = players?.first { $0.order == normalized }
         let isTeam0: Bool = {
@@ -71,13 +79,15 @@ enum RallyReceiverIndicator {
             gameType: state.gameType,
             ended: state.result?.ended == true,
             serverIndicatorHidden: state.appearance.style?.serverIndicatorHidden,
-            receiverIndicatorHidden: state.appearance.style?.receiverIndicatorHidden
+            receiverIndicatorHidden: state.appearance.style?.receiverIndicatorHidden,
+            competitionFormat: state.sportString("competitionFormat")
         ) else { return nil }
         return screenTarget(
             gameType: state.gameType,
             receiverSlotIndex: state.sportInt("receiverSlotIndex"),
             team0ScreenSide: state.sportString("team0ScreenSide"),
-            players: state.players
+            players: state.players,
+            competitionFormat: state.sportString("competitionFormat")
         )
     }
 }

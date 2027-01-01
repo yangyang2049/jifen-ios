@@ -385,6 +385,9 @@ struct SportsSetupParticipantSection: View {
         .padding(.vertical, Theme.xs)
     }
 
+    // 网球双打/板式网球/软式网球双打的首接发已改到开赛前的场地站位确认面板（球场图上换位）确认，
+    // 不再在第一层 Setup 平铺。
+
     private var servingSideTitle: String {
         switch gameType {
         case .snooker:

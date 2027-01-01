@@ -66,7 +66,9 @@ enum SportsSetupWatchSessionLauncher {
                 rightName: config.team2Name,
                 rules: tennisRules,
                 openingServer: opening,
-                doublesPlayerNames: doublesNames
+                doublesPlayerNames: doublesNames,
+                team0FirstReceiverSlotIndex: config.team0FirstReceiverSlotIndex,
+                team1FirstReceiverSlotIndex: config.team1FirstReceiverSlotIndex
             )
             let tennisParticipantNames: [String]? = config.isSingles == false
                 ? [config.team1Player1Name, config.team2Player1Name, config.team1Player2Name, config.team2Player2Name]

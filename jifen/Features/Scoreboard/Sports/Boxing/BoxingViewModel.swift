@@ -25,6 +25,29 @@ struct BoxingHistoryEntry: Codable, Equatable {
 }
 
 struct BoxingResumeState: Codable, Equatable {
+    /// 老存档可能只保留了停赛流水。只采信最后一次操作，避免重置后复活旧判定。
+    static func legacyOutcome(metadata: [String: Any]?, actions: [String]) -> BoxingOutcome? {
+        func parse(_ winner: String?, _ method: String?, _ round: Int?) -> BoxingOutcome? {
+            guard let winner, let side = MatchSide(rawValue: winner.lowercased()),
+                  let method, let result = BoxingMethod(rawValue: method.lowercased()),
+                  let round, round > 0 else { return nil }
+            return BoxingOutcome(winner: side, method: result, round: round)
+        }
+        let winner = metadata?["winner"] as? String
+        let method = metadata?["method"] as? String
+        let round = metadata?["round"] as? Int
+        if let complete = parse(winner, method, round) { return complete }
+        guard let last = actions.last else { return nil }
+        var fields = last.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+        if fields.count == 5, Int64(fields[0]) != nil { fields.removeFirst() }
+        guard fields.count == 4, fields[0] == "boxing_stop",
+              let outcome = parse(fields[1], fields[2], Int(fields[3])),
+              winner == nil || winner?.lowercased() == outcome.winner.rawValue,
+              method == nil || method?.lowercased() == outcome.method.rawValue,
+              round == nil || round == outcome.round else { return nil }
+        return outcome
+    }
+
     var schemaVersion = 3
     let state: BoxingMatchState
     let undoHistory: [BoxingHistoryEntry]
@@ -253,7 +276,10 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
         leftSets: Int,
         rightSets: Int,
         currentRound: Int,
-        maxRounds: Int
+        maxRounds: Int,
+        sidesSwapped: Bool = false,
+        finished: Bool = false,
+        outcome: BoxingOutcome? = nil
     ) {
         fullStateHistory.removeAll()
         apply(BoxingMatchState(
@@ -264,7 +290,10 @@ class BoxingViewModel: BaseScoreViewModel, ScoreEditGuarding {
             rightTotal: rightScore,
             leftRoundsWon: leftSets,
             rightRoundsWon: rightSets,
-            currentRound: currentRound
+            currentRound: currentRound,
+            sidesSwapped: sidesSwapped,
+            finished: finished,
+            outcome: outcome
         ))
         controller?.clearHistory()
     }

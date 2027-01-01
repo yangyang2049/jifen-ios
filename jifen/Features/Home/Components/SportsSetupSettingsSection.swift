@@ -433,7 +433,7 @@ struct SportsSetupSettingsSection: View {
 
                 Rectangle()
                     .fill(Theme.divider)
-                    .frame(width: SetupTokens.dividerHeight, height: 56)
+                    .frame(width: SetupTokens.dividerHeight, height: SetupTokens.swatchMinHeight)
 
                 VStack(spacing: Theme.sm) {
                     Text(NSLocalizedString("tennis_set_tiebreak_label", value: "盘内抢分", comment: "Tennis set tiebreak label"))

@@ -46,6 +46,7 @@ extension LocalDataResetCoordinator {
                 try PersonalRecordsCloudSync.shared.clearLocalCache()
                 try PersonalGroupRecords.shared.clearLocalCache()
                 try ParticipantIdentityStore.shared.clearLocalState(accountId: SessionStore.shared.user?.id)
+                try MahjongRoomArchiveStore.clearLocalArchives(defaults: defaults, fileManager: fileManager)
             },
             LocalDataResetStep(category: .localPreferencesAndTools) {
                 PointsTableStorage.clear(defaults: defaults)

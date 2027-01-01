@@ -649,6 +649,15 @@ struct NineBallPenaltyPanelView: View {
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, alignment: .center)
             .accessibilityIdentifier("nine_ball_penalty_preview")
+        if joinPrevious, preview.accepted, let carried = preview.state.carriedFoulReward {
+            Text(nineBallText("nine_ball_previous_reward_counted", "Previous shot bonus already counted")
+                 + " · " + signed(carried.delta(for: player)))
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Theme.NineBall.gold)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("nine_ball_penalty_previous_reward")
+        }
         if !classic {
             // 与安卓 / 鸿蒙一致：这行提示整行横向居中，而不是贴左。
             Text(keepText)

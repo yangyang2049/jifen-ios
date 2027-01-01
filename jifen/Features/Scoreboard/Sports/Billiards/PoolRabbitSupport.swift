@@ -213,6 +213,9 @@ enum PoolRabbitRecordSupport {
             ["playerId": i + 1, "name": PoolRabbitEventFormatter.seatName(state.names, seat: i), "finalScore": totals[i]]
         }
 
+        let isEndedEarly = matchFinished && (state.endReason == .early || !PoolRabbit.matchFinished(state))
+        let resolvedWinnerIds = (matchFinished && !isEndedEarly) ? winnerPlayerIds : []
+
         let extraPayload = PoolRabbitRecordExtra(
             rulesVersion: state.version,
             playerCount: n,
@@ -220,16 +223,18 @@ enum PoolRabbitRecordSupport {
             snapshot: resume,
             rack: state.rack,
             totalRacks: state.totalRacks,
-            endedReason: matchFinished ? state.endReason : .none,
-            winnerPlayerIds: matchFinished ? winnerPlayerIds : []
+            endedReason: matchFinished ? (isEndedEarly ? .early : state.endReason) : .none,
+            winnerPlayerIds: resolvedWinnerIds
         )
 
         var extraData: [String: AnyCodable] = [
             "billiardsMode": AnyCodable("rabbit"),
             "playerCount": AnyCodable(n),
             "players": AnyCodable(players),
-            "winnerPlayerIds": AnyCodable(matchFinished ? winnerPlayerIds : []),
-            "endedEarly": AnyCodable(matchFinished && !PoolRabbit.matchFinished(state))
+            "winnerPlayerIds": AnyCodable(resolvedWinnerIds),
+            // 提前结束兼顾两种路径：单局/决胜局按 endReason == .early，
+            // 多局赛正常打完非决胜局后主动结束整场按 !matchFinished(state)。
+            "endedEarly": AnyCodable(isEndedEarly)
         ]
         if let extraValue = ThreePoolRulesCodec.anyCodable(extraPayload) {
             extraData["rabbit"] = extraValue
@@ -237,7 +242,7 @@ enum PoolRabbitRecordSupport {
 
         var winner: String?
         var winnerIdentity: ScoreboardWinnerIdentity?
-        if PoolRabbit.matchFinished(state), winnerPlayerIds.count == 1 {
+        if !isEndedEarly, PoolRabbit.matchFinished(state), winnerPlayerIds.count == 1 {
             winnerIdentity = .participant(index: winnerPlayerIds[0] - 1)
             winner = winnerIdentity?.legacyToken
         }
@@ -245,6 +250,16 @@ enum PoolRabbitRecordSupport {
         let end = endedAt ?? (matchFinished && state.endedAt > 0
             ? Date(timeIntervalSince1970: Double(state.endedAt) / 1000)
             : startedAt)
+
+        // 动作时间线用于有效时长分段（PlaySessionRecordPreparer 依赖带时间戳的进度动作），
+        // 之前落盘 actions 为空导致超过 10 分钟的退后台区间无法扣除。
+        let eventTimes: [Int64] = (state.racks.flatMap { $0.events } + state.events)
+            .map(\.at)
+            .filter { $0 > 0 }
+            .sorted()
+        let actions: [String] = eventTimes.enumerated().map { index, at in
+            "\(at)|snapshot|rabbit_play_\(index)|"
+        }
 
         return ScoreboardRecord(
             id: state.id,
@@ -260,7 +275,7 @@ enum PoolRabbitRecordSupport {
             team2SetScore: nil,
             winner: winner,
             winnerIdentity: winnerIdentity,
-            actions: [],
+            actions: actions,
             detailedActions: nil,
             setResults: nil,
             totalScoreChanges: state.racks.reduce(state.events.count) { $0 + $1.events.count },

@@ -546,7 +546,7 @@ enum DisplayStateWireCodec {
     // MARK: - sportState 投影（对齐安卓 projectDisplaySportState）
 
     private static let commonSportKeys: Set<String> = [
-        "currentSet", "servingTeam", "servingSide", "serverSlotIndex", "team0ScreenSide",
+        "currentSet", "servingTeam", "servingSide", "serverSlotIndex", "receiverSlotIndex", "team0ScreenSide",
         "multiGridColumns", "multiGridTileGap", "multiGridOuterPadding",
         "multiGridNamePlacement", "multiGridNameTopPadding", "multiGridLargeScore",
         "leftDisplayScore", "rightDisplayScore", "leftDetail", "rightDetail", "resultScoreLevel"
@@ -584,12 +584,16 @@ enum DisplayStateWireCodec {
         "pingpong_doubles": ["tableTennisTeam0TimeoutUsed", "tableTennisTeam0Yellow", "tableTennisTeam0RedCount",
                              "tableTennisTeam1TimeoutUsed", "tableTennisTeam1Yellow", "tableTennisTeam1RedCount"],
         "tennis": ["tennisDeuceMode", "tennisIsTieBreak", "tennisTiebreakOnly", "tennisIsDeuce", "tennisAdvantage",
+                  "doublesRotationVersion", "serverSlotIndex",
                    "competitionFormat", "ruleProfileVersion", "softTennisMatchGames", "padelDeuceMode", "starPointReturnedAdvantages"],
         "tennis_doubles": ["tennisDeuceMode", "tennisIsTieBreak", "tennisTiebreakOnly", "tennisIsDeuce", "tennisAdvantage",
+                  "doublesRotationVersion", "serverSlotIndex",
                            "competitionFormat", "ruleProfileVersion", "softTennisMatchGames", "padelDeuceMode", "starPointReturnedAdvantages"],
         "soft_tennis": ["tennisDeuceMode", "tennisIsTieBreak", "tennisTiebreakOnly", "tennisIsDeuce", "tennisAdvantage",
+                  "doublesRotationVersion", "serverSlotIndex",
                         "competitionFormat", "ruleProfileVersion", "softTennisMatchGames", "padelDeuceMode", "starPointReturnedAdvantages"],
         "padel": ["tennisDeuceMode", "tennisIsTieBreak", "tennisTiebreakOnly", "tennisIsDeuce", "tennisAdvantage",
+                  "doublesRotationVersion", "serverSlotIndex",
                   "competitionFormat", "ruleProfileVersion", "softTennisMatchGames", "padelDeuceMode", "starPointReturnedAdvantages"],
         "pickleball": ["pickleballTeam0PartnersSwapped", "pickleballTeam1PartnersSwapped"],
         "pickleball_doubles": ["pickleballTeam0PartnersSwapped", "pickleballTeam1PartnersSwapped"],

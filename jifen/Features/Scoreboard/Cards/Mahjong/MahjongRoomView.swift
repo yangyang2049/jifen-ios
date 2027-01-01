@@ -44,6 +44,11 @@ struct MahjongRoomView: View {
     @State private var toastMessage: String? = nil
     @State private var exitGuard = ScoreboardDoubleBackExitGuard()
     @State private var isLandscape = false
+    /// 页面可见 / 前台标记：在途请求的 defer 只有同时满足才会续排下一次长轮询，避免退后台或关闭页面后泄漏轮询循环。
+    @State private var isVisible = false
+    @State private var backgrounded = false
+    /// 登录回调正在发送待执行命令时，忽略 scenePhase 的账号变更重置，避免清掉 loginCommand 或打断发送。
+    @State private var isResumingLogin = false
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -61,7 +66,7 @@ struct MahjongRoomView: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                Color(hex: "111416").ignoresSafeArea()
+                Theme.Mahjong.roomBackground.ignoresSafeArea()
 
                 if let view = roomView {
                     ZStack(alignment: .bottom) {
@@ -140,7 +145,7 @@ struct MahjongRoomView: View {
                     VStack {
                         Spacer()
                         ToastView(message: toastMessage)
-                            .padding(.bottom, 76)
+                            .padding(.bottom, Theme.Inset.toastClearance)
                     }
                     .allowsHitTesting(false)
                     .zIndex(80)
@@ -159,9 +164,11 @@ struct MahjongRoomView: View {
             MultiScoreboardStylePicker(style: $style, previewLayout: .mahjongFourSeat)
         }
         .sheet(isPresented: $showLoginSheet, onDismiss: {
-            if SessionStore.shared.isAuthenticated, let cmd = loginCommand {
+            if SessionStore.shared.isAuthenticated, let cmd = loginCommand, !isResumingLogin {
                 loginCommand = nil
+                isResumingLogin = true
                 Task {
+                    defer { isResumingLogin = false }
                     accountRevision = await APIClient.shared.authSessionRevision()
                     await sendRequest(cmd)
                 }
@@ -172,23 +179,37 @@ struct MahjongRoomView: View {
         .sheet(isPresented: $showQRScanner) {
             QRScanSheet(
                 hint: NSLocalizedString("mahjong_scan_room_qr_hint", value: "扫描麻将房间二维码", comment: ""),
-                prefersPhotoValue: { $0.hasPrefix("JIFEN-MJ:") }
+                prefersPhotoValue: { parseMahjongRoomQRCode($0) != nil }
             ) { raw in
                 showQRScanner = false
-                if raw.hasPrefix("JIFEN-MJ:") {
-                    let code = String(raw.suffix(6))
-                    if code.count == 6, code.allSatisfy(\.isNumber) {
-                        joinCode = code
-                        attemptJoin(code: code, seat: joinSeat)
-                    }
+                if let code = parseMahjongRoomQRCode(raw) {
+                    joinCode = code
+                    attemptJoin(code: code, seat: joinSeat)
+                } else {
+                    message = NSLocalizedString("mahjong_err_join_failed", value: "请检查房间码和座位", comment: "")
+                    showToast(message)
                 }
             }
         }
         .onChange(of: scenePhase) { _, phase in
+            backgrounded = phase != .active
             if phase == .active {
                 Task {
+                    // 登录弹层或登录回调正在续发命令时不要按账号变更重置，否则会清掉待执行命令、
+                    // 让用户停在“请先登录”错误页（对齐安卓：登录后由登录回调继续原命令）。
+                    if showLoginSheet || isResumingLogin { return }
                     let rev = await APIClient.shared.authSessionRevision()
                     if let expected = accountRevision, expected != rev {
+                        if let pending = loginCommand {
+                            accountRevision = rev
+                            if SessionStore.shared.isAuthenticated {
+                                loginCommand = nil
+                                isResumingLogin = true
+                                defer { isResumingLogin = false }
+                                await sendRequest(pending)
+                            }
+                            return
+                        }
                         resetRoom(reason: NSLocalizedString("mahjong_account_changed_reopen_the_room", value: "账号已变更，请重新进入房间", comment: ""))
                     } else {
                         schedulePoll()
@@ -199,6 +220,8 @@ struct MahjongRoomView: View {
             }
         }
         .onAppear {
+            isVisible = true
+            backgrounded = scenePhase != .active
             Task {
                 accountRevision = await APIClient.shared.authSessionRevision()
                 switch initialAction {
@@ -213,6 +236,7 @@ struct MahjongRoomView: View {
             }
         }
         .onDisappear {
+            isVisible = false
             cancelPoll()
             OrientationLock.shared.unlock()
         }
@@ -266,8 +290,8 @@ struct MahjongRoomView: View {
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.white.opacity(0.8))
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
+                .padding(.horizontal, Theme.spacing)
+                .padding(.vertical, Theme.Inset.small)
                 .background(Capsule().fill(Color.black.opacity(0.5)))
             }
             .buttonStyle(.plain)
@@ -288,7 +312,7 @@ struct MahjongRoomView: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("scoreboard_menu_button")
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, Theme.Inset.large)
         .padding(.bottom, isCompactPortrait ? 14 : 18)
         .disabled(busy)
     }
@@ -307,15 +331,15 @@ struct MahjongRoomView: View {
                 }
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Theme.textOnPrimary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
+                .padding(.horizontal, Theme.spacing)
+                .padding(.vertical, Theme.Inset.small)
                 .background(Theme.primary, in: Capsule())
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(Color(hex: "252627").opacity(0.94), in: RoundedRectangle(cornerRadius: 12))
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.Inset.field)
+        .padding(.vertical, Theme.Inset.control)
+        .background(Theme.Mahjong.roomToastSurface.opacity(0.94), in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal, Theme.padding)
         .onTapGesture {
             if retryCommand == nil { message = "" }
         }
@@ -357,7 +381,7 @@ struct MahjongRoomView: View {
                                         .font(.caption)
                                         .foregroundStyle(.white.opacity(0.55))
                                 }
-                                .padding(12)
+                                .padding(Theme.spacing)
                                 .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
                             }
                             .buttonStyle(.plain)
@@ -369,7 +393,7 @@ struct MahjongRoomView: View {
                 Text(NSLocalizedString("mahjong_no_rooms_yet", value: "暂无房间", comment: ""))
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.65))
-                    .padding(.vertical, 20)
+                    .padding(.vertical, Theme.Inset.block)
             }
 
             HStack(spacing: 12) {
@@ -405,10 +429,10 @@ struct MahjongRoomView: View {
             .buttonStyle(.plain)
             .font(.subheadline.weight(.semibold))
         }
-        .padding(20)
+        .padding(Theme.Inset.block)
         .frame(maxWidth: 380)
         .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 20))
-        .padding(.horizontal, 20)
+        .padding(.horizontal, Theme.Inset.block)
     }
 
     private var joinRetryCard: some View {
@@ -420,7 +444,7 @@ struct MahjongRoomView: View {
             if !message.isEmpty {
                 Text(message)
                     .font(.footnote)
-                    .foregroundStyle(Color(hex: "FFB1AB"))
+                    .foregroundStyle(Theme.Mahjong.negativeText)
                     .multilineTextAlignment(.center)
             }
 
@@ -431,6 +455,12 @@ struct MahjongRoomView: View {
                 onScanTap: { showQRScanner = true },
                 onSubmitJoin: { attemptJoin(code: joinCode, seat: joinSeat) }
             )
+            .onChange(of: joinCode) { _, _ in
+                if !message.isEmpty { message = "" }
+            }
+            .onChange(of: joinSeat) { _, _ in
+                if !message.isEmpty { message = "" }
+            }
 
             HStack(spacing: 12) {
                 Button(NSLocalizedString("cancel", comment: "")) { onClose() }
@@ -450,10 +480,10 @@ struct MahjongRoomView: View {
             .buttonStyle(.plain)
             .font(.subheadline.weight(.semibold))
         }
-        .padding(20)
+        .padding(Theme.Inset.block)
         .frame(maxWidth: 368)
         .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 20))
-        .padding(.horizontal, 20)
+        .padding(.horizontal, Theme.Inset.block)
     }
 
     private func roomConfirmOverlay(panel: Panel) -> some View {
@@ -498,7 +528,7 @@ struct MahjongRoomView: View {
                 .buttonStyle(.plain)
                 .font(.subheadline.weight(.semibold))
             }
-            .padding(20)
+            .padding(Theme.Inset.block)
             .frame(maxWidth: 340)
             .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 20))
         }
@@ -645,11 +675,11 @@ struct MahjongRoomView: View {
     }
 
     private func schedulePoll(delayMs: UInt64 = 150) {
-        guard let view = roomView, !busy, !session.finished, pollTask == nil else { return }
+        guard isVisible, !backgrounded, let view = roomView, !busy, !session.finished, pollTask == nil else { return }
         let token = pollEpoch
         pollTask = Task {
             try? await Task.sleep(nanoseconds: delayMs * 1_000_000)
-            guard !Task.isCancelled, token == pollEpoch, let current = roomView else { return }
+            guard !Task.isCancelled, token == pollEpoch, isVisible, !backgrounded, let current = roomView else { return }
             pollTask = nil
             await sendRequest(MahjongRoomCommand(op: "poll", id: current.id, revision: current.revision), isPoll: true)
         }
@@ -688,8 +718,14 @@ struct MahjongRoomView: View {
             activePanel = .ledger
             retryCommand = nil
             message = NSLocalizedString("mahjong_match_ended", value: "已结束", comment: "")
-            Task {
-                try? await MahjongRoomArchiveStore.shared.save(next)
+            Task { @MainActor in
+                do {
+                    try await MahjongRoomArchiveStore.shared.save(next)
+                } catch {
+                    if isVisible && roomView?.id == next.id {
+                        message = NSLocalizedString("mahjong_save_record_failed_message", value: "仍可在麻将的本机战绩中查看本桌流水。", comment: "")
+                    }
+                }
             }
         }
         if let retry = retryCommand, next.revision != retry.revision {
@@ -705,9 +741,15 @@ struct MahjongRoomView: View {
             await sendRequest(MahjongRoomCommand(op: "poll", id: item.id, revision: Int(Int32.max)))
             return
         }
+        let requestAccount = accountRevision
         busy = true
         let archived = await MahjongRoomArchiveStore.shared.load(scope: scope, id: item.id)
+        let currentRevision = await APIClient.shared.authSessionRevision()
         busy = false
+        guard requestAccount == nil || requestAccount == currentRevision else {
+            resetRoom(reason: NSLocalizedString("mahjong_account_changed_reopen_the_room", value: "账号已变更，请重新进入房间", comment: ""))
+            return
+        }
         if let archived {
             acceptRoom(archived, external: false)
         } else {
@@ -780,17 +822,31 @@ struct MahjongRoomView: View {
             let initial = roomView == nil && ["join", "create", "mine"].contains(cmd.op)
             resetRoom(reason: NSLocalizedString("mahjong_sign_in_prompt", value: "请先登录，再进入麻将房间", comment: ""))
             if initial { loginCommand = cmd }
+        } catch let conflict as APIClientRoomConflictError {
+            if isPoll && token != pollEpoch { return }
+            // 409 冲突响应带最新牌桌：先收敛到服务端状态；若已结束则保留“已结束”提示。
+            offline = false
+            acceptRoom(conflict.room, external: true)
+            if !conflict.room.table.ended {
+                message = mahjongRoomServerMessage(
+                    status: conflict.status, code: conflict.code, text: conflict.message
+                )
+            }
         } catch APIClientError.server(let status, let code, let text, _) {
             if isPoll && token != pollEpoch { return }
             if cmd.op == "join" && roomView == nil {
                 joinCode = cmd.code ?? ""
                 joinSeat = cmd.seat ?? 0
-                message = text ?? NSLocalizedString("mahjong_err_join_failed", value: "请检查房间码和座位", comment: "")
+                message = mahjongRoomServerMessage(
+                    status: status, code: code, text: text, isJoin: true
+                )
                 editingJoin = true
                 return
             }
             if code == "INVALID_ROOM" || code == "NOT_SEATED" {
-                resetRoom(reason: text ?? NSLocalizedString("mahjong_err_room_expired", value: "房间已失效", comment: ""))
+                resetRoom(reason: mahjongRoomServerMessage(
+                    status: status, code: code, text: text
+                ))
                 return
             }
             if status >= 500 {
@@ -801,7 +857,9 @@ struct MahjongRoomView: View {
                     activePanel = nil
                 }
             } else {
-                message = text ?? NSLocalizedString("mahjong_err_request_failed", value: "操作失败，请重试", comment: "")
+                message = mahjongRoomServerMessage(
+                    status: status, code: code, text: text
+                )
                 if isPoll { offline = true }
             }
         } catch {
@@ -820,6 +878,45 @@ struct MahjongRoomView: View {
                 activePanel = nil
             }
         }
+    }
+
+    /// 中文保留服务端具体原因，繁体环境转换字形。其他语言仍按错误码映射。
+    private func mahjongRoomServerMessage(
+        status: Int,
+        code: String?,
+        text: String?,
+        isJoin: Bool = false
+    ) -> String {
+        if let reason = Self.chineseRoomReason(text, language: Bundle.main.preferredLocalizations.first) {
+            return reason
+        }
+        switch code {
+        case "ROOM_FULL":
+            return NSLocalizedString("mahjong_err_join_failed", value: "请检查房间码和座位", comment: "")
+        case "INVALID_ROOM", "NOT_SEATED":
+            return NSLocalizedString("mahjong_err_room_expired", value: "房间已失效", comment: "")
+        case "STALE":
+            return NSLocalizedString("mahjong_table_updated_msg", value: "牌桌已更新，请查看流水后重试", comment: "")
+        case "RATE_LIMITED":
+            return NSLocalizedString("group_rate_limited", value: "操作太频繁，请稍后再试", comment: "")
+        default:
+            if status == 429 {
+                return NSLocalizedString("group_rate_limited", value: "操作太频繁，请稍后再试", comment: "")
+            }
+            if isJoin {
+                return NSLocalizedString("mahjong_err_join_failed", value: "请检查房间码和座位", comment: "")
+            }
+            return NSLocalizedString("mahjong_err_request_failed", value: "操作失败，请重试", comment: "")
+        }
+    }
+
+    static func chineseRoomReason(_ text: String?, language: String?) -> String? {
+        guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty,
+              let language, language == "zh" || language.hasPrefix("zh-") else { return nil }
+        if language.hasPrefix("zh-Hant") {
+            return text.applyingTransform(StringTransform("Simplified-Traditional"), reverse: false)
+        }
+        return text
     }
 
     private func copyCode(_ code: String) {
@@ -884,7 +981,7 @@ struct MahjongRoomInfoSheet: View {
                         .resizable()
                         .scaledToFit()
                         .frame(width: 164, height: 164)
-                        .padding(12)
+                        .padding(Theme.spacing)
                         .background(Color.white, in: RoundedRectangle(cornerRadius: 12))
                 }
 
@@ -901,7 +998,7 @@ struct MahjongRoomInfoSheet: View {
                                 .foregroundStyle(.white.opacity(0.72))
                                 .lineLimit(1)
                         }
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, Theme.Inset.control)
                         .frame(height: 36)
                         .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
                     }
@@ -924,10 +1021,10 @@ struct MahjongRoomInfoSheet: View {
                 }
                 .buttonStyle(.plain)
             }
-            .padding(20)
+            .padding(Theme.Inset.block)
             .frame(maxWidth: 360)
             .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 20))
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Theme.Inset.block)
         }
     }
 

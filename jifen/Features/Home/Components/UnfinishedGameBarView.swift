@@ -353,6 +353,8 @@ struct UnfinishedGameSummary: Sendable {
             result.tennisDeuceMode = state.rules.usesNoAdScoring ? "no_ad" : "advantage"
             result.autoChangeSides = state.rules.autoChangeSides
             result.servingSide = state.openingServerSide.rawValue
+            result.team0FirstReceiverSlotIndex = state.team0FirstReceiverSlotIndex
+            result.team1FirstReceiverSlotIndex = state.team1FirstReceiverSlotIndex
             if let names = state.doublesPlayerNames, names.count >= 4 {
                 result.team1Player1Name = names[0]
                 result.team2Player1Name = names[1]

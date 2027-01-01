@@ -61,3 +61,4 @@
 "local_data_cloud_restore_hint" = "登录账号的云端记录会在下次同步后重新显示。";
 "sync_record_too_large" = "部分记录过大，已保存在本机；其他记录会继续同步。";
 "sync_record_rejected" = "部分记录暂时无法上传，已保存在本机。可修改后重试同步。";
+"alias_limit" = "最多关联 3 个名称";

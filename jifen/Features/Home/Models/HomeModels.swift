@@ -259,6 +259,9 @@ struct SportsSetupResult: Codable, Hashable {
     var basketballOvertimeSeconds: Int? = nil
     var tennisDeuceMode: String? = nil // "advantage" or "no_ad"
     var servingSide: String? = nil // "left" or "right"
+    /// 网球双打/板式网球/软式网球双打首接发槽位：队 0 为 0/2，队 1 为 1/3。
+    var team0FirstReceiverSlotIndex: Int? = nil
+    var team1FirstReceiverSlotIndex: Int? = nil
     var voiceAnnouncement: Bool? = nil
     var targetScore: Int? = nil
     var winByTwo: Bool? = nil

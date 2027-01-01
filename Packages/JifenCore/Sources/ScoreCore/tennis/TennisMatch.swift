@@ -108,6 +108,10 @@ public struct TennisMatchState: Codable, Equatable, Sendable {
     /// Doubles only. First server for the current set in A1, B1, A2, B2 order.
     /// Optional so protocol-v1 snapshots decode without migration.
     public var doublesFirstServerSlotInSet: Int?
+    /// Doubles only. Opening receiver slot for team 0 (left) and team 1 (right):
+    /// 0/2 for team 0, 1/3 for team 1. Nil falls back to 0 and 1.
+    public var team0FirstReceiverSlotIndex: Int?
+    public var team1FirstReceiverSlotIndex: Int?
     /// Padel star-point state. Nil is treated as zero for legacy snapshots.
     public var starPointReturnedAdvantages: Int?
     public var officialBreakState: OfficialBreakState?
@@ -117,7 +121,9 @@ public struct TennisMatchState: Codable, Equatable, Sendable {
         rightName: String,
         rules: TennisRuleSet = .init(),
         openingServer: MatchSide = .left,
-        doublesPlayerNames: [String]? = nil
+        doublesPlayerNames: [String]? = nil,
+        team0FirstReceiverSlotIndex: Int? = nil,
+        team1FirstReceiverSlotIndex: Int? = nil
     ) {
         self.rules = rules
         self.leftName = leftName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -138,6 +144,12 @@ public struct TennisMatchState: Codable, Equatable, Sendable {
         doublesFirstServerSlotInSet = self.doublesPlayerNames == nil
             ? nil
             : (openingServer == .left ? 0 : 1)
+        self.team0FirstReceiverSlotIndex = self.doublesPlayerNames == nil
+            ? nil
+            : TennisDoublesServing.normalizedReceiverSlot(team0FirstReceiverSlotIndex ?? 0, team: .left)
+        self.team1FirstReceiverSlotIndex = self.doublesPlayerNames == nil
+            ? nil
+            : TennisDoublesServing.normalizedReceiverSlot(team1FirstReceiverSlotIndex ?? 1, team: .right)
         starPointReturnedAdvantages = 0
         officialBreakState = nil
     }
@@ -251,9 +263,17 @@ public enum TennisDoublesServing {
         return resolveTennisDoublesReceiverSlot(
             serverSlotIndex: serverSlot,
             pointIndexInGame: max(0, state.leftPoints + state.rightPoints),
-            team0FirstReceiverSlotIndex: 0,
-            team1FirstReceiverSlotIndex: 1
+            team0FirstReceiverSlotIndex: normalizedReceiverSlot(state.team0FirstReceiverSlotIndex ?? 0, team: .left),
+            team1FirstReceiverSlotIndex: normalizedReceiverSlot(state.team1FirstReceiverSlotIndex ?? 1, team: .right)
         )
+    }
+
+    /// Team 0 only accepts slots 0/2 and team 1 only accepts 1/3;
+    /// invalid or legacy values fall back to the top player of that team.
+    public static func normalizedReceiverSlot(_ index: Int?, team: MatchSide) -> Int {
+        let candidate = (( (index ?? (team == .left ? 0 : 1)) % 4) + 4) % 4
+        if team == .left { return candidate.isMultiple(of: 2) ? candidate : 0 }
+        return candidate.isMultiple(of: 2) ? 1 : candidate
     }
 
     public static func serverSlot(
@@ -417,7 +437,9 @@ public struct TennisMatchReducer: DomainReducer {
                     rightName: state.rightName,
                     rules: state.rules,
                     openingServer: state.openingServerSide,
-                    doublesPlayerNames: state.doublesPlayerNames
+                    doublesPlayerNames: state.doublesPlayerNames,
+                    team0FirstReceiverSlotIndex: state.team0FirstReceiverSlotIndex,
+                    team1FirstReceiverSlotIndex: state.team1FirstReceiverSlotIndex
                 ),
                 events: [.matchReset]
             )

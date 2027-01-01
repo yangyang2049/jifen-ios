@@ -451,9 +451,9 @@ final class ScoreboardDisplayTests: XCTestCase {
         XCTAssertEqual(ScoreboardDisplayLayoutKind.resolve(gameID: "football_shooting_training"), .footballShootingGrid)
     }
 
-    func testAllThirtyFourExactScoreboardTypesBuildRoundTripAndPublish() throws {
+    func testAllExactScoreboardTypesBuildRoundTripAndPublish() throws {
         let exactTypes = ScoreCore.GameType.allCases
-        XCTAssertEqual(exactTypes.count, 36)
+        XCTAssertEqual(exactTypes.count, 37)
         XCTAssertEqual(Set(exactTypes.map(\.rawValue)), expectedExactGameIDs)
 
         let outputs = ScoreboardDisplayOutputs.shared
@@ -2176,7 +2176,7 @@ final class ScoreboardDisplayTests: XCTestCase {
             "badminton", "badminton_doubles", "shuttlecock", "squash",
             "soft_tennis", "padel", "pickleball", "pickleball_doubles",
             "archery_dual", "boxing", "billiards", "eight_ball", "nine_ball",
-            "snooker", "guandan", "shengji", "uno", "doudizhu", "foosball",
+            "snooker", "guandan", "shengji", "uno", "doudizhu", "mahjong", "foosball",
             "foosball_doubles", "simple_score", "multi_scoreboard", "douniu"
         ]
     }
@@ -2186,7 +2186,7 @@ final class ScoreboardDisplayTests: XCTestCase {
         case .pingpongDoubles, .tennisDoubles, .badmintonDoubles,
              .pickleballDoubles, .foosballDoubles, .padel:
             .doublesCourt
-        case .uno, .multiScoreboard, .douniu:
+        case .uno, .multiScoreboard, .mahjong, .douniu:
             .multiGrid
         case .guandan, .shengji, .doudizhu:
             .boardCard
