@@ -1,5 +1,7 @@
 # iOS 与鸿蒙（3.7 / 3.7.1）剩余差异审计 & 接手 Agent 执行手册
 
+> 仓库外的测试录像、截图和 xcresult 等原始产物可能过期。保留最近 14 天有活动的批次、最新两批和带 `.active` 或 `.keep` 标记的批次。链接失效时，请先核对源码和测试版本，再按对应步骤复验。
+
 > **本文档用途（2027-01-02 14:10 更新）**：既是剩余差异证据档案，也是**直接交给另一个 Agent 执行修改的交接文档**。
 > - 第「零」节是**先读这里的执行总表、边界与标准作业流程（SOP）**；第「一」至「四」节是逐项双端证据；第「五」节是**分批执行步骤与完成定义（DoD）**。
 > - **本版明确不做、顺延到下一版（3.7.1 或 3.8）TODO 的两项**（用户 2027-01-02 拍板，产品口径：**「当成所有用户都会自动升级」**）：
@@ -490,7 +492,7 @@ iOS 列表行组件：`jifen/Features/Home/Components/RecentRecordsSectionView.s
 - **复核新发现并顺手修复 1 处缺陷**：`RecordListPresentation.vsSeparator` 直接返回 `vs_separator`，但该 key 在 `en`/`zh-Hans` 值带空格而 44 个生成语言值不带空格（`fr="c."`、`ja="vs"`、`de="vs."`），直接拼接会生成 `红队c.蓝队` / `AvsB`。已在 `ScoreboardRecordPresentation.swift` 对 `vsSeparator` 做去首尾空白后统一补两侧单空格（空值兜底 `" vs "`），并在 `ScoreboardRecordV4Tests` 的既有用例补两条空格断言。
 - **其他只读质量核验**：47 个 `.lproj/Localizable.strings` `plutil -lint` 全部通过；`localize.py validate --all --require-reviewed --check-resources` **44 个语言 blockers 总数为 0**（含 4 个新 key 与顺带用到的 `vs_separator`/`record_mahjong_hands`）；`readDouniuEndedEarly` 与 `extraData["douniu"]` 的字典存储格式匹配，rabbit 单局 `endedReason` 不误伤；`seatIndex` 与 `displayParticipants` 下标一致；HOS `SCORE_SUBTRACT` 线上编码未改，只补了 iOS 解码归一。
 - **本机 SwiftPM 测试（A1）**：`swift test --package-path Packages/JifenCore --disable-sandbox --filter EditScoreGuardTests` → **9/9 通过**（含新增多点减分跨换发/20 平重放一致性、溢出拒绝不变更状态测试）。
-- **iPhone SE 2 验证环境**：实体 iPhone SE（`00008030-000E548E21F9802E`）当时处于**离线**状态；隔离 SE2 模拟器（`475E324C`）属于另一并行任务，未触碰。选用非隔离的 iPhone SE 二代模拟器 **`iPhone SE 2 回归`（`B20E1ACA-570E-45AF-96D8-87DFFCC6C584`，iOS 27.2）**。
+- **iPhone SE 2 验证环境**：实体 iPhone SE（`<SE2_UDID>`）当时处于**离线**状态；隔离 SE2 模拟器（`475E324C`）属于另一并行任务，未触碰。选用非隔离的 iPhone SE 二代模拟器 **`iPhone SE 2 回归`（`B20E1ACA-570E-45AF-96D8-87DFFCC6C584`，iOS 27.2）**。
   - 首轮全量编译测试：8 套件 258 用例 0 失败。
   - 按用户要求做**关机重启 + 卸载 `com.douhua.jifen.ios` / 测试 App 后干净重装重跑**：`TEST SUCCEEDED`，**258 个用例、0 失败**（23.7s 执行时间，总耗时约 101s）。各套件：`CoScoringProtocolTests` 26、`LocalizationIntegrityTests` 42、`MahjongNativeTests` 19、`NineBallFourPortraitLayoutTests` 3、`RecordSegmentPhase2Tests` 23、`RecordShareTests` 14、`ScoreboardRecordV4Tests` 123、`SetupChoicesTests` 8（另 2 个 `testMahjongNativeSetup...` 属于同文件 `SetupTokenTests` 类，非本类用例）。所有新增测试方法逐一确认执行并通过；`SetupChoices` 的 21 分 5 球记忆与脏值清理测试通过。
   - 测试批次目录：`~/Library/Developer/jifen-ios-test-artifacts/runs/20270102T061456759873Z-se2-align-review`、`.../20270102T062004291375Z-se2-clean-rerun`（两个批次均已 `test_artifacts.py finish` 正常收尾，按保留策略保留）。跑完后模拟器停在干净主屏幕，App 为最新重装版本。
@@ -498,9 +500,28 @@ iOS 列表行组件：`jifen/Features/Home/Components/RecentRecordsSectionView.s
 
 ### 实体 iPhone SE 2 真机补测结果（2027-01-02 14:23–14:33）
 
-- 真机：实体 `iPhone SE`（`iPhone12,8`，iOS **27.2.1**，UDID `00008030-000E548E21F9802E`，有线连接，开发者模式已开、`passcodeRequired=false` 已解锁）。
+- 真机：实体 `iPhone SE`（`iPhone12,8`，iOS **27.2.1**，UDID `<SE2_UDID>`，有线连接，开发者模式已开、`passcodeRequired=false` 已解锁）。
 - 预检：`xcodebuild build-for-testing`（team `X9VDZZL3C3` / `Apple Development` 自动签名）**BUILD SUCCEEDED**（3m13s），签名与 `.xctestrun` 产物正常，未污染真机。
 - 按用户授权在真机上卸载旧版 `iScoreboard 3.7 (380)` 与旧 `xctrunner`，再执行 `test-without-building` 全新安装并运行：
   - 首次直接跑 8 套件时，`LocalizationIntegrityTests` 的源码资源表检查（`:709`/`:726` 读源码目录 `relativePath` 强解包）因真机沙箱没有 Mac 源码路径而 Fatal error 崩溃两次、中断测试进程；`ScoreboardRecordV4Tests` 的既有测试 `testCompletedMatchChineseResourcesUsePlayAnotherMatchWording`（`:2417`）同样因读 Mac 本地 `.strings` 路径而 `XCTUnwrap` 失败。**这两处均为测试读取宿主机源码路径的固有限制，非产品逻辑错误；按 AGENTS.md 未删改这些测试**（`LocalizationIntegrityTests` 42/42 已在 SE 2 模拟器验证通过，`testCompletedMatchChineseResourcesUsePlayAnotherMatchWording` 亦在模拟器 123/123 中通过）。
   - 随后跳过上述 43 个纯源码文件检查用例，在真机上对其余全部 7 个套件 + 相关用例重跑：`TEST EXECUTE SUCCEEDED`，**215/215 通过、0 失败**（`CoScoringProtocolTests` 26、`MahjongNativeTests` 19、`NineBallFourPortraitLayoutTests` 3、`RecordSegmentPhase2Tests` 23、`RecordShareTests` 14、`ScoreboardRecordV4Tests` 122、`SetupChoicesTests` 8）。
   - 测试批次：`~/Library/Developer/jifen-ios-test-artifacts/runs/20270102T062316897199Z-se2-physical-device`（已 `test_artifacts.py finish` 收尾）。真机上现在保留的是本次新编译安装的 Debug 包。
+
+### 实体 iPhone SE 2 真机全量 UI 测试与失败复核（2027-01-02 14:52–19:00）
+
+- **首轮全量 UI**（批次 `20270102T065217556686Z-se2-device-ui-full-2`，已 `finish`）：
+  - 口径：`xcodebuild test -scheme jifen -destination platform=iOS,id=<SE2_UDID> -only-testing:jifenUITests`（自动应用 scheme 内 12 个截图/审计类 `SkippedTests`）。首次触发因未开 UI 自动化超时（需用户在真机手动输锁屏密码开启一次），开启后于 14:57 自动开跑、17:48 结束。
+  - 结果：**Executed 322 tests，17 skipped，43 failures（262 通过）**。重点回归套件表现良好：`MultiScoreRegressionUITests` 3/3、`GroupMatchSetupUITests` 11/11、`GroupBilliardsUITests` 5/5、`RecordShareFlowUITests` 2/2、`RecordRecapUITests` 5/6（1 跳过）。
+  - 失败分布：`GroupRedesignUITests` 28 个、`MainFlowUITests` 13 个、`RemodelFocusUITests` 1 个、`ZhHantSmokeUITests` 1 个。对照并行模拟器同口径全量（24 失败）：14 个两端共同失败；29 个真机独有主要是首次相机权限 TCC 弹窗（`kTCCServiceCamera-alert`）未被自动点击允许引发的连环点击失败，以及首次开启自动化后的偶发元素查询问题。
+  - 自动化改进：在 `GroupRedesignUITests.setUpWithError` 挂载 `installSystemPermissionAllowMonitor()`（`addUIInterruptionMonitor` 匹配「允许/Allow/好/OK」并点击），避免权限弹窗拦截后续点击、无需响铃或人工值守；`jifenUITests/jifenUITests.swift` 不在 `jifenUITests` target 编译成员内（仅主 App target 使用文件夹同步），临时加入的 extension 已完全还原。
+  - 后续收窄（23:06）：仅在游客小组打开扫码器至关闭期间，识别系统相机请求 `kTCCServiceCamera-alert` 和精确的「允许」或「Allow」。下文真机复跑记录对应收窄前的代码。
+  - 并行小需求（Onboarding 手机模型挖孔贴边）：定位 `jifen/Features/Onboarding/FirstRunPractice.swift` 手机外框胶囊左边缘原在外框左起 `4pt`，比 `.padding(5)` 的内屏左边缘还靠外 `1pt` 压在中框上；已对齐安卓 `OnboardingScoreboard` 与鸿蒙 `FirstRunGuide.PhoneNotch` 改为 `Capsule().fill(.black).frame(width: 4, height: 22).offset(x: 5, y: 6)`。未中途打断测试，已随后续重跑构建装入真机。
+- **43 个失败补跑（v2）**（批次 `20270102T095224088884Z-se2-device-ui-retry43-v2`，已 `finish`）：
+  - 结果：**Executed 43 tests，32 通过、11 失败**。恢复的 32 个含：全部 28 个小组用例中的 24 个、网页容器 `in_app_web_page`、3 个九球布局用例、左下返回键、设置数字方块浅色/深色、推送遮罩手势等。这证实大部分首轮失败是相机弹窗连锁或源码并行改动中途编译导致的瞬时问题。
+  - 仍失败的 11 个逐一根因核查（基于 xcresult 录屏末帧、UI hierarchy `.txt` dump 与日志逐步操作核对）：
+    1. **7 个乒乓 Setup 用例同一根因**（`testPingpongServeOptionsFloatAndReopenWithoutResizingSetup`、`testPingPongSinglesNameEditAndScoringGestures`、`testScoreboardUsageHintSupportsFirstEntryAndMenuReopen`、`testStartingAnotherMatchOpensScoreboardWithoutConfirmation`、`testVoiceMediaVolumeHintOnEntryAndNoHintWhenDisabled`、`testRemodeledScoreboardsOpenAndShowBackControl`、`testTableTennisKeyPointBadgeUsesTraditionalTerm`）：失败时截图均显示「播报发球方 / Announce server」`.popover` 弹着且语音播报为 ON；该模态气泡把背景 `sports_setup_start` 屏蔽出无障碍树（肉眼可见按钮但 `exists=false`），或直接令 `!setup_announce_server_toggle.exists` 断言失败。触发链：并行 Agent `VOICE-FIRST`（17:27）只删了 `.onAppear` 自动弹窗，漏了 `.onChange(of: draft.voiceAnnouncement)` 中的 `showServePopup = true`；本批补跑 **17:52 开始编译**吃到旧版，进入 Setup 恢复语音记忆或双打切单打 `restoreMode` 恢复单/双偏好时产生 `voiceAnnouncement` 的 `false→true` 跳变从而自动弹出。并行 Agent `VOICE-R2`（**17:57** 落盘，`SportsSetupMatchFeatures.swift:183-186` 改为仅 `!enabled` 时收起、`toggle()` 主动开启才弹出）已修复该触发源，补跑编译时尚未包含。
+    2. **3 个 `testHomeScanner...` 返回首页找不到 `main_tab_0`**：UI hierarchy dump 显示底部 `TabBar` 实际已恢复显示、`首页` 按钮存在且 `Selected`、`home_scan_button` 存在；只是 iOS 27 下 `MainTabView` 的 `.tabItem { Label(...).accessibilityIdentifier("main_tab_0") }` 标识未继承到系统 `UITabBarButton`。且小组页截图证实 TabBar 确实隐藏（产品行为正确）。原 `GroupRedesignUITests.assertMainTabBarHidden` 仅查 `main_tab_` 前缀存在「空转恒过」盲区；已在测试侧修复：隐藏断言同时校验系统 `app.tabBars.buttons` 无可点击项，`returnFromScannedGroupToHome` 优先查 `app.tabBars.buttons["首页"]` 并回退 `main_tab_0`。
+    3. **1 个 `testGuestLoginReturnsToGroupWithoutAutomaticallyJoining`**：录屏末帧显示已正常进入「账号密码登录」半屏页，点击密码输入框时 XCUITest 内部报 `Failed to determine whether continuity display is enabled` 并产生 Spindump 挂起约 95 秒后超时，属测试守护进程/系统服务异常而非业务断言失败，单独重跑复核。
+- **11 个剩余失败最终真机复核（全过）**（批次 `20270102T102234796874Z-se2-device-ui-retry11-v3`，已 `finish`）：
+  - 基于包含 `VOICE-R2` 的最新源码增量编译（`TEST SUCCEEDED`）并运行上述全部 11 个用例（含我们修正后的 `GroupRedesignUITests` 3 个扫码 + 1 个游客登录）：**Executed 11 tests, with 0 failures（11/11 通过，耗时 510.9s）**，批次已 `test_artifacts.py finish` 正常收尾。
+  - 至此首轮全量 UI 的 **43 个失败全部闭环清零**（43 个全部在真机复测通过）：其中相机权限自动允许监控 + 重跑消除了绝大部分连锁失败；并行 Agent 的 `VOICE-R2` 生产修复消除了语音播报浮层非主动弹出导致的首点拦截/按钮屏蔽（建议后续在下次全量回归中保留观察）；测试侧修正了 `in_app_web_page` 容器查询（并行 Agent）和 `GroupRedesignUITests` 的 TabBar 按钮查询与隐藏校验。所有测试批次未 `commit`、未 `push`，当前真机内安装的 Debug 包已包含 VOICE-R2 与 Onboarding 挖孔 `offset(x: 5, y: 6)` 修正。

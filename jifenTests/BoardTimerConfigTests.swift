@@ -10,7 +10,7 @@ final class BoardTimerConfigTests: XCTestCase {
             (.chess, ["timer_white_player", "timer_black_player"]),
             (.checkers, ["timer_red_player", "timer_black_player"])
         ]
-        for locale in LocalizationTestSupport.promotedLocales {
+        for locale in try LocalizationTestSupport.requirePromotedLocales() {
             let bundle = try localizedBundle(locale)
             let values = try LocalizationTestSupport.valuesByKey(
                 relativePath: LocalizationTestSupport.localizablePaths[locale]!

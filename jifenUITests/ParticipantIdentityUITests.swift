@@ -69,7 +69,11 @@ final class ParticipantIdentityUITests: XCTestCase {
             "-UITestSkipLegalConsent", "-UITestSkipScoreboardUsageHints", "-UITestRecordFixtures"]
         app.launch()
         defer { app.terminate() }
-        app.descendants(matching: .any)["main_tab_1"].firstMatch.tap()
+        let records = app.tabBars.buttons["记录"].exists
+            ? app.tabBars.buttons["记录"]
+            : app.descendants(matching: .any)["main_tab_1"].firstMatch
+        XCTAssertTrue(records.waitForExistence(timeout: 8))
+        records.tap()
         let personal = app.buttons["personal_records_entry"]
         XCTAssertTrue(personal.waitForExistence(timeout: 6))
         let search = app.searchFields.firstMatch

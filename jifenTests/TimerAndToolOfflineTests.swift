@@ -318,7 +318,9 @@ final class TimerAndToolOfflineTests: XCTestCase {
         let repositoryRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let htmlURL = repositoryRoot.appendingPathComponent("jifen/Resources/dice.html")
+        let htmlURL = try LocalizationTestSupport.requireHostPath(
+            repositoryRoot.appendingPathComponent("jifen/Resources/dice.html")
+        )
         let html = try String(contentsOf: htmlURL, encoding: .utf8)
 
         let configuration = WKWebViewConfiguration()

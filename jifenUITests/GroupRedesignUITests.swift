@@ -60,17 +60,21 @@ final class GroupRedesignUITests: XCTestCase {
 
     private func assertMainTabBarHidden(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let hidden = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            !app.descendants(matching: .any)
+            let legacyVisible = app.descendants(matching: .any)
                 .matching(NSPredicate(format: "identifier BEGINSWITH %@", "main_tab_"))
                 .allElementsBoundByIndex.contains { $0.exists && $0.isHittable }
+            // iOS 27 下 TabBar 按钮常不继承 main_tab_* 标识，需同时校验系统 TabBar 按钮不可点击。
+            let systemTabsVisible = app.tabBars.buttons.allElementsBoundByIndex.contains { $0.exists && $0.isHittable }
+            return !legacyVisible && !systemTabsVisible
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [hidden], timeout: 5), .completed, "Scanned group destinations must hide the main Tab Bar", file: file, line: line)
     }
 
     private func returnFromScannedGroupToHome(_ app: XCUIApplication, title: String) {
         app.navigationBars[title].buttons.firstMatch.tap()
-        let home = app.descendants(matching: .any)["main_tab_0"].firstMatch
-        XCTAssertTrue(home.waitForExistence(timeout: 5))
+        let labeledHome = app.tabBars.buttons["首页"]
+        let home = labeledHome.waitForExistence(timeout: 5) ? labeledHome : app.buttons["main_tab_0"].firstMatch
+        XCTAssertTrue(home.exists)
         XCTAssertTrue(home.isHittable)
         XCTAssertTrue(app.buttons["home_scan_button"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.navigationBars["扫码"].exists, "The original scanner must close after routing to the group")
@@ -80,9 +84,24 @@ final class GroupRedesignUITests: XCTestCase {
         let app = openGuestJoin()
         enterGroupNumber("123456", app: app)
         XCTAssertFalse(app.buttons["account_login_password"].exists, "Public previews must not require authentication")
-        app.buttons["group_join_scan"].tap()
-        XCTAssertTrue(app.buttons["group_scan_photo"].waitForExistence(timeout: 5))
-        app.buttons["modal_close_button"].firstMatch.tap()
+        do {
+            // Only the guest scanner may request camera access during this step.
+            let monitor = addUIInterruptionMonitor(withDescription: "Guest scanner camera permission") { alert in
+                guard alert.identifier == "kTCCServiceCamera-alert" else { return false }
+                for label in ["允许", "Allow"] {
+                    let button = alert.buttons[label]
+                    if button.exists && button.isHittable {
+                        button.tap()
+                        return true
+                    }
+                }
+                return false
+            }
+            defer { removeUIInterruptionMonitor(monitor) }
+            app.buttons["group_join_scan"].tap()
+            XCTAssertTrue(app.buttons["group_scan_photo"].waitForExistence(timeout: 5))
+            app.buttons["modal_close_button"].firstMatch.tap()
+        }
         XCTAssertTrue(app.buttons["group_join_submit"].waitForExistence(timeout: 5))
         app.buttons["group_join_submit"].tap()
         XCTAssertTrue(app.buttons["account_login_password"].waitForExistence(timeout: 5))

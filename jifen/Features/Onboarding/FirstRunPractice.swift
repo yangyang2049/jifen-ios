@@ -429,7 +429,8 @@ struct PracticeDevices: View {
         .background(.black, in: RoundedRectangle(cornerRadius: radius))
         .overlay(RoundedRectangle(cornerRadius: radius).stroke(.gray.gradient, lineWidth: 2))
         .overlay(alignment: .leading) {
-            if kind == .phone { Capsule().fill(.black).frame(width: 4, height: 22).padding(.leading, Theme.xs).allowsHitTesting(false) }
+            // 挖孔向屏内偏移，避免与屏幕左边缘/中框叠在一起（对齐鸿蒙 FirstRunGuide PhoneNotch 与安卓 OnboardingScoreboard 的 offset 5,6）。
+            if kind == .phone { Capsule().fill(.black).frame(width: 4, height: 22).offset(x: 5, y: 6).allowsHitTesting(false) }
         }
         .background {
             if wrist {

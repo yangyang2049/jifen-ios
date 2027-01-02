@@ -32,8 +32,12 @@ enum ScoreboardEntryTransitionPolicy {
     /// 对齐鸿蒙 `ScoreboardEntryTransition` 的 1500ms 兜底，超时强制淡出遮罩。
     static let fallbackTimeoutMs: Int = 1_500
     static let readyDismissDelayMs: Int = 80
-    /// 无需方向切换（如竖屏/自由方向/平板）时的最小稳定停留时长，确保项目图标清晰呈现并等待计分板就绪。
-    static let sameOrientationDismissDelayMs: Int = 360
+    /// 跨方向切换时的最小展示时长：与球图标两拍呼吸（0.32s × 2 = 0.64s）对齐，保证图标回到初始大小再退场。
+    static let minimumSwitchDisplayDurationMs: Int = 640
+    /// 方向尺寸首次就绪后额外预留的收尾时长：iOS 在旋转第 0 帧即交换 bounds 宽高，剩余视觉旋转仍需数百毫秒。
+    static let postOrientationReadySettleMs: Int = 360
+    /// 无需方向切换（如竖屏/自由方向/平板）时的最小稳定停留时长，与两拍呼吸对齐并确保图标回到初始大小。
+    static let sameOrientationDismissDelayMs: Int = 640
     /// 对齐鸿蒙遮罩退场 `OPACITY.animation({ duration: 110 })`。
     static let dismissFadeDuration: Double = 0.11
 
@@ -102,6 +106,19 @@ enum ScoreboardEntryTransitionPolicy {
 
     static func iconAssetName(for gameType: GameType?) -> String? {
         gameType.map(AppCatalogIconAssets.game)
+    }
+
+    /// 跨方向切换的退场延迟（含 `readyDismissDelayMs` 缓冲）：同时满足最小展示时长与方向就绪后的旋转收尾缓冲。
+    /// 方向尺寸尚未就绪时返回 nil，交由后续 geometry 回调再次触发。
+    static func switchDismissDelayMs(
+        elapsedSinceShowMs: Int,
+        orientationReadyOffsetMs: Int?
+    ) -> Int? {
+        guard let orientationReadyOffsetMs else { return nil }
+        let sinceReadyMs = max(0, elapsedSinceShowMs - orientationReadyOffsetMs)
+        let minDisplayRemaining = max(0, minimumSwitchDisplayDurationMs - elapsedSinceShowMs)
+        let settleRemaining = max(0, postOrientationReadySettleMs - sinceReadyMs)
+        return max(minDisplayRemaining, settleRemaining) + readyDismissDelayMs
     }
 }
 
@@ -538,6 +555,8 @@ struct ScoreboardEntrySurface: ViewModifier {
     @State private var showEntryTransition = false
     @State private var awaitingOrientationSwitch = false
     @State private var dismissTask: Task<Void, Never>?
+    @State private var transitionShownAt: Date?
+    @State private var orientationReadyOffsetMs: Int?
 
     /// Frame 0 同步判定是否展示全屏转场遮罩，避免进入计分板首帧在 `onAppear` 前短暂闪露底图。
     private var showsEntryTransitionOverlay: Bool {
@@ -600,14 +619,8 @@ struct ScoreboardEntrySurface: ViewModifier {
                     evaluateInitialTransitionIfNeeded(viewportSize: size)
                 }
                 if showEntryTransition,
-                   awaitingOrientationSwitch,
-                   ScoreboardEntryTransitionPolicy.isOrientationReady(
-                       targetOrientation: orientation,
-                       viewportSize: size
-                   ) {
-                    scheduleEntryTransitionDismiss(
-                        delayMs: ScoreboardEntryTransitionPolicy.readyDismissDelayMs
-                    )
+                   awaitingOrientationSwitch {
+                    scheduleSwitchEntryTransitionDismissIfNeeded(viewportSize: size)
                 }
             }
             .task(id: showsEntryTransitionOverlay) {
@@ -677,13 +690,38 @@ struct ScoreboardEntrySurface: ViewModifier {
             return
         }
         showEntryTransition = true
+        transitionShownAt = Date()
+        orientationReadyOffsetMs = nil
         presentation?.transitionActive = true
         presentation?.transitionResolved = true
-        if !awaitingOrientationSwitch {
+        if awaitingOrientationSwitch {
+            scheduleSwitchEntryTransitionDismissIfNeeded(viewportSize: viewportSize)
+        } else {
             scheduleEntryTransitionDismiss(
                 delayMs: ScoreboardEntryTransitionPolicy.sameOrientationDismissDelayMs
             )
         }
+    }
+
+    private func scheduleSwitchEntryTransitionDismissIfNeeded(viewportSize: CGSize) {
+        guard showEntryTransition,
+              dismissTask == nil,
+              ScoreboardEntryTransitionPolicy.isOrientationReady(
+                  targetOrientation: orientation,
+                  viewportSize: viewportSize
+              ) else { return }
+        let now = Date()
+        let shownAt = transitionShownAt ?? now
+        transitionShownAt = shownAt
+        let elapsedMs = max(0, Int((now.timeIntervalSince(shownAt) * 1_000).rounded()))
+        if orientationReadyOffsetMs == nil {
+            orientationReadyOffsetMs = elapsedMs
+        }
+        guard let delayMs = ScoreboardEntryTransitionPolicy.switchDismissDelayMs(
+            elapsedSinceShowMs: elapsedMs,
+            orientationReadyOffsetMs: orientationReadyOffsetMs
+        ) else { return }
+        scheduleEntryTransitionDismiss(delayMs: delayMs)
     }
 
     private func scheduleEntryTransitionDismiss(delayMs: Int) {
@@ -709,6 +747,8 @@ struct ScoreboardEntrySurface: ViewModifier {
     private func endEntryTransition(animated: Bool) {
         dismissTask?.cancel()
         dismissTask = nil
+        transitionShownAt = nil
+        orientationReadyOffsetMs = nil
         hasEvaluatedTransition = true
         let fade = animated ? ScoreboardEntryTransitionPolicy.dismissFadeDuration : 0
         ScoreboardEntryTransitionWindowPresenter.shared.dismiss(

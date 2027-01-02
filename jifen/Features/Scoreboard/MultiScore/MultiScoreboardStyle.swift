@@ -62,6 +62,9 @@ nonisolated struct MultiScoreboardStyle: Codable, Equatable, Sendable {
 
     var foregroundHex: String { mode == .solid ? solidColor.foregroundHex : "FFFFFF" }
 
+    /// 样式行右侧文案：彩色显示「彩色」，纯色显示具体色名。
+    var selectionTitle: String { mode == .solid ? solidColor.title : Mode.colorful.title }
+
     /// Use existing V2 resolved panel/text colors, so receivers need no new protocol fields.
     @MainActor
     func displayStyle(appearance: ScoreboardDisplayAppearance, players: [ScoreboardDisplayPlayer]) -> ScoreboardDisplayStyle {
@@ -77,6 +80,27 @@ nonisolated struct MultiScoreboardStyle: Codable, Equatable, Sendable {
             .init(elementKey: $0, textColors: colors)
         }
         return style
+    }
+}
+
+/// 设置页样式行右侧的小圆点：纯色显示当前色，彩色显示彩虹渐变。
+struct MultiScoreboardStyleDot: View {
+    let style: MultiScoreboardStyle
+
+    var body: some View {
+        Group {
+            if style.mode == .solid {
+                Circle().fill(Color(hex: style.solidColor.hex))
+            } else {
+                Circle().fill(AngularGradient(
+                    gradient: Gradient(colors: ["E53935", "FDD835", "43A047", "1E88E5", "8E24AA", "E53935"].map { Color(hex: $0) }),
+                    center: .center
+                ))
+            }
+        }
+        .frame(width: SetupTokens.accessoryIcon, height: SetupTokens.accessoryIcon)
+        .overlay(Circle().strokeBorder(SetupTokens.subtleBorder, lineWidth: SetupTokens.hairline))
+        .accessibilityHidden(true)
     }
 }
 
@@ -106,13 +130,8 @@ struct MultiScoreboardStylePicker: View {
                 if split {
                     let width = (min(size.width, 700) - 2 * Theme.lg - Theme.md) / 2
                     HStack(spacing: Theme.md) {
-                        VStack(spacing: Theme.sm) {
-                            modePicker
-                            if style.mode == .solid {
-                                ScrollView { palette(width: width, split: true) }
-                            }
-                        }
-                        .frame(width: width)
+                        ScrollView { palette(width: width, split: true) }
+                            .frame(width: width)
                         preview.frame(width: width)
                     }
                     .frame(height: min(maxHeight, 260))
@@ -120,13 +139,8 @@ struct MultiScoreboardStylePicker: View {
                 } else {
                     AdaptiveSetupDialogScrollView(maxHeight: maxHeight) {
                         VStack(spacing: Theme.md) {
-                            modePicker
                             preview
-                            if style.mode == .solid {
-                                Text(NSLocalizedString("style_background_color", comment: "Background color"))
-                                    .settingsLabelStyle()
-                                palette(width: size.width - Theme.lg * 2, split: false)
-                            }
+                            palette(width: size.width - Theme.lg * 2, split: false)
                         }
                         .padding(.horizontal, Theme.lg)
                         .padding(.vertical, Theme.sm)
@@ -150,37 +164,31 @@ struct MultiScoreboardStylePicker: View {
             }
         }
         .background(Theme.dialogSurfaceBackground)
-        .compactSetupSheet(height: style.mode == .solid ? 540 : 320)
+        // 合并色板后固定弹窗高度，切换彩色/纯色时完成按钮与内容不跳动。
+        .compactSetupSheet(height: 540)
     }
 
-    private var modePicker: some View {
-        Picker(NSLocalizedString("multi_score_style", comment: ""), selection: $style.mode) {
-            ForEach(MultiScoreboardStyle.Mode.allCases, id: \.self) { mode in
-                Text(mode.title).tag(mode)
-                    .accessibilityIdentifier("multi_score_style_mode_\(mode.rawValue)")
-            }
-        }
-        .pickerStyle(.segmented)
-        .accessibilityIdentifier("multi_score_style_modes")
-    }
-
+    /// 彩色与 12 纯色合并为一张色板：首项「彩色」+ 12 纯色圆点。
     private func palette(width: CGFloat, split: Bool) -> some View {
         let count = paletteColumnCount(width: width, split: split)
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: SetupTokens.small), count: count), spacing: Theme.sm) {
+            colorfulButton
             ForEach(MultiScoreboardStyle.SolidColor.allCases, id: \.self) { color in
                 colorButton(color)
             }
         }
+        .accessibilityIdentifier("multi_score_style_palette")
     }
 
     private func paletteColumnCount(width: CGFloat, split: Bool) -> Int {
         // Keep long localized words readable instead of orphaning their last letters.
-        let longestWord = MultiScoreboardStyle.SolidColor.allCases
-            .flatMap { $0.title.split(whereSeparator: { $0.isWhitespace || $0 == "-" }) }
+        let longestWord = ([MultiScoreboardStyle.Mode.colorful.title] + MultiScoreboardStyle.SolidColor.allCases.map(\.title))
+            .flatMap { $0.split(whereSeparator: { $0.isWhitespace || $0 == "-" }) }
             .map { (String($0) as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: Theme.fontCaption)]).width }
             .max() ?? 0
         let available = max(1, width)
-        for count in (split ? [6, 4, 3, 2] : [4, 3, 2]) {
+        // 13 项避免 6+6+1 孤行，优先 5 列（5+5+3）或 4/3 列。
+        for count in (split ? [5, 4, 3, 2] : [5, 4, 3, 2]) {
             if (available - CGFloat(count - 1) * SetupTokens.small) / CGFloat(count) >= max(SetupTokens.accessory + Theme.xs * 2, longestWord + Theme.sm) {
                 return count
             }
@@ -245,13 +253,52 @@ struct MultiScoreboardStylePicker: View {
         .accessibilityIdentifier(previewLayout == .mahjongFourSeat ? "mahjong_style_preview" : "multi_score_style_preview")
     }
 
+    /// 彩色圆点：与安卓 MahjongRuleEditor 同一组六色环形渐变。
+    private var colorfulButton: some View {
+        let selected = style.mode == .colorful
+        let gradientColors = ["E53935", "FDD835", "43A047", "1E88E5", "8E24AA", "E53935"]
+        return Button { style.mode = .colorful } label: {
+            VStack(spacing: SetupTokens.small) {
+                ZStack {
+                    Circle().fill(AngularGradient(
+                        gradient: Gradient(colors: gradientColors.map { Color(hex: $0) }),
+                        center: .center
+                    ))
+                    Circle().strokeBorder(SetupTokens.paletteOutline, lineWidth: SetupTokens.hairline)
+                    if selected {
+                        Image(systemName: "checkmark")
+                            .font(SetupTokens.detailEmphasis)
+                            .foregroundStyle(.white)
+                    }
+                }
+                .frame(width: SetupTokens.accessory, height: SetupTokens.accessory)
+                .padding(Theme.xs)
+                .overlay {
+                    Circle().strokeBorder(selected ? Theme.primary : Theme.transparent, lineWidth: SetupTokens.selectionBorder)
+                }
+                Text(MultiScoreboardStyle.Mode.colorful.title)
+                    .font(SetupTokens.caption)
+                    .foregroundStyle(Theme.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, minHeight: SetupTokens.swatchMinHeight, alignment: .top)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(MultiScoreboardStyle.Mode.colorful.title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("multi_score_style_color_colorful")
+    }
+
     private func colorButton(_ color: MultiScoreboardStyle.SolidColor) -> some View {
-        Button { style.solidColor = color } label: {
+        let selected = style.mode == .solid && style.solidColor == color
+        return Button { style = MultiScoreboardStyle(mode: .solid, solidColor: color) } label: {
             VStack(spacing: SetupTokens.small) {
                 ZStack {
                     Circle().fill(Color(hex: color.hex))
                     Circle().strokeBorder(SetupTokens.paletteOutline, lineWidth: SetupTokens.hairline)
-                    if style.solidColor == color {
+                    if selected {
                         Image(systemName: "checkmark")
                             .font(SetupTokens.detailEmphasis)
                             .foregroundStyle(Color(hex: color.foregroundHex))
@@ -260,7 +307,7 @@ struct MultiScoreboardStylePicker: View {
                 .frame(width: SetupTokens.accessory, height: SetupTokens.accessory)
                 .padding(Theme.xs)
                 .overlay {
-                    Circle().strokeBorder(style.solidColor == color ? Theme.primary : Theme.transparent, lineWidth: SetupTokens.selectionBorder)
+                    Circle().strokeBorder(selected ? Theme.primary : Theme.transparent, lineWidth: SetupTokens.selectionBorder)
                 }
                 Text(color.title)
                     .font(SetupTokens.caption)
@@ -273,7 +320,7 @@ struct MultiScoreboardStylePicker: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(color.title)
-        .accessibilityAddTraits(style.solidColor == color ? .isSelected : [])
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("multi_score_style_color_\(color.rawValue)")
     }
 }

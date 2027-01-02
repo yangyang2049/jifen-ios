@@ -28,6 +28,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     }
 
     func testMembershipMetadataUsesAppLanguageAcrossPromotedLocales() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         for locale in LocalizationTestSupport.promotedLocales {
             let bundle = try XCTUnwrap(Bundle(path: repositoryRoot.appendingPathComponent("jifen/Resources/\(locale).lproj").path))
             let values = try LocalizationTestSupport.valuesByKey(relativePath: LocalizationTestSupport.localizablePaths[locale]!)
@@ -52,6 +53,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     }
 
     func testServerMessagesDoNotOverrideLocalizedInterfaceCopy() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         for locale in LocalizationTestSupport.promotedLocales {
             let bundle = try XCTUnwrap(Bundle(path: repositoryRoot.appendingPathComponent("jifen/Resources/\(locale).lproj").path))
             let values = try LocalizationTestSupport.valuesByKey(relativePath: LocalizationTestSupport.localizablePaths[locale]!)
@@ -69,6 +71,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     }
 
     func testOptionalPingpongServerCallsKeepNamesAndOtherSportsUnchanged() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         for code in LocalizationTestSupport.promotedLocales {
             guard let language = SportsVoiceLanguage.resolve(localization: code, iosMajorVersion: 27) else { continue }
             for game in [ScoreCore.GameType.pingpong, .pingpongDoubles] {
@@ -129,6 +132,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     }
 
     func testSportsVoiceResourcesAndLanguageMatrix() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let englishPath = repositoryRoot.appendingPathComponent("jifen/Resources/en.lproj/ScoreVoice.strings")
         let english = try PropertyListSerialization.propertyList(from: Data(contentsOf: englishPath), format: nil) as! [String: String]
         XCTAssertEqual(SportsVoiceLanguage.all.count, 46)
@@ -175,7 +179,8 @@ final class LocalizationIntegrityTests: XCTestCase {
         XCTAssertEqual(SportsVoiceSupport.message(payload, language: english), "Time. 7, 8")
     }
 
-    func testSportsVoiceFeatureFilteringAndOldDraftProtection() {
+    func testSportsVoiceFeatureFilteringAndOldDraftProtection() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         for code in LocalizationTestSupport.promotedLocales {
             for version in [26, 27] {
                 let supported = SportsVoiceLanguage.resolve(localization: code, iosMajorVersion: version) != nil
@@ -255,6 +260,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     }
 
     func testLocalizedResourcePairsStayInSync() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let tables = [
             ("phone", LocalizationTestSupport.localizablePaths),
             ("phone Info.plist", LocalizationTestSupport.infoPlistPaths)
@@ -291,6 +297,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     /// 台球小组版本提示里的版本号来自包内的 CFBundleShortVersionString：
     /// 47 个语言都必须保留 %@ 占位符，不能把某个具体版本写死在文案里。
     func testBilliardsVersionNoticeKeepsAVersionPlaceholder() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         for locale in LocalizationTestSupport.promotedLocales {
             let values = try LocalizationTestSupport.valuesByKey(relativePath: LocalizationTestSupport.localizablePaths[locale]!)
             let message = try XCTUnwrap(values["group_billiards_create_notice_message"], "\(locale) notice missing")
@@ -305,6 +312,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     /// New 3.6 nine-ball / three-pool UI copy must ship in every locale, and
     /// generated locales must not silently fall back to the English source.
     func testNineBallPenaltyAndSetupKeysExistAndAreTranslatedInEveryLocale() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let keys = [
             "trio_foul_deduct", "trio_foul_regular_desc", "trio_foul_free_desc",
             "nine_ball_classic_setup_note", "npen_balls", "npen_reason_title",
@@ -335,6 +343,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     /// 九球民间追分「指定球得分」新文案：47 套资源都要存在且非空、占位符与英文一致；
     /// 简体/繁体必须有本地化译文（其余 44 语种沿用英文 fixed 兜底，尚未翻译）。
     func testNineBallFolkRewardKeysExistInEveryLocaleWithConsistentFormats() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let keys = [
             "nine_ball_folk_rewards", "nine_ball_folk_enable", "nine_ball_folk_off",
             "nine_ball_folk_none", "nine_ball_folk_need_ball", "nine_ball_folk_payer",
@@ -372,6 +381,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     }
 
     func testParticipantIdentityTablesKeepKeysFormatsAndCompiledResourcesInSync() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let table = "ParticipantIdentity"
         let basePath = "jifen/Resources/en.lproj/\(table).strings"
         let english = try LocalizationTestSupport.entries(relativePath: basePath)
@@ -412,6 +422,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     }
 
     func testEveryStaticLocalizationKeyExistsInItsTarget() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let references = try swiftFiles(in: "jifen").map { file in
             let source = try String(contentsOf: file, encoding: .utf8)
             return (file: file, references: try LocalizationTestSupport.staticReferences(in: source))
@@ -449,6 +460,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     }
 
     func testExplicitLocalizationTablesHaveEnglishFallbackAndMatchingTranslations() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         var tables = Set<String>()
         for file in try swiftFiles(in: "jifen") {
             let source = try String(contentsOf: file, encoding: .utf8)
@@ -480,6 +492,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     }
 
     func testPromotedNonChineseLocalesKeepTheIScoreboardName() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         for locale in LocalizationTestSupport.promotedLocales where !locale.hasPrefix("zh") {
             let localizable = try LocalizationTestSupport.valuesByKey(
                 relativePath: LocalizationTestSupport.localizablePaths[locale]!
@@ -493,6 +506,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     }
 
     func testMembershipHintHasOneInlineSignInAction() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         for locale in LocalizationTestSupport.promotedLocales {
             let strings = try LocalizationTestSupport.valuesByKey(relativePath: LocalizationTestSupport.localizablePaths[locale]!)
             let hint = try XCTUnwrap(strings["vip_optional_sign_in_hint"])
@@ -504,6 +518,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     }
 
     func testMembershipAgreementFragmentsKeepWordBoundaries() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         // These links are concatenated directly in MembershipView. Chinese,
         // Japanese and Thai do not require spaces between the linked phrases;
         // Arabic and Hebrew attach their conjunction to the following word.
@@ -532,6 +547,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     }
 
     func testTimerGoKeepsTheBoardGameMeaningInEveryPromotedLanguage() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let expected: [String: String] = [
             "en": "Go", "zh-Hans": "围棋", "zh-Hant": "圍棋",
             "ja": "囲碁", "ko": "바둑", "de": "Go",
@@ -558,6 +574,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     /// Swift 的 String(format:) 把 `%s` 当 C 字符串读取，传入 Swift String 会段错误（exit 139）。
     /// 安卓资源里的 `%1$s` 一旦整段搬进来就是必崩，这里钉死在资源层。
     func testLocalizableValuesNeverUseCStringPlaceholders() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         for locale in LocalizationTestSupport.promotedLocales + ["en", "zh-Hans", "zh-Hant"] {
             let url = repositoryRoot.appendingPathComponent("jifen/Resources/\(locale).lproj/Localizable.strings")
             guard FileManager.default.fileExists(atPath: url.path) else { continue }
@@ -570,6 +587,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     }
 
     func testLocalizationManifestDefinesTheFullAppMatrix() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let url = repositoryRoot.appendingPathComponent("scripts/localization/locales.json")
         let data = try Data(contentsOf: url)
         let root = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -583,6 +601,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     }
 
     func testPromotedLocalesHaveCompletePluralResources() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let manifestURL = repositoryRoot.appendingPathComponent("scripts/localization/locales.json")
         let manifestData = try Data(contentsOf: manifestURL)
         let manifest = try XCTUnwrap(JSONSerialization.jsonObject(with: manifestData) as? [String: Any])
@@ -621,6 +640,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     }
 
     func testEnglishResourcesDoNotContainUnexpectedChineseOrBlankValues() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let tables = [
             "jifen/Resources/en.lproj/Localizable.strings",
             "jifenWatch Watch App/Resources/en.lproj/Localizable.strings",
@@ -646,6 +666,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     }
 
     func testXiangqiPieceFacesStayChineseInEnglish() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let english = try entries(at: "jifen/Resources/en.lproj/Localizable.strings")
         let values = Dictionary(uniqueKeysWithValues: english.map { ($0.key, $0.value) })
         XCTAssertEqual(values["timer_role_red"], "帅")
@@ -655,6 +676,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     /// Padel 中文名口径：简体「板式网球」、繁体「板式網球」、英文「Padel」。
     /// 依据国家体育总局 / 中国网球协会官方译名；「板网球」是 2016 年早期译名，禁止回流。
     func testPadelNameFollowsTheOfficialChineseGlossary() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let expectedNames = ["zh-Hans": "板式网球", "zh-Hant": "板式網球", "en": "Padel"]
         for (locale, name) in expectedNames {
             let values = try LocalizationTestSupport.valuesByKey(
@@ -687,6 +709,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     }
 
     func testDynamicLocalizationKeyFamiliesAreComplete() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let expected = [
             "appearance_system", "appearance_light", "appearance_dark",
             "faq_question_1", "faq_answer_1",
@@ -705,6 +728,7 @@ final class LocalizationIntegrityTests: XCTestCase {
 
     /// zh-Hant gate 1: no simplified-only glyph may survive in the table.
     func testZhHantContainsNoSimplifiedOnlyCharacters() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         for path in [
             LocalizationTestSupport.localizablePaths["zh-Hant"]!,
             LocalizationTestSupport.infoPlistPaths["zh-Hant"]!
@@ -722,6 +746,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     /// zh-Hant gate 2: any key whose zh-Hans copy uses a simplified-only glyph
     /// must have been converted (catches whole-table copies and half-done rows).
     func testZhHantConvertsEveryKeyWithSimplifiedOnlySource() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let hans = try LocalizationTestSupport.valuesByKey(
             relativePath: LocalizationTestSupport.localizablePaths["zh-Hans"]!
         )
@@ -739,6 +764,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     }
 
     func testScoreboardKeyPointLabelsKeepLocalizedFullChineseAndCompactEnglishCopy() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let english = Dictionary(uniqueKeysWithValues: try entries(
             at: LocalizationTestSupport.localizablePaths["en"]!
         ).map { ($0.key, $0.value) })
@@ -761,6 +787,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     }
 
     func testDefaultParticipantNameResourcesCoverEveryLanguage() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let keys = [
             "team_a", "team_b", "team_home", "team_away", "player_a", "player_b",
             "archer_a", "archer_b", "scoreboard_team_red", "scoreboard_team_blue",
@@ -790,6 +817,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     }
 
     func testDefaultParticipantNamesUseCanonicalEnglishAndChineseCopy() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let expected: [String: (english: String, simplified: String, traditional: String)] = [
             "red_team": ("Red", "红方", "紅方"),
             "blue_team": ("Blue", "蓝方", "藍方"),
@@ -821,6 +849,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     }
 
     func testTennisSetupUsesNaturalMatchAndTiebreakTerminology() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let english = try LocalizationTestSupport.valuesByKey(
             relativePath: LocalizationTestSupport.localizablePaths["en"]!
         )
@@ -847,6 +876,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     /// Voice and UI must speak one vocabulary: the zh-TW announcer's
     /// post-converted terms have to equal the zh-Hant table copy.
     func testVoiceTraditionalTermsMatchZhHantUIVocabulary() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let values = try LocalizationTestSupport.valuesByKey(
             relativePath: LocalizationTestSupport.localizablePaths["zh-Hant"]!
         )
@@ -870,6 +900,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     }
 
     func testSwiftUIHasNoDirectChineseStringLiterals() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let pattern = #"(?:Text|Button|Label|navigationTitle|alert|confirmationDialog|Section|Picker|TextField|SecureField|accessibilityLabel|accessibilityHint)\s*\(\s*\"([^\"]*[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF][^\"]*)\""#
         var failures: [String] = []
 
@@ -891,6 +922,7 @@ final class LocalizationIntegrityTests: XCTestCase {
     }
 
     func testPrimaryPageCardsUseTheUnifiedStableSurface() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let unifiedSurfacePaths = [
             "jifen/Features/Scoreboard/ScoreboardTab.swift",
             "jifen/Features/Timer/TimerTab.swift",

@@ -107,6 +107,10 @@ final class MultiScoreRegressionUITests: XCTestCase {
         let four = app.buttons["setup_multi_count_4"].firstMatch
         XCTAssertTrue(four.waitForExistence(timeout: 5) && four.isHittable)
         four.tap()
+        let custom = app.switches["multi_score_custom_adjust_toggle"]
+        XCTAssertTrue(custom.waitForExistence(timeout: 5))
+        if custom.value as? String == "1" { custom.tap() }
+        XCTAssertEqual(custom.value as? String, "0")
         if paged {
             app.buttons["setup_multi_count_custom"].firstMatch.tap()
             let fifty = app.buttons["setup_multi_quick_count_50"].firstMatch

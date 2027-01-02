@@ -119,7 +119,9 @@ final class WeekendMembershipPreviewUITests: XCTestCase {
         app.terminate()
         app.launchArguments.removeAll { $0 == "-PreviewWeekendMembership" }
         app.launch()
-        let settings = app.descendants(matching: .any)["main_tab_4"].firstMatch
+        let settings = app.tabBars.buttons["我的"].exists
+            ? app.tabBars.buttons["我的"]
+            : app.descendants(matching: .any)["main_tab_4"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()
         let membership = app.descendants(matching: .any).matching(identifier: "settings_membership_entry").firstMatch
@@ -582,6 +584,7 @@ final class MainFlowUITests: XCTestCase {
     func testVoiceMediaVolumeHintOnEntryAndNoHintWhenDisabled() throws {
         let app = launchApp(lowSportsVolume: true)
         XCTAssertTrue(openPingPongSetup(in: app))
+        let start = selectPhoneSetupMode(in: app, doubles: false, title: "Start")
         let voice = app.descendants(matching: .any)["setup_feature_voice_announcement"]
         XCTAssertTrue(voice.waitForExistence(timeout: 5))
         if voice.value as? String != "1" {
@@ -592,7 +595,7 @@ final class MainFlowUITests: XCTestCase {
             throw XCTSkip("Simulator voice data is unavailable")
         }
         dismissServePopupIfNeeded(in: app)
-        app.buttons["Start"].tap()
+        start.tap()
         let hint = app.descendants(matching: .any)["voice_media_volume_hint"].firstMatch
         XCTAssertTrue(hint.waitForExistence(timeout: 5))
         addScreenshot("voice-media-volume-hint")
@@ -668,11 +671,91 @@ final class MainFlowUITests: XCTestCase {
     }
 
     func testPingpongServeOptionsFloatAndReopenWithoutResizingSetup() throws {
+        try checkServeOptions(doubles: false)
+    }
+
+    func testPingpongDoublesServeOptionsFloatAndReopenWithoutResizingSetup() throws {
+        try checkServeOptions(doubles: true)
+    }
+
+    func testPingpongMenuDoesNotAutoShowVoicePopupAndImmediateUndoWorks() throws {
         let app = launchApp()
+        defer { app.terminate() }
         XCTAssertTrue(openPingPongSetup(in: app))
         let voice = app.descendants(matching: .any)["setup_feature_voice_announcement"]
         XCTAssertTrue(voice.waitForExistence(timeout: 5))
-        let start = app.buttons["Start"]
+        let start = selectPhoneSetupMode(in: app, doubles: false, title: "Start")
+        if voice.frame.maxY > start.frame.minY || !voice.isHittable {
+            app.scrollViews.firstMatch.swipeUp()
+        }
+        XCTAssertTrue(voice.isHittable)
+        if voice.value as? String != "1" {
+            voice.tap()
+        }
+        let setupOption = app.switches["setup_announce_server_toggle"]
+        if !setupOption.waitForExistence(timeout: 3), app.alerts.count > 0 {
+            throw XCTSkip("Simulator voice data is unavailable")
+        }
+        dismissServePopupIfNeeded(in: app)
+        start.tap()
+
+        let menu = app.buttons["scoreboard_menu_button"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 8))
+        XCTAssertEqual(menu.value as? String, "Voice: On")
+        let leftScore = app.staticTexts["rally_score_left"].firstMatch
+        XCTAssertTrue(leftScore.waitForExistence(timeout: 5))
+        XCTAssertEqual(leftScore.label, "0")
+        scoreTapCoordinates(in: app).left.tap()
+        XCTAssertTrue(leftScore.wait(for: \.label, toEqual: "1", timeout: 4))
+
+        // 打开菜单不得自动弹出播报层；立即按撤销一次即生效。
+        menu.tap()
+        let menuOption = app.switches["scoreboard_announce_server_toggle"]
+        let undo = app.buttons["scoreboard_menu_action_undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 3))
+        XCTAssertFalse(menuOption.exists, "Opening menu must not auto-show voice options")
+        XCTAssertTrue(undo.isHittable, "Undo must be immediately hittable on menu open")
+        undo.tap()
+        app.buttons["scoreboard_menu_close_button"].tap()
+        XCTAssertTrue(leftScore.wait(for: \.label, toEqual: "0", timeout: 4), "First undo tap must revert score")
+
+        // 保留用户主动点击箭头打开、关闭与重开。
+        menu.tap()
+        let voiceOptions = app.buttons["scoreboard_voice_options"]
+        XCTAssertTrue(voiceOptions.waitForExistence(timeout: 3))
+        XCTAssertFalse(menuOption.exists)
+        voiceOptions.tap()
+        XCTAssertTrue(menuOption.waitForExistence(timeout: 3))
+        voiceOptions.tap()
+        XCTAssertTrue(menuOption.waitForNonExistence(timeout: 3))
+        voiceOptions.tap()
+        XCTAssertTrue(menuOption.waitForExistence(timeout: 3))
+    }
+
+    private func selectPhoneSetupMode(in app: XCUIApplication, doubles: Bool, title: String) -> XCUIElement {
+        let option = app.buttons[doubles ? "doubles_option" : "singles_option"]
+        XCTAssertTrue(option.waitForExistence(timeout: 5))
+        if !option.isSelected { option.tap() }
+        XCTAssertTrue(option.isSelected)
+        let start = app.buttons["sports_setup_start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertEqual(start.label, title)
+        XCTAssertTrue(start.isHittable)
+        return start
+    }
+
+    private func checkServeOptions(doubles: Bool) throws {
+        let app = launchApp()
+        defer { app.terminate() }
+        XCTAssertTrue(openPingPongSetup(in: app))
+        let voice = app.descendants(matching: .any)["setup_feature_voice_announcement"]
+        XCTAssertTrue(voice.waitForExistence(timeout: 5))
+        let start = selectPhoneSetupMode(in: app, doubles: doubles, title: doubles ? "Next" : "Start")
+        if voice.frame.maxY > start.frame.minY || !voice.isHittable {
+            app.scrollViews.firstMatch.swipeUp()
+        }
+        XCTAssertTrue(voice.isHittable)
+        XCTAssertLessThanOrEqual(voice.frame.maxY, start.frame.minY)
         let startFrame = start.frame
         if voice.value as? String != "1" {
             XCTAssertTrue(voice.wait(for: \.isHittable, toEqual: true, timeout: 4))
@@ -682,6 +765,8 @@ final class MainFlowUITests: XCTestCase {
         if !option.waitForExistence(timeout: 3), app.alerts.count > 0 {
             throw XCTSkip("Simulator voice data is unavailable")
         }
+        if !option.exists { app.buttons["setup_voice_options"].tap() }
+        XCTAssertTrue(option.waitForExistence(timeout: 3))
         XCTAssertTrue(option.exists)
         XCTAssertEqual(start.frame, startFrame, "Popup must not resize the setup dialog")
         let original = option.value as? String
@@ -701,23 +786,35 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertEqual(option.value as? String, original)
         dismissServePopupIfNeeded(in: app)
         start.tap()
+        if doubles {
+            let confirm = app.buttons["badminton_opening_confirm"]
+            XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+            confirm.tap()
+            XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
+        }
         let menu = app.buttons["scoreboard_menu_button"]
         XCTAssertTrue(menu.waitForExistence(timeout: 8))
         XCTAssertEqual(menu.value as? String, "Voice: On")
         addScreenshot("pingpong-scoreboard-voice-menu-badge")
         menu.tap()
         let menuOption = app.switches["scoreboard_announce_server_toggle"]
-        XCTAssertTrue(menuOption.waitForExistence(timeout: 3))
+        // 打开菜单时不应自动弹出语音选项浮层，避免遮挡撤销等主操作。
+        let undo = app.buttons["scoreboard_menu_action_undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 3))
+        XCTAssertFalse(menuOption.exists, "Opening scoreboard menu must not auto-show voice options")
+        XCTAssertTrue(undo.isHittable, "Undo must be immediately hittable without dismissing a voice popup")
+        let undoFrame = undo.frame
         // 单卡顶栏收束：语音卡不横跨整行，展开箭头与关闭按钮之间留出明显间隙。
         let voiceOptions = app.buttons["scoreboard_voice_options"]
         let closeButton = app.buttons["scoreboard_menu_close_button"]
-        if voiceOptions.exists, closeButton.exists {
+        XCTAssertTrue(voiceOptions.waitForExistence(timeout: 3))
+        if closeButton.exists {
             let gap = closeButton.frame.minX - voiceOptions.frame.maxX
             XCTAssertGreaterThan(gap, 24, "Voice chevron must stay clear of the close button")
         }
+        voiceOptions.tap()
+        XCTAssertTrue(menuOption.waitForExistence(timeout: 3))
         XCTAssertEqual(menuOption.value as? String, original)
-        let undo = app.buttons["scoreboard_menu_action_undo"]
-        let undoFrame = undo.frame
         // 本用例用默认（英文）启动：语言选择器不显示，只剩发球方一段 → 面板应走扁平。
         XCTAssertTrue(app.descendants(matching: .any)["scoreboard_voice_panel_flat"].exists,
                       "Serve-only panel must drop the grouping shell")
@@ -747,8 +844,11 @@ final class MainFlowUITests: XCTestCase {
         let app = launchLocalizedApp(language: "zh-Hans", locale: "zh_CN",
                                      arguments: ["-new_year_2027_popup_shown", "YES", "-voiceAnnouncementLanguage", "en-US"])
         XCTAssertTrue(openPingPongSetup(in: app))
+        let startButton = selectPhoneSetupMode(in: app, doubles: false, title: "开始")
         let voice = app.descendants(matching: .any)["setup_feature_voice_announcement"]
         XCTAssertTrue(voice.waitForExistence(timeout: 5))
+        if voice.frame.maxY > startButton.frame.minY || !voice.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        XCTAssertTrue(voice.isHittable)
         if voice.value as? String != "1" {
             XCTAssertTrue(voice.wait(for: \.isHittable, toEqual: true, timeout: 4))
             voice.tap()
@@ -757,6 +857,8 @@ final class MainFlowUITests: XCTestCase {
         if !option.waitForExistence(timeout: 3), app.alerts.count > 0 {
             throw XCTSkip("Simulator voice data is unavailable")
         }
+        if !option.exists { app.buttons["setup_voice_options"].tap() }
+        XCTAssertTrue(option.waitForExistence(timeout: 3))
         XCTAssertTrue(option.exists)
         XCTAssertTrue(app.buttons["voice_preview"].waitForExistence(timeout: 3))
         addScreenshot("voice-setup-options")
@@ -772,16 +874,18 @@ final class MainFlowUITests: XCTestCase {
                       || option.exists,
                       "Chinese pingpong panel must expose both sections")
         dismissServePopupIfNeeded(in: app)
-        // 「开始」按钮没有 accessibilityIdentifier，只能按 label 匹配。
-        let startButton = app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@", "开始", "Start")).firstMatch
         XCTAssertTrue(startButton.waitForExistence(timeout: 5))
         startButton.tap()
         let menu = app.buttons["scoreboard_menu_button"]
         XCTAssertTrue(menu.waitForExistence(timeout: 8))
         menu.tap()
+        let arrow = app.buttons["scoreboard_voice_options"]
+        XCTAssertTrue(arrow.waitForExistence(timeout: 3))
+        XCTAssertFalse(app.switches["scoreboard_announce_server_toggle"].exists,
+                       "Opening scoreboard menu must not auto-show grouped voice options")
+        arrow.tap()
         XCTAssertTrue(app.switches["scoreboard_announce_server_toggle"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["voice_preview"].waitForExistence(timeout: 3))
-        let arrow = app.buttons["scoreboard_voice_options"]
         let main = app.buttons["scoreboard_menu_action_voiceAnnouncement"]
         XCTAssertLessThanOrEqual(abs(arrow.frame.midX - main.frame.midX), 26)
         addScreenshot("voice-menu-options")
@@ -869,8 +973,18 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["group_scan_photo"].waitForExistence(timeout: 5))
         app.buttons["modal_close_button"].tap()
         XCTAssertTrue(scan.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.descendants(matching: .any)["main_tab_0"].firstMatch.isSelected)
-        app.descendants(matching: .any)["main_tab_4"].firstMatch.tap()
+        let homeTab = app.tabBars.buttons["首页"]
+        XCTAssertTrue(homeTab.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(homeTab.isSelected, "Cancelling guest scanner must keep Home tab selected")
+        let meTab = app.tabBars.buttons["我的"]
+        XCTAssertTrue(meTab.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(meTab.isHittable, "Me tab must be hittable after closing guest scanner")
+        meTab.tap()
+        XCTAssertTrue(meTab.wait(for: \.isSelected, toEqual: true, timeout: 5))
+        XCTAssertTrue(
+            app.descendants(matching: .any)["settings_scoreboard_entry"].waitForExistence(timeout: 5),
+            "Me tab must open Settings before asserting QR login absence"
+        )
         XCTAssertFalse(app.buttons["settings_qr_login_entry"].exists)
     }
 
@@ -908,6 +1022,44 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(share.waitForNonExistence(timeout: 5))
     }
 
+    private func setNineBallFolkRewardEnabled(_ enabled: Bool, in app: XCUIApplication) {
+        let form = app.scrollViews.firstMatch
+        let rewardSetting = app.buttons["nine_ball_folk_reward_setting"]
+        for _ in 0..<4 where !(rewardSetting.exists && rewardSetting.isHittable) { form.swipeUp() }
+        XCTAssertTrue(rewardSetting.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(rewardSetting.isHittable)
+        rewardSetting.tap()
+        let toggle = app.switches["nine_ball_folk_reward_enabled"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), app.debugDescription)
+        if (toggle.value as? String == "1") != enabled {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        }
+        let toggleState = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", enabled ? "1" : "0"),
+            object: toggle
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [toggleState], timeout: 3), .completed, app.debugDescription)
+        let save = app.buttons["nine_ball_folk_reward_save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5))
+        if enabled {
+            let offPredicate = NSPredicate(format: "NOT (label CONTAINS %@)", "已关闭")
+            XCTAssertEqual(
+                XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: offPredicate, object: rewardSetting)], timeout: 4),
+                .completed,
+                rewardSetting.label
+            )
+        } else {
+            let offPredicate = NSPredicate(format: "label CONTAINS %@", "已关闭")
+            XCTAssertEqual(
+                XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: offPredicate, object: rewardSetting)], timeout: 4),
+                .completed,
+                rewardSetting.label
+            )
+        }
+    }
+
     func testNineBallWatchEntryMatchesSupportedFamilies() {
         continueAfterFailure = false
         let app = launchChineseApp()
@@ -916,6 +1068,8 @@ final class MainFlowUITests: XCTestCase {
         let watch = app.buttons["sports_setup_watch_start"]
         for family in ["叠分", "民间追分", "比赛积分", "叠分"] {
             let option = app.buttons[family].firstMatch
+            for _ in 0..<4 where !option.isHittable { app.scrollViews.firstMatch.swipeDown() }
+            XCTAssertTrue(option.isHittable)
             option.tap()
             XCTAssertTrue(option.isSelected)
             if family == "叠分" {
@@ -929,10 +1083,97 @@ final class MainFlowUITests: XCTestCase {
                     XCTAssertTrue(app.buttons["开始"].firstMatch.isHittable)
                 }
             } else {
+                if family == "民间追分" {
+                    setNineBallShotTracking(false, in: app)
+                    setNineBallFolkRewardEnabled(false, in: app)
+                }
                 XCTAssertTrue(watch.wait(for: \.isHittable, toEqual: true, timeout: 4), family)
             }
             attach(XCUIScreen.main.screenshot(), name: "九球联动-" + family)
         }
+    }
+
+    func testNineBallWatchEntryHiddenWhenShotTrackingEnabled() {
+        continueAfterFailure = false
+        let app = launchNineBallShotTrackingApp()
+        defer { app.terminate() }
+        openSetupCatalogCardByScrolling("nine_ball", in: app)
+        let folk = app.buttons["民间追分"].firstMatch
+        folk.tap()
+        XCTAssertTrue(folk.isSelected)
+        setNineBallShotTracking(true, in: app)
+        setNineBallFolkRewardEnabled(false, in: app)
+        let watch = app.buttons["sports_setup_watch_start"]
+        XCTAssertTrue(watch.waitForNonExistence(timeout: 4), "Watch entry must be hidden while shot tracking is enabled")
+        attach(XCUIScreen.main.screenshot(), name: "九球联动-逐杆隐藏")
+    }
+
+    func testNineBallWatchEntryHiddenWhenFolkRewardEnabled() {
+        continueAfterFailure = false
+        let app = launchChineseApp()
+        defer { app.terminate() }
+        openSetupCatalogCardByScrolling("nine_ball", in: app)
+        let folk = app.buttons["民间追分"].firstMatch
+        folk.tap()
+        XCTAssertTrue(folk.isSelected)
+        setNineBallShotTracking(false, in: app)
+        setNineBallFolkRewardEnabled(true, in: app)
+        let watch = app.buttons["sports_setup_watch_start"]
+        XCTAssertTrue(watch.waitForNonExistence(timeout: 4), "Watch entry must be hidden while folk reward is enabled")
+        attach(XCUIScreen.main.screenshot(), name: "九球联动-指定球隐藏")
+    }
+
+    func testNineBallExhaustedShotTrialClearsStalePreferenceAndRestoresWatchEntry() {
+        continueAfterFailure = false
+        // 1. 先在有试次时开启逐杆并开赛，写入民间追分历史记忆（含 shotBallCount）。
+        let seedApp = launchNineBallShotTrackingApp()
+        openSetupCatalogCardByScrolling("nine_ball", in: seedApp)
+        let seedFolk = seedApp.buttons["民间追分"].firstMatch
+        seedFolk.tap()
+        XCTAssertTrue(seedFolk.isSelected)
+        setNineBallShotTracking(true, in: seedApp)
+        setNineBallFolkRewardEnabled(false, in: seedApp)
+        let seedStart = seedApp.buttons["开始"].firstMatch
+        XCTAssertTrue(seedStart.wait(for: \.isHittable, toEqual: true, timeout: 4))
+        seedStart.tap()
+        let seedBreaker = seedApp.buttons["nine_opening_breaker_confirm"]
+        XCTAssertTrue(seedBreaker.waitForExistence(timeout: 8) || seedApp.buttons["scoreboard_menu_button"].waitForExistence(timeout: 8))
+        seedApp.terminate()
+
+        // 2. 模拟非会员试次耗尽后重进新开局：历史无效逐杆应被清除，手表入口按独立条件恢复，且普通开赛畅通。
+        let app = launchChineseApp(arguments: ["-nineBall14710BreakerIntroSeen", "YES", "-remaining", "0"])
+        defer { app.terminate() }
+        openSetupCatalogCardByScrolling("nine_ball", in: app)
+        let folk = app.buttons["民间追分"].firstMatch
+        XCTAssertTrue(folk.waitForExistence(timeout: 5))
+        if !folk.isSelected { folk.tap() }
+        let tracking = app.switches["nine_ball_shot_enabled"]
+        for _ in 0..<4 where !tracking.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        XCTAssertTrue(tracking.waitForExistence(timeout: 5))
+        XCTAssertEqual(tracking.value as? String, "0", "Exhausted non-VIP trial must clear stale shot tracking on restore")
+        let watch = app.buttons["sports_setup_watch_start"]
+        XCTAssertTrue(watch.wait(for: \.isHittable, toEqual: true, timeout: 4), "Watch entry must recover once stale shot tracking is cleared")
+
+        // 模式切换（叠分 -> 民间追分）仍保持清除与手表入口恢复。
+        let classic = app.buttons["叠分"].firstMatch
+        for _ in 0..<4 where !classic.isHittable { app.scrollViews.firstMatch.swipeDown() }
+        classic.tap()
+        XCTAssertTrue(watch.waitForNonExistence(timeout: 4))
+        folk.tap()
+        XCTAssertTrue(folk.isSelected)
+        for _ in 0..<4 where !tracking.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        XCTAssertEqual(tracking.value as? String, "0")
+        XCTAssertTrue(watch.wait(for: \.isHittable, toEqual: true, timeout: 4))
+
+        // 普通开赛不被会员弹窗拦截。
+        let start = app.buttons["开始"].firstMatch
+        XCTAssertTrue(start.isHittable)
+        start.tap()
+        XCTAssertTrue(
+            app.buttons["nine_opening_breaker_confirm"].waitForExistence(timeout: 8)
+                || app.buttons["scoreboard_menu_button"].waitForExistence(timeout: 8),
+            "Ordinary chase match must start without trial upgrade block"
+        )
     }
 
     func testNineBallClassicOpensBallInHandWithoutHandoff() {
@@ -967,7 +1208,15 @@ final class MainFlowUITests: XCTestCase {
             XCTAssertTrue(progress.waitForExistence(timeout: 8))
             XCTAssertTrue(progress.label.contains("0/\(arrows)"), progress.label)
             XCTAssertTrue(app.staticTexts["红A"].firstMatch.isSelected)
+            let window = app.windows.firstMatch
+            let landscape = NSPredicate { _, _ in window.frame.width > window.frame.height }
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: landscape, object: nil)], timeout: 8), .completed)
+            _ = waitForStableFrames(of: [window, progress, app.staticTexts["红A"].firstMatch])
+            addScreenshot("archery-stable-" + mode)
             let roster = app.staticTexts["红A"].firstMatch.frame
+            let evidence = XCTAttachment(string: "\(mode) roster \(roster), progress \(progress.frame), window \(window.frame)")
+            evidence.lifetime = .keepAlways
+            add(evidence)
             XCTAssertLessThan(roster.minY, app.windows.firstMatch.frame.minY + 24)
             XCTAssertGreaterThan(progress.frame.minY, roster.maxY)
             let left = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5))
@@ -1729,6 +1978,72 @@ final class MainFlowUITests: XCTestCase {
         checkNineBallPortraitShotControls(playerCount: 4)
     }
 
+    func testNineBallFourPlayerShotTargetTenEndsWithoutNextRack() {
+        continueAfterFailure = false
+        let app = launchNineBallShotTrackingApp()
+        defer { app.terminate() }
+        openSetupCatalogCardByScrolling("nine_ball", in: app)
+        app.buttons["民间追分"].tap()
+        let count = app.buttons["nine_ball_player_count_4"]
+        XCTAssertTrue(count.waitForExistence(timeout: 5))
+        count.tap()
+        XCTAssertTrue(count.isSelected)
+        setNineBallShotTracking(true, in: app)
+        app.buttons["nine_ball_shot_size_9"].tap()
+        setNineBallFolkTargetScore(10, in: app)
+        app.buttons["nine_ball_setup_start"].tap()
+        let openingBreaker = app.buttons["nine_opening_breaker_confirm"]
+        if openingBreaker.waitForExistence(timeout: 3) {
+            openingBreaker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            XCTAssertTrue(openingBreaker.waitForNonExistence(timeout: 5))
+        }
+        let nineBall = app.buttons["nine_shot_ball_9"]
+        XCTAssertTrue(nineBall.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(nineBall.isHittable)
+        nineBall.tap()
+        app.buttons["nine_shot_ok"].tap()
+        let confirm = app.buttons["nine_ball_transfer_confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), app.buttons.debugDescription)
+        confirm.tap()
+        let finish = app.buttons["nine_shot_finish"]
+        let undo = app.buttons["nine_shot_undo"]
+        XCTAssertTrue(finish.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["scoreboard_toast"].waitForNonExistence(timeout: 5))
+        let scores = (0..<4).map { app.staticTexts["nine_shot_score_\($0)"].label }
+        XCTAssertEqual(scores.sorted(), ["-4", "-4", "-4", "12"])
+        XCTAssertTrue(undo.exists && undo.isHittable)
+        XCTAssertTrue(finish.exists && finish.isHittable)
+        XCTAssertFalse(app.buttons["nine_shot_next"].exists, "Reaching target 10 must hide Next rack")
+    }
+
+    private func setNineBallFolkTargetScore(_ target: Int, in app: XCUIApplication) {
+        let form = app.scrollViews.firstMatch
+        let endSetting = app.buttons["nine_ball_folk_end_setting"]
+        for _ in 0..<4 where !(endSetting.exists && endSetting.isHittable) { form.swipeUp() }
+        XCTAssertTrue(endSetting.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(endSetting.isHittable)
+        endSetting.tap()
+        let noneMode = app.buttons["nine_ball_folk_mode_none"]
+        let scoreMode = app.buttons["nine_ball_folk_mode_score"]
+        XCTAssertTrue(scoreMode.waitForExistence(timeout: 5), app.debugDescription)
+        if noneMode.exists && noneMode.isHittable {
+            noneMode.tap()
+        }
+        scoreMode.tap()
+        let targetButton = app.buttons["nine_ball_folk_target_\(target)"]
+        XCTAssertTrue(targetButton.waitForExistence(timeout: 5), app.debugDescription)
+        targetButton.tap()
+        let endSave = app.buttons["nine_ball_folk_end_save"]
+        XCTAssertTrue(endSave.waitForExistence(timeout: 5))
+        endSave.tap()
+        XCTAssertTrue(endSave.waitForNonExistence(timeout: 5))
+        let summaryExpected = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label CONTAINS %@", "目标 \(target) 分"),
+            object: endSetting
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [summaryExpected], timeout: 5), .completed, endSetting.label)
+    }
+
     private func checkNineBallPortraitShotControls(playerCount: Int) {
         continueAfterFailure = false
         let app = launchNineBallShotTrackingApp()
@@ -1741,6 +2056,9 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(count.isSelected)
         setNineBallShotTracking(true, in: app)
         app.buttons["nine_ball_shot_size_9"].tap()
+        if playerCount == 4 {
+            setNineBallFolkTargetScore(100, in: app)
+        }
         app.buttons["nine_ball_setup_start"].tap()
         let ball = app.buttons["nine_shot_ball_1"]
         let openingBreaker = app.buttons["nine_opening_breaker_confirm"]
@@ -1857,6 +2175,7 @@ final class MainFlowUITests: XCTestCase {
             count.tap()
             XCTAssertTrue(count.isSelected)
             setNineBallShotTracking(false, in: app)
+            if playerCount == 4 { setNineBallFolkTargetScore(100, in: app) }
             app.buttons["nine_ball_setup_start"].tap()
 
             let acknowledge = app.buttons["nine_ball_breaker_intro_ack"]
@@ -1933,9 +2252,9 @@ final class MainFlowUITests: XCTestCase {
                 XCTAssertTrue(confirm.waitForExistence(timeout: 4))
                 confirm.tap()
                 XCTAssertTrue(confirm.waitForNonExistence(timeout: 4))
-                XCTAssertTrue(app.staticTexts["30"].waitForExistence(timeout: 4))
-                XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == '-10'")).count, 3)
                 XCTAssertTrue(app.staticTexts["scoreboard_toast"].waitForNonExistence(timeout: 5))
+                _ = waitForStableFrames(of: tiles)
+                assertFourthPlayerBigGold(in: app)
                 attach(XCUIScreen.main.screenshot(), name: "nine-fourth-big-gold-portrait")
             }
 
@@ -1947,10 +2266,27 @@ final class MainFlowUITests: XCTestCase {
             XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: landscape, object: nil)], timeout: 20), .completed)
             if playerCount == 4 {
                 _ = waitForStableFrames(of: tiles)
+                assertFourthPlayerBigGold(in: app)
                 attach(XCUIScreen.main.screenshot(), name: "nine-fourth-big-gold-landscape")
             }
             app.terminate()
         }
+    }
+
+    private func assertFourthPlayerBigGold(in app: XCUIApplication) {
+        for (index, score) in ["-10", "-10", "-10", "30"].enumerated() {
+            let tile = app.staticTexts.matching(identifier: "nine_ball_player_\(index)_tile")
+            let scores = tile.matching(NSPredicate(format: "label == %@", score))
+            XCTAssertTrue(scores.firstMatch.waitForExistence(timeout: 4))
+            XCTAssertEqual(scores.count, 1, "Player \(index + 1) requires a unique score of \(score)")
+            let bounds = scores.firstMatch.frame
+            XCTAssertTrue(app.windows.firstMatch.frame.contains(bounds))
+            let evidence = XCTAttachment(string: "nine_ball_player_\(index)_tile, \(score), \(bounds)")
+            evidence.lifetime = .keepAlways
+            add(evidence)
+        }
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == '-10'")).count, 3)
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == '30'")).count, 1)
     }
 
     private func launchNineBallShotTrackingApp() -> XCUIApplication {
@@ -2457,14 +2793,28 @@ final class MainFlowUITests: XCTestCase {
         let updatedValue = String(describing: keepScreenOn.value)
         XCTAssertNotEqual(updatedValue, originalValue, "Setting toggle did not change")
 
-        let help = app.buttons["scoreboard_immersive_mode_toggle_help"]
+        let help = app.buttons["scoreboard_immersive_toggle_help"]
         XCTAssertTrue(help.waitForExistence(timeout: 3))
+        func visibleSettings() -> [String] {
+            scoreboardSheet.switches.allElementsBoundByIndex.map {
+                $0.identifier + "=" + String(describing: $0.value)
+            }
+        }
+        let settingsBeforeHelp = visibleSettings()
+        XCTAssertFalse(settingsBeforeHelp.isEmpty)
         help.tap()
-        let helpAlert = app.alerts.firstMatch
-        XCTAssertTrue(helpAlert.waitForExistence(timeout: 3), "Scoreboard help Alert did not appear")
-        let helpDismiss = helpAlert.buttons["Got It"]
-        XCTAssertTrue(helpDismiss.waitForExistence(timeout: 2), "Scoreboard help Alert was not localized in English")
-        helpDismiss.tap()
+        let popover = app.popovers.firstMatch
+        XCTAssertTrue(popover.waitForExistence(timeout: 3), "Scoreboard help did not appear")
+        let message = "When on, corner controls such as Back, Menu, and Undo auto-hide for a cleaner scoreboard. Tap a corner when you need them."
+        XCTAssertTrue(popover.staticTexts["Immersive Mode"].waitForExistence(timeout: 2))
+        XCTAssertTrue(popover.staticTexts[message].waitForExistence(timeout: 2))
+        attach(XCUIScreen.main.screenshot(), name: "ipad-immersive-help-english")
+        // The sheet header is blank to the left of its centered title.
+        scoreboardSheet.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.05)).tap()
+        XCTAssertTrue(popover.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(scoreboardSheet.exists)
+        XCTAssertEqual(visibleSettings(), settingsBeforeHelp)
+        attach(XCUIScreen.main.screenshot(), name: "ipad-immersive-help-dismissed")
 
         app.buttons["settings_scoreboard_sheet_close"].tap()
         XCTAssertTrue(scoreboardSheet.waitForNonExistence(timeout: 5))
@@ -2499,7 +2849,10 @@ final class MainFlowUITests: XCTestCase {
             XCTAssertTrue(link.waitForExistence(timeout: 3), "Missing About link: \(identifier)")
             XCTAssertTrue(link.isHittable, "About link is not interactive: \(identifier)")
         }
-        XCTAssertFalse(app.descendants(matching: .any)["settings_about_feedback_link"].exists)
+        let feedback = aboutSheet.descendants(matching: .any).matching(identifier: "settings_about_feedback_link")
+        XCTAssertEqual(feedback.count, 1)
+        XCTAssertEqual(feedback.element.label, "Feedback Community")
+        XCTAssertTrue(feedback.element.isHittable)
         app.buttons["settings_about_sheet_close"].tap()
         XCTAssertTrue(aboutSheet.waitForNonExistence(timeout: 5))
     }
@@ -2802,6 +3155,7 @@ final class MainFlowUITests: XCTestCase {
             }
             if sport == "pingpong" {
                 XCTAssertEqual(picker.value as? String, singles ? "单打" : "双打")
+                XCTAssertFalse(app.switches["setup_announce_server_toggle"].exists)
             }
         }
         app.buttons["sports_setup_start"].tap()
@@ -2896,7 +3250,7 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(launchAndWait(app), "Ping-pong app failed to reach the foreground")
         defer { app.terminate() }
 
-        XCTAssertTrue(openPingPongSetup(in: app, dismissVoiceOptions: true))
+        XCTAssertTrue(openPingPongSetup(in: app, requireClosedVoiceOptions: true))
         let modeControl = app.segmentedControls["singles_doubles_picker"]
         XCTAssertTrue(modeControl.waitForExistence(timeout: 3))
         let doublesOption = app.buttons["doubles_option"]
@@ -2933,12 +3287,21 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(launchAndWait(app), "Scoreboard app failed to reach the foreground")
         defer { app.terminate() }
 
-        XCTAssertTrue(openPingPongSetup(in: app, dismissVoiceOptions: true))
-        app.buttons["开始"].tap()
+        XCTAssertTrue(openPingPongSetup(in: app, requireClosedVoiceOptions: true))
+        selectPhoneSetupMode(in: app, doubles: true, title: "下一步").tap()
+        let confirm = app.buttons["badminton_opening_confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
 
         XCUIDevice.shared.orientation = .landscapeLeft
         let back = app.descendants(matching: .any)["scoreboard_back_button"]
         XCTAssertTrue(back.waitForExistence(timeout: 8), "Scoreboard missing bottom-left back button")
+        let window = app.windows.firstMatch
+        _ = waitForStableFrames(of: [back, window])
+        XCTAssertGreaterThan(window.frame.width, window.frame.height)
+        XCTAssertLessThan(back.frame.midX, window.frame.midX)
+        XCTAssertGreaterThan(back.frame.midY, window.frame.midY)
         XCUIDevice.shared.orientation = .portrait
     }
 
@@ -2946,19 +3309,19 @@ final class MainFlowUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = launchApp()
         defer { XCUIDevice.shared.orientation = .portrait; app.terminate() }
-        XCTAssertTrue(openPingPongSetup(in: app, dismissVoiceOptions: true))
-        let start = app.buttons["Start"].firstMatch
+        XCTAssertTrue(openPingPongSetup(in: app, requireClosedVoiceOptions: true))
+        let start = selectPhoneSetupMode(in: app, doubles: false, title: "Start")
         XCTAssertTrue(start.waitForExistence(timeout: 5)); start.tap()
         let back = app.descendants(matching: .any)["scoreboard_back_button"]
         XCTAssertTrue(back.waitForExistence(timeout: 10))
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.45)).tap()
         back.tap()
         if back.waitForExistence(timeout: 1) { back.tap() }
-        let homeTab = app.tabBars.buttons["Home"].exists ? app.tabBars.buttons["Home"] : app.buttons["main_tab_0"]
+        let homeTab = tabButton(named: "Home", in: app)
         XCTAssertTrue(homeTab.waitForExistence(timeout: 10)); homeTab.tap()
         XCTAssertTrue(app.buttons["unfinished_game_continue"].waitForExistence(timeout: 10))
-        XCTAssertTrue(openPingPongSetup(in: app, dismissVoiceOptions: true))
-        start.tap()
+        XCTAssertTrue(openPingPongSetup(in: app, requireClosedVoiceOptions: true))
+        selectPhoneSetupMode(in: app, doubles: false, title: "Start").tap()
         XCTAssertTrue(back.waitForExistence(timeout: 10), "Starting another match should open its scoreboard directly")
         XCTAssertFalse(app.descendants(matching: .any)["new_match_confirmation"].exists)
     }
@@ -3063,7 +3426,7 @@ final class MainFlowUITests: XCTestCase {
             throw XCTSkip("Run this regression on iPhone SE 2 or another compact iPhone")
         }
 
-        let scoreTab = app.buttons["main_tab_2"]
+        let scoreTab = tabButton(named: "计分", in: app)
         XCTAssertTrue(scoreTab.waitForExistence(timeout: 8))
         scoreTab.tap()
         let football = app.descendants(matching: .any)["scoreboard_catalog_football"]
@@ -3091,7 +3454,7 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(scoreTab.isHittable)
         XCTAssertLessThan(app.windows.firstMatch.frame.width, app.windows.firstMatch.frame.height)
 
-        let homeTab = app.buttons["main_tab_0"]
+        let homeTab = tabButton(named: "首页", in: app)
         XCTAssertTrue(homeTab.waitForExistence(timeout: 5))
         homeTab.tap()
         XCTAssertTrue(homeTab.isSelected)
@@ -3222,7 +3585,7 @@ final class MainFlowUITests: XCTestCase {
         let confirm = app.buttons["scoreboard_usage_hint_confirm"]
         let next = app.buttons.matching(NSPredicate(format: "label == '下一页'")).firstMatch
         func startPingPong(doubles: Bool) {
-            XCTAssertTrue(openPingPongSetup(in: app, dismissVoiceOptions: true))
+            XCTAssertTrue(openPingPongSetup(in: app))
             let picker = app.segmentedControls["singles_doubles_picker"]
             let option = app.buttons[doubles ? "doubles_option" : "singles_option"]
             if option.exists {
@@ -3231,16 +3594,20 @@ final class MainFlowUITests: XCTestCase {
                 picker.coordinate(withNormalizedOffset: CGVector(dx: doubles ? 0.75 : 0.25, dy: 0.5)).tap()
             }
             XCTAssertEqual(picker.value as? String, doubles ? "双打" : "单打")
-            dismissServePopupIfNeeded(in: app)
+            XCTAssertFalse(app.switches["setup_announce_server_toggle"].exists)
             let points = app.buttons["21"].firstMatch
             revealSetupControl(points, in: app)
             points.tap()
             XCTAssertTrue(points.isSelected)
             let service = app.switches["setup_feature_ping_pong_serve_every_five"].firstMatch
             revealSetupControl(service, in: app)
-            XCTAssertEqual(service.value as? String, "0")
-            if doubles { service.tap() }
-            app.buttons["sports_setup_start"].tap()
+            let expectedService = doubles ? "1" : "0"
+            if service.value as? String != expectedService { service.tap() }
+            XCTAssertEqual(service.value as? String, expectedService)
+            let start = app.buttons["sports_setup_start"]
+            XCTAssertEqual(start.label, doubles ? "下一步" : "开始")
+            XCTAssertTrue(start.isHittable)
+            start.tap()
         }
 
         func readFirstGuide(doubles: Bool) {
@@ -3322,13 +3689,40 @@ final class MainFlowUITests: XCTestCase {
 
         startPingPong(doubles: true)
         let opening = app.buttons["badminton_opening_confirm"]
-        XCTAssertTrue(dialog.waitForExistence(timeout: 8))
-        XCTAssertFalse(opening.exists, "The service order must wait for the first guide to finish")
-        readFirstGuide(doubles: true)
-        XCTAssertTrue(opening.waitForExistence(timeout: 8))
+        let cancel = app.buttons["badminton_opening_back"]
+        XCTAssertTrue(opening.waitForExistence(timeout: 5))
+        XCTAssertFalse(dialog.exists)
+        XCTAssertFalse(menuButton.exists)
+        XCTAssertLessThan(app.windows.firstMatch.frame.width, app.windows.firstMatch.frame.height)
+        addScreenshot("ping21-court-on-setup")
+        cancel.tap()
+        XCTAssertTrue(opening.waitForNonExistence(timeout: 5))
+        let start = app.buttons["sports_setup_start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertEqual(start.label, "下一步")
+        XCTAssertTrue(app.buttons["doubles_option"].isSelected)
+        XCTAssertTrue(app.buttons["21"].firstMatch.isSelected)
+        XCTAssertEqual(app.switches["setup_feature_ping_pong_serve_every_five"].firstMatch.value as? String, "1")
+        XCTAssertFalse(menuButton.exists)
+        addScreenshot("ping21-cancel-retains-rules")
+        start.tap()
+        XCTAssertTrue(opening.waitForExistence(timeout: 5))
         opening.tap()
         XCTAssertTrue(opening.waitForNonExistence(timeout: 5))
+        readFirstGuide(doubles: true)
         XCTAssertTrue(menuButton.waitForExistence(timeout: 5))
+        XCTAssertTrue(menuButton.isHittable)
+        XCTAssertFalse(opening.exists)
+        menuButton.tap()
+        XCTAssertTrue(usageMenuItem.waitForExistence(timeout: 3))
+        usageMenuItem.tap()
+        XCTAssertTrue(dialog.waitForExistence(timeout: 3))
+        XCTAssertTrue(next.exists)
+        XCTAssertTrue(confirm.isHittable)
+        confirm.tap()
+        XCTAssertTrue(dialog.waitForNonExistence(timeout: 3))
+        XCTAssertFalse(opening.exists)
+        XCTAssertTrue(menuButton.isHittable)
     }
 
     /// 临时验证用：羽毛球单打动画弹窗逐页抽帧截图（中段 + 末帧）。
@@ -3351,7 +3745,22 @@ final class MainFlowUITests: XCTestCase {
         }
 
         XCTAssertTrue(openCatalogCard("scoreboard_catalog_badminton", in: app))
-        app.buttons["开始"].tap()
+        let picker = app.segmentedControls["singles_doubles_picker"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        let singlesOption = app.buttons["singles_option"]
+        if singlesOption.exists && singlesOption.isHittable {
+            singlesOption.tap()
+        } else {
+            picker.buttons.element(boundBy: 0).tap()
+        }
+        let singlesSelected = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == '单打'"),
+            object: picker
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [singlesSelected], timeout: 3), .completed, app.debugDescription)
+        let startButton = app.buttons["sports_setup_start"].firstMatch
+        XCTAssertTrue(startButton.waitForExistence(timeout: 5))
+        startButton.tap()
 
         let dialog = app.descendants(matching: .any)["scoreboard_usage_hint_dialog"]
         XCTAssertTrue(dialog.waitForExistence(timeout: 8))
@@ -3402,7 +3811,8 @@ final class MainFlowUITests: XCTestCase {
         }
         guard card.waitForExistence(timeout: 5), card.isHittable else { return false }
         card.tap()
-        return app.buttons["开始"].waitForExistence(timeout: 5)
+        return app.buttons["sports_setup_start"].waitForExistence(timeout: 5)
+            || app.buttons["开始"].waitForExistence(timeout: 2)
     }
 
     func testPlayAllSetupSupportsEvenAndCustomSetCounts() {
@@ -3443,7 +3853,7 @@ final class MainFlowUITests: XCTestCase {
     func testSetupCompactCustomSetsAndPointsEditInline() {
         let app = launchChineseApp(arguments: ["-jifen-v2.appAppearanceMode", "light"])
         defer { app.terminate() }
-        XCTAssertTrue(openPingPongSetup(in: app, dismissVoiceOptions: true))
+        XCTAssertTrue(openPingPongSetup(in: app, requireClosedVoiceOptions: true))
         let customSets = app.buttons["custom_match_sets_button"]
         XCTAssertTrue(customSets.waitForExistence(timeout: 3))
         customSets.tap()
@@ -3534,7 +3944,7 @@ final class MainFlowUITests: XCTestCase {
     func testSetupCustomPointsFocusesOnFirstTapAndSurvivesClearing() {
         let app = launchChineseApp()
         defer { app.terminate() }
-        XCTAssertTrue(openPingPongSetup(in: app, dismissVoiceOptions: true))
+        XCTAssertTrue(openPingPongSetup(in: app, requireClosedVoiceOptions: true))
         let customButton = app.buttons["setup_custom_points_button"]
         revealSetupControl(customButton, in: app)
         customButton.tap()
@@ -3682,6 +4092,19 @@ final class MainFlowUITests: XCTestCase {
         defer { app.terminate(); XCUIDevice.shared.orientation = .portrait }
         continueAfterFailure = false
         openSetupCatalogCardByScrolling("mahjong_normal", in: app)
+        // 合并色板在开局设置里直接展示彩色 + 12 纯色，不再有分段开关。
+        tapMahjong("mahjong_setup_style", in: app)
+        tapMahjong("multi_score_style_color_paper", in: app)
+        attachBoxingScreenshot(name: "mahjong-style-solid")
+        for id in ["multi_score_style_color_colorful", "multi_score_style_color_paper", "multi_score_style_done"] {
+            let button = app.buttons[id].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 4), id)
+            XCTAssertTrue(button.isHittable, id)
+        }
+        XCTAssertFalse(app.segmentedControls["multi_score_style_modes"].exists)
+        tapMahjong("multi_score_style_color_colorful", in: app)
+        attachBoxingScreenshot(name: "mahjong-style-color")
+        tapMahjong("multi_score_style_done", in: app)
         for id in ["mahjong_setup_confirm", "scoreboard_menu_button", "scoreboard_menu_action_rotate"] {
             tapMahjong(id, in: app)
         }
@@ -3691,18 +4114,7 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 8), .completed)
         attachBoxingScreenshot(name: "mahjong-horizontal")
         tapMahjong("scoreboard_menu_button", in: app)
-        tapMahjong("scoreboard_menu_action_style", in: app)
-        attachBoxingScreenshot(name: "mahjong-style-color")
-        tapMahjong("multi_score_style_mode_solid", in: app)
-        attachBoxingScreenshot(name: "mahjong-style-solid")
-        // The native picker applies changes live and has a single Done action.
-        for id in ["multi_score_style_mode_solid", "multi_score_style_mode_colorful", "multi_score_style_done"] {
-            let button = app.buttons[id].firstMatch
-            XCTAssertTrue(button.isHittable, id)
-            XCTAssertTrue(app.frame.contains(button.frame), id)
-        }
-        tapMahjong("multi_score_style_done", in: app)
-        XCTAssertTrue(app.buttons["scoreboard_menu_button"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["scoreboard_menu_action_style"].exists)
     }
 
     func testDouniuLandscapeDuelControls() {
@@ -3807,21 +4219,22 @@ final class MainFlowUITests: XCTestCase {
         tap("东")
         tap("保存")
         XCTAssertTrue(rules.waitForExistence(timeout: 4))
+        // 样式统一在开局设置里调整，进记分板前选好纯色纸白。
+        tap("mahjong_setup_style")
+        tap("multi_score_style_color_paper")
+        attachBoxingScreenshot(name: "parity-style")
+        tap("multi_score_style_done")
         tap("mahjong_setup_confirm")
         XCTAssertTrue(app.buttons["scoreboard_menu_button"].waitForExistence(timeout: 6))
         attachBoxingScreenshot(name: "parity-mahjong")
         tap("scoreboard_menu_button")
         func control(_ action: String) -> XCUIElement { app.buttons["scoreboard_menu_action_" + action] }
-        XCTAssertTrue(control("style").waitForExistence(timeout: 4))
+        XCTAssertFalse(control("style").exists)
         XCTAssertEqual(control("undo").frame.midY, control("adjust").frame.midY, accuracy: 2)
         XCTAssertEqual(control("draw").frame.midY, control("finish").frame.midY, accuracy: 2)
-        XCTAssertEqual(control("rotate").frame.midY, control("style").frame.midY, accuracy: 2)
+        XCTAssertEqual(control("rotate").frame.midY, control("screenshot").frame.midY, accuracy: 2)
         XCTAssertGreaterThan(control("rotate").frame.minY, control("finish").frame.maxY)
         attachBoxingScreenshot(name: "parity-menu")
-        tap("scoreboard_menu_action_style")
-        attachBoxingScreenshot(name: "parity-style")
-        tap("multi_score_style_done")
-        tap("scoreboard_menu_button")
         tap("scoreboard_menu_action_instructions")
         attachBoxingScreenshot(name: "parity-usage")
         tap("知道了")
@@ -3833,16 +4246,13 @@ final class MainFlowUITests: XCTestCase {
         tap("手后累计")
         tap("本手净分")
         tap("mahjong_sheet_submit")
+        attachBoxingScreenshot(name: "parity-solid")
         tap("scoreboard_menu_button")
         XCTAssertTrue(control("undo").isEnabled)
         tap("scoreboard_menu_action_undo")
         tap("scoreboard_menu_button")
         XCTAssertFalse(control("undo").isEnabled)
-        tap("scoreboard_menu_action_style")
-        tap("multi_score_style_mode_solid")
-        tap("multi_score_style_done")
-        attachBoxingScreenshot(name: "parity-solid")
-        tap("scoreboard_menu_button")
+        XCTAssertFalse(control("style").exists)
         tap("scoreboard_menu_action_rotate")
         let landscape = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.windows.firstMatch.frame.width > app.windows.firstMatch.frame.height
@@ -4983,13 +5393,41 @@ final class MainFlowUITests: XCTestCase {
         if ["pingpong", "badminton", "tennis", "soft_tennis", "pickleball", "foosball"].contains(sport) {
             let picker = app.segmentedControls["singles_doubles_picker"]
             XCTAssertTrue(picker.waitForExistence(timeout: 8))
-            picker.coordinate(withNormalizedOffset: CGVector(dx: doubles ? 0.75 : 0.25, dy: 0.5)).tap()
+            // On first launch the watch guide consumes the first tap outside its popover.
+            let watchGuide = app.buttons["linked_score_watch_start_guide_close"]
+            if watchGuide.exists {
+                XCTAssertTrue(watchGuide.isHittable)
+                watchGuide.tap()
+                XCTAssertTrue(watchGuide.waitForNonExistence(timeout: 2))
+            }
+            let expectedMode = sport == "foosball" ? (doubles ? "2V2" : "1V1") : (doubles ? "双打" : "单打")
+            let modeOption = app.buttons[doubles ? "doubles_option" : "singles_option"]
+            if modeOption.exists && modeOption.isHittable {
+                modeOption.tap()
+            } else {
+                picker.buttons.element(boundBy: doubles ? 1 : 0).tap()
+            }
+            let modeUpdated = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "value == %@", expectedMode),
+                object: picker
+            )
+            XCTAssertEqual(XCTWaiter.wait(for: [modeUpdated], timeout: 3), .completed)
+            XCTAssertEqual(picker.value as? String, expectedMode)
+            if sport == "pingpong" { XCTAssertFalse(app.switches["setup_announce_server_toggle"].exists) }
         }
-        if sport == "snooker", doubles {
-            let pair = app.buttons["双打 2V2"].firstMatch
-            if !pair.isSelected { pair.tap() }
-            let random = app.buttons["snooker_pair_random"].firstMatch
-            if random.isSelected { random.tap() }
+        if sport == "snooker" {
+            if doubles {
+                let pair = app.buttons["双打 2V2"].firstMatch
+                XCTAssertTrue(pair.waitForExistence(timeout: 5))
+                if !pair.isSelected { pair.tap() }
+                let random = app.buttons["snooker_pair_random"].firstMatch
+                if random.isSelected { random.tap() }
+            } else {
+                let singles = app.buttons["单打"].firstMatch
+                XCTAssertTrue(singles.waitForExistence(timeout: 5))
+                if !singles.isSelected { singles.tap() }
+                XCTAssertTrue(singles.isSelected)
+            }
         }
         if sport == "eight_ball" {
             if let variant {
@@ -5147,9 +5585,9 @@ final class MainFlowUITests: XCTestCase {
             XCTAssertTrue(app.buttons["mahjong_setup_confirm"].waitForExistence(timeout: 5))
             return
         }
-        if ["pingpong", "tennis", "soft_tennis", "padel"].contains(gameID) {
+        if ["pingpong", "badminton", "pickleball", "tennis", "soft_tennis", "padel"].contains(gameID) {
             XCTAssertTrue(app.buttons["sports_setup_start"].waitForExistence(timeout: 5))
-            if gameID == "pingpong" { dismissServePopupIfNeeded(in: app) }
+            if gameID == "pingpong" { XCTAssertFalse(app.switches["setup_announce_server_toggle"].exists) }
             return
         }
         XCTAssertTrue(app.buttons[scoreTab == "Score" ? "Start" : "开始"].waitForExistence(timeout: 5))
@@ -5838,7 +6276,7 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(launchAndWait(app), "Play-all app failed to reach the foreground")
         defer { app.terminate() }
 
-        XCTAssertTrue(openPingPongSetup(in: app, dismissVoiceOptions: true))
+        XCTAssertTrue(openPingPongSetup(in: app, requireClosedVoiceOptions: true))
 
         let modeSelector = app.buttons["match_completion_mode_selector"]
         XCTAssertTrue(modeSelector.waitForExistence(timeout: 5))
@@ -5875,7 +6313,7 @@ final class MainFlowUITests: XCTestCase {
         add(screenshot)
     }
 
-    private func openPingPongSetup(in app: XCUIApplication, dismissVoiceOptions: Bool = false) -> Bool {
+    private func openPingPongSetup(in app: XCUIApplication, requireClosedVoiceOptions: Bool = false) -> Bool {
         let tabBarScoreButton = app.tabBars.buttons["计分"]
         let englishScoreButton = app.tabBars.buttons["Score"]
         let scoreTab = tabBarScoreButton.exists
@@ -5894,7 +6332,7 @@ final class MainFlowUITests: XCTestCase {
         guard card.waitForExistence(timeout: 5), card.isHittable else { return false }
         card.tap()
         guard app.segmentedControls["singles_doubles_picker"].waitForExistence(timeout: 5) else { return false }
-        if dismissVoiceOptions { dismissServePopupIfNeeded(in: app) }
+        if requireClosedVoiceOptions { XCTAssertFalse(app.switches["setup_announce_server_toggle"].exists) }
         return true
     }
 
@@ -6154,8 +6592,21 @@ final class MainFlowUITests: XCTestCase {
         let tabBarButton = app.tabBars.buttons[tab]
         if tabBarButton.exists { return tabBarButton }
 
-        let predicate = NSPredicate(format: "label == %@", tab)
-        return app.buttons.matching(predicate).firstMatch
+        let labeled = app.buttons.matching(NSPredicate(format: "label == %@", tab)).firstMatch
+        if labeled.exists { return labeled }
+
+        let identifierMap = [
+            "Home": "main_tab_0", "首页": "main_tab_0",
+            "Records": "main_tab_1", "记录": "main_tab_1",
+            "Score": "main_tab_2", "计分": "main_tab_2",
+            "Timer": "main_tab_3", "计时": "main_tab_3",
+            "Me": "main_tab_4", "我的": "main_tab_4"
+        ]
+        if let id = identifierMap[tab] {
+            let identified = app.descendants(matching: .any)[id].firstMatch
+            if identified.exists { return identified }
+        }
+        return tabBarButton
     }
 
     private func waitForTabNavigationReady(in app: XCUIApplication, timeout: TimeInterval) -> Bool {
@@ -6324,7 +6775,9 @@ final class MainFlowUITests: XCTestCase {
             XCTAssertTrue(link.waitForExistence(timeout: 5), "Missing link row: \(item.link)")
             link.tap()
 
-            let webPage = app.webViews["in_app_web_page"].firstMatch
+            let container = app.otherElements["in_app_web_page"].firstMatch
+            XCTAssertTrue(container.waitForExistence(timeout: 8))
+            let webPage = container.webViews.firstMatch
             let pushed = webPage.waitForExistence(timeout: 8)
             attachScreenshot(app, name: "\(item.shot)_after_tap")
             XCTAssertTrue(pushed, "\(item.title) link did not push in-app web page")
@@ -7783,7 +8236,7 @@ extension XCTestCase {
 
 extension MainFlowUITests {
     func testPingPong21DefaultTwoPointServeMatrixOnScoreboard() {
-        let app = launchChineseApp(arguments: ["-scoreboard_double_tap_subtract", "NO"])
+        let app = launchChineseApp(arguments: ["-scoreboard_double_tap_subtract", "NO", "-setupChoices.v1.local.pingpong", ""])
         defer {
             app.terminate()
             XCUIDevice.shared.orientation = .portrait
@@ -7812,7 +8265,7 @@ extension MainFlowUITests {
     }
 
     func testPingPong21FivePointServeSwitchMatrixOnScoreboard() {
-        let app = launchChineseApp(arguments: ["-scoreboard_double_tap_subtract", "NO"])
+        let app = launchChineseApp(arguments: ["-scoreboard_double_tap_subtract", "NO", "-setupChoices.v1.local.pingpong", ""])
         defer {
             app.terminate()
             XCUIDevice.shared.orientation = .portrait
@@ -7843,7 +8296,7 @@ extension MainFlowUITests {
     }
 
     private func openTwentyOnePingPongWithServiceToggle(in app: XCUIApplication) -> XCUIElement {
-        XCTAssertTrue(openPingPongSetup(in: app, dismissVoiceOptions: true))
+        XCTAssertTrue(openPingPongSetup(in: app, requireClosedVoiceOptions: true))
         let modes = app.segmentedControls["singles_doubles_picker"]
         let single = app.buttons["singles_option"].firstMatch
         if single.exists { single.tap() }
@@ -7859,8 +8312,9 @@ extension MainFlowUITests {
 
     private func startTwentyOnePingPong(in app: XCUIApplication, service: XCUIElement, enableFive: Bool) {
         revealSetupControl(service, in: app)
-        if enableFive { service.tap() }
-        XCTAssertEqual(service.value as? String, enableFive ? "1" : "0")
+        let expected = enableFive ? "1" : "0"
+        if service.value as? String != expected { service.tap() }
+        XCTAssertEqual(service.value as? String, expected)
         let watchGuide = app.buttons["linked_score_watch_start_guide_close"].firstMatch
         if watchGuide.exists && watchGuide.isHittable { watchGuide.tap() }
         let start = app.buttons["sports_setup_start"].firstMatch

@@ -424,14 +424,8 @@ struct MahjongSetupDialogView: View {
                 Text(NSLocalizedString("multi_score_style", comment: "Scoreboard style"))
                     .setupFieldLabel()
                 Spacer(minLength: Theme.sm)
-                if boardStyle.mode == .solid {
-                    Circle()
-                        .fill(Color(hex: boardStyle.solidColor.hex))
-                        .frame(width: SetupTokens.accessoryIcon, height: SetupTokens.accessoryIcon)
-                        .overlay(Circle().strokeBorder(SetupTokens.subtleBorder, lineWidth: SetupTokens.hairline))
-                        .accessibilityHidden(true)
-                }
-                Text(boardStyle.mode.title)
+                MultiScoreboardStyleDot(style: boardStyle)
+                Text(boardStyle.selectionTitle)
                     .foregroundStyle(Theme.textSecondary)
                 Image(systemName: "chevron.forward")
                     .font(SetupTokens.captionSelected)

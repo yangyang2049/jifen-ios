@@ -566,8 +566,9 @@ extension GroupPortParityTests {
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
             try JSONEncoder().encode([legacy]).write(to: root.appendingPathComponent("outbox.json"))
             let restored = try XCTUnwrap(GroupLocalPersistence(root: root).uploads(accountID: "a").first)
-            XCTAssertEqual(LocalizationTestSupport.promotedLocales.count, 47)
-            for locale in LocalizationTestSupport.promotedLocales {
+            let locales = try LocalizationTestSupport.requirePromotedLocales()
+            XCTAssertEqual(locales.count, 47)
+            for locale in locales {
                 let bundle = try XCTUnwrap(Bundle(path: try XCTUnwrap(Bundle.main.path(forResource: locale, ofType: "lproj"))))
                 XCTAssertEqual(restored.failureMessage(bundle: bundle), bundle.localizedString(forKey: "group_archive_readonly", value: nil, table: nil), locale)
                 var uncoded = restored; uncoded.failureCode = nil

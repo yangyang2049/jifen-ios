@@ -980,8 +980,10 @@ final class CoScoringPendingJournalTests: XCTestCase {
     func testS1RestartRestoresTheFrozenCommit() throws {
         let (journal, defaults) = try newStore()
         var account: String? = "acct"
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("Fixtures/android-s1-rally-v1.json")
+        let url = try LocalizationTestSupport.requireHostPath(
+            URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+                .appendingPathComponent("Fixtures/android-s1-rally-v1.json")
+        )
         let decoded = try JSONDecoder().decode(CoScoreJSON.self, from: Data(contentsOf: url))
         let raw = try XCTUnwrap(decoded.objectValue)
         let project = CoScoreProjectState(codec: try XCTUnwrap(raw["codec"]?.stringValue),
@@ -1149,8 +1151,10 @@ final class CoScoringPendingJournalTests: XCTestCase {
     func testReopeningS1BridgeKeepsReplacementCallbacks() throws {
         let (journal, defaults) = try newStore()
         let session = makeSession(defaults: defaults, journal: journal, account: { "acct" })
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("Fixtures/android-s1-rally-v1.json")
+        let url = try LocalizationTestSupport.requireHostPath(
+            URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+                .appendingPathComponent("Fixtures/android-s1-rally-v1.json")
+        )
         let raw = try XCTUnwrap(JSONDecoder().decode(CoScoreJSON.self, from: Data(contentsOf: url)).objectValue)
         let project = CoScoreProjectState(codec: try XCTUnwrap(raw["codec"]?.stringValue),
                                           payload: raw["payload"] ?? .object([:]))

@@ -51,9 +51,11 @@ final class CoScoringS1ProtocolTests: XCTestCase {
     }
 
     private func fixtureText(_ name: String) throws -> String {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("Fixtures/\(name).json")
+        let url = try LocalizationTestSupport.requireHostPath(
+            URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent()
+                .appendingPathComponent("Fixtures/\(name).json")
+        )
         return try String(contentsOf: url, encoding: .utf8)
     }
 

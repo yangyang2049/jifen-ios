@@ -18,13 +18,12 @@ struct MahjongRoomView: View {
     @State private var roomView: MahjongRoomViewModel? = nil
     @State private var session: MahjongSessionState = createMahjongSession(createDefaultMahjongSetup())
     @State private var draft: MahjongFormDraft = createMahjongForm(action: .draw, session: createMahjongSession(createDefaultMahjongSetup()))
-    @State private var style: MultiScoreboardStyle
+    private let style: MultiScoreboardStyle
     @State private var rooms: [MahjongRoomSummary] = []
     @State private var savedSummaries: [MahjongRoomSummary] = []
     @State private var scope: String = ""
     @State private var activePanel: Panel? = nil
     @State private var showMenu = false
-    @State private var showStylePicker = false
     @State private var showLoginSheet = false
     @State private var showQRScanner = false
     @State private var busy = false
@@ -60,7 +59,7 @@ struct MahjongRoomView: View {
         self.initialAction = initialAction
         self.initialColor = initialColor
         self.onClose = onClose
-        _style = State(initialValue: MultiScoreboardStyle.fromMahjongColor(initialColor))
+        style = MultiScoreboardStyle.fromMahjongColor(initialColor)
     }
 
     var body: some View {
@@ -161,9 +160,6 @@ struct MahjongRoomView: View {
         .modifier(ScoreboardEntrySurface(orientation: nil))
         .statusBarHidden()
         .keepsScreenAwake(PreferencesManager.shared.keepScoreboardScreenOn)
-        .sheet(isPresented: $showStylePicker) {
-            MultiScoreboardStylePicker(style: $style, previewLayout: .mahjongFourSeat)
-        }
         .sheet(isPresented: $showLoginSheet, onDismiss: {
             if SessionStore.shared.isAuthenticated, let cmd = loginCommand, !isResumingLogin {
                 loginCommand = nil
@@ -554,8 +550,7 @@ struct MahjongRoomView: View {
                 icon: "rectangle.portrait.and.arrow.right",
                 enabled: !locked
             ),
-            ScoreboardMenuItem(title: NSLocalizedString("mahjong_room_info", value: "房间信息", comment: ""), action: "invite", group: .tools, icon: "qrcode"),
-            ScoreboardMenuItem(title: NSLocalizedString("multi_score_style", value: "样式", comment: ""), action: "style", group: .tools, icon: "paintpalette")
+            ScoreboardMenuItem(title: NSLocalizedString("mahjong_room_info", value: "房间信息", comment: ""), action: "invite", group: .tools, icon: "qrcode")
         ]
     }
 
@@ -565,8 +560,6 @@ struct MahjongRoomView: View {
         switch action {
         case "rotate":
             OrientationLock.shared.rotate(to: isLandscape ? .portrait : .landscapeRight)
-        case "style":
-            showStylePicker = true
         case "adjust":
             openAction(.adjustment)
         case "draw":

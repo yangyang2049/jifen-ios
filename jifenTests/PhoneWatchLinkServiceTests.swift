@@ -717,11 +717,21 @@ final class PhoneWatchLinkServiceTests: XCTestCase {
     func testRecordSummaryCacheRefreshesAfterExternalMutationNotification() async {
         let notificationCenter = NotificationCenter()
         let counter = LockedInvocationCounter()
+        func summary(score: Int) -> ScoreboardRecordSummary {
+            ScoreboardRecordSummary(from: ScoreboardRecord(
+                id: "externally-updated", gameType: .pingpong,
+                startTime: Date(timeIntervalSince1970: 1), team1Name: "甲", team2Name: "乙",
+                team1FinalScore: score, team2FinalScore: 9, totalScoreChanges: score + 9
+            ))
+        }
+        let original = summary(score: 10)
+        let updated = summary(score: 11)
         let viewModel = ScoreboardRecordsViewModel(
             summaryLoader: {
                 counter.increment()
-                return []
+                return [counter.value == 1 ? original : updated]
             },
+            draftLoader: { [] },
             notificationCenter: notificationCenter
         )
 
@@ -731,12 +741,17 @@ final class PhoneWatchLinkServiceTests: XCTestCase {
         }
         XCTAssertTrue(viewModel.hasLoaded)
         XCTAssertEqual(counter.value, 1)
+        XCTAssertEqual(viewModel.records, [original])
+        XCTAssertEqual(viewModel.listRecords, [original])
 
         notificationCenter.post(name: .scoreboardRecordsDidChange, object: nil)
-        for _ in 0..<50 where counter.value < 2 {
+        for _ in 0..<50 where counter.value < 2 || viewModel.isLoading || viewModel.records != [updated] {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
         XCTAssertEqual(counter.value, 2)
+        XCTAssertFalse(viewModel.isLoading)
+        XCTAssertEqual(viewModel.records, [updated])
+        XCTAssertEqual(viewModel.listRecords, [updated])
     }
 
 

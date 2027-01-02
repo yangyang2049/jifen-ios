@@ -202,8 +202,10 @@ import PersistenceCore
     func testSharedRulesFixtures() throws {
         struct Fixture: Decodable { var name: String; var rules: GroupMatchRules; var setScore: GroupScore; var sets: [GroupScore]?; var valid: Bool }
         // fixture 放在 jifenTests/Fixtures 下：它是测试数据，不再随 app target 打进正式包。
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("Fixtures/rules-v1.json")
+        let url = try LocalizationTestSupport.requireHostPath(
+            URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+                .appendingPathComponent("Fixtures/rules-v1.json")
+        )
         let fixtures = try JSONDecoder().decode([Fixture].self, from: Data(contentsOf: url))
         XCTAssertEqual(fixtures.count, 17)
         for fixture in fixtures { XCTAssertEqual(fixture.rules.validResult(fixture.setScore, sets: fixture.sets), fixture.valid, fixture.name) }
@@ -458,7 +460,9 @@ extension GroupContractTests {
     }
 
     func testStatusLocalizationKeysExistInEveryShippedLocale() throws {
-        let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("jifen/Resources")
+        let resources = try LocalizationTestSupport.requireHostPath(
+            URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("jifen/Resources")
+        )
         let locales = try FileManager.default.contentsOfDirectory(at: resources, includingPropertiesForKeys: nil).filter { $0.pathExtension == "lproj" }
         XCTAssertEqual(locales.count, 47)
         let keys = ["unknown", "group_status_active", "group_dissolved", "group_report_status_pending", "group_report_status_reviewing", "group_report_status_resolved", "group_report_status_dismissed", "group_pending_approval", "group_reject"]

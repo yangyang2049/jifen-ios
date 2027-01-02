@@ -33,6 +33,8 @@ struct GroupMatchEditor: View {
     @State private var sessionID = "ios-" + UUID().uuidString
     @State private var uploadKey = UUID().uuidString
     @State private var openingCourt: BadmintonOpeningCourt?
+    /// 已确认、等待站位 fullScreenCover 完全退场后再提交开赛的载荷（防退场与导航/关闭竞态）。
+    @State private var confirmedOpeningCourt: BadmintonOpeningCourt?
     @State private var startedActivitySessionID: String?
     private var currentDetail: GroupDetailCache { store.cache.details[detail.group.id] ?? detail }
     private var choices: [GroupMember] { currentDetail.members.filter { $0.status == "active" && (activity == nil || activity!.registeredMemberIds.contains($0.id)) } }
@@ -74,6 +76,7 @@ struct GroupMatchEditor: View {
         )
     }
     private func requestSubmit() {
+        guard !busy, openingCourt == nil, confirmedOpeningCourt == nil else { return }
         if openingCourtSport != nil, ready {
             openingCourt = .initial
         } else {
@@ -81,8 +84,13 @@ struct GroupMatchEditor: View {
         }
     }
     private func finishOpeningCourt() {
-        guard let court = openingCourt else { return }
+        guard let court = openingCourt, confirmedOpeningCourt == nil else { return }
+        confirmedOpeningCourt = court
         openingCourt = nil
+    }
+    private func completeConfirmedOpeningCourt() {
+        guard let court = confirmedOpeningCourt else { return }
+        confirmedOpeningCourt = nil
         Task { await submit(openingCourt: court) }
     }
     private var seats: [GroupSeat] { seatIDs.enumerated().map { i,id in .init(memberId: id, side: i < format.seatsPerSide ? "A" : "B", seat: i % format.seatsPerSide, displayName: frozenSeats?.first(where: { $0.memberId == id })?.displayName ?? activitySession?.seats.first(where: { $0.memberId == id })?.displayName ?? trainingSession?.seats.first(where: { $0.memberId == id })?.displayName ?? choices.first { $0.id == id }?.displayName) } }
@@ -102,7 +110,7 @@ struct GroupMatchEditor: View {
         })
     }
     private var canSubmit: Bool {
-        ready && validManualResult && !busy && store.enabled && currentDetail.group.isActive && !frozenLoading && !frozenLoadFailed
+        ready && validManualResult && !busy && confirmedOpeningCourt == nil && store.enabled && currentDetail.group.isActive && !frozenLoading && !frozenLoadFailed
     }
     private var startTitle: String {
         activitySession == nil ? groupText("start_score", "Start scoring") : groupText("activity_start_scoring", "Start Scoring")
@@ -288,10 +296,13 @@ struct GroupMatchEditor: View {
         }
         .onChange(of: resultDraft.detailsExpanded) { _, value in if value { resultDraft.reconcileDetails(currentRules) } }
         .onChange(of: resultDraft.total) { _, _ in resultDraft.reconcileDetails(currentRules) }
-        .fullScreenCover(isPresented: Binding(
-            get: { openingCourt != nil },
-            set: { if !$0 { openingCourt = nil } }
-        )) {
+        .fullScreenCover(
+            isPresented: Binding(
+                get: { openingCourt != nil },
+                set: { if !$0 { openingCourt = nil } }
+            ),
+            onDismiss: completeConfirmedOpeningCourt
+        ) {
             if let court = openingCourt, let sport = openingCourtSport {
                 let names = openingCourtNames
                 let red = [names[0], names[2]].joined(separator: " / ")

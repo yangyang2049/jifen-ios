@@ -456,7 +456,7 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
                         rail(viewport: proxy.size)
                         footer
                         if portraitLayout {
-                            if playerCount == 4 {
+                            if playerCount >= 3 {
                                 portraitNavigation
                                     .frame(height: Theme.NineBall.portraitBarHeight)
                                     .padding(.bottom, bottomSafeInset)

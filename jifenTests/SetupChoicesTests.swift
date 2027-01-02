@@ -283,15 +283,23 @@ final class SetupChoicesTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let memory = SetupChoices(.eightBall, defaults: defaults)
+        let preferences = PreferencesManager(defaults: defaults)
         var draft = SportsSetupDraft()
-        draft.applyRules(gameType: .eightBall, setup: memory.read())
+        draft.applyRules(gameType: .eightBall, setup: memory.read(), preferences: preferences)
         XCTAssertTrue(draft.raceTrackBalls)
+        // With no saved rules, the draft reads the isolated single-player preference.
+        for enabled in [false, true] {
+            preferences.eightBallRaceTrackBalls = enabled
+            draft.applyRules(gameType: .eightBall, setup: nil, preferences: preferences)
+            XCTAssertEqual(draft.raceTrackBalls, enabled)
+            XCTAssertTrue(draft.pairTrackBalls)
+        }
         for enabled in [false, true, true, true, true] {
             draft.raceTrackBalls = enabled
             let result = draft.makeResult(gameType: .eightBall, usesDoublesPlayerInputs: false)
             XCTAssertEqual(result.poolDoubles?.trackBalls == true, enabled)
             memory.save(result)
-            draft.applyRules(gameType: .eightBall, setup: memory.read())
+            draft.applyRules(gameType: .eightBall, setup: memory.read(), preferences: preferences)
             XCTAssertEqual(draft.raceTrackBalls, enabled)
         }
     }
@@ -316,6 +324,75 @@ final class SetupChoicesTests: XCTestCase {
         result.playerCount = 4
         cards.save(result)
         XCTAssertEqual(cards.read()?.playerCount, 4)
+    }
+
+    func testNineBallShotAccessClearsExhaustedFolkShotAndRestoresWatchEligibilityIndependently() throws {
+        let suite = "nine-ball-shot-access-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        var folk = NineBallSetupFamily.folk.preset()
+        folk.shotBallCount = 9
+        folk.folkRules = .disabledDefault
+
+        // 非会员且次数耗尽：清掉无效逐杆，保留其余规则，并在未开指定球时恢复手表联动资格。
+        let exhausted = NineBallShotAccess.reconciled(folk, allowsShotTracking: true, isVIP: false, remaining: 0)
+        XCTAssertNil(exhausted.shotBallCount)
+        XCTAssertEqual(exhausted.folkRules, .disabledDefault)
+        XCTAssertTrue(SportsSetupWatchSessionLauncher.nineBallSupportsWatchLink(exhausted))
+
+        // 指定球仍开启时，即使清掉逐杆也不得错误放行手表入口。
+        var folkWithRewards = folk
+        folkWithRewards.folkRules = NineBallFolkRules(enabled: true, points: [0, 0, 2, 0, 0, 2, 0, 0, 0])
+        let exhaustedWithRewards = NineBallShotAccess.reconciled(
+            folkWithRewards, allowsShotTracking: true, isVIP: false, remaining: 0
+        )
+        XCTAssertNil(exhaustedWithRewards.shotBallCount)
+        XCTAssertEqual(exhaustedWithRewards.folkRules?.enabled, true)
+        XCTAssertFalse(SportsSetupWatchSessionLauncher.nineBallSupportsWatchLink(exhaustedWithRewards))
+
+        // 会员（即便 remaining == 0）与有剩余次数的非会员保留合法 4/6/9 球，非法球数归 nil。
+        for size in [4, 6, 9] {
+            var candidate = folk
+            candidate.shotBallCount = size
+            let vipKept = NineBallShotAccess.reconciled(candidate, allowsShotTracking: true, isVIP: true, remaining: 0)
+            XCTAssertEqual(vipKept.shotBallCount, size)
+            XCTAssertFalse(SportsSetupWatchSessionLauncher.nineBallSupportsWatchLink(vipKept))
+
+            let trialKept = NineBallShotAccess.reconciled(candidate, allowsShotTracking: true, isVIP: false, remaining: 1)
+            XCTAssertEqual(trialKept.shotBallCount, size)
+        }
+        var invalidSize = folk
+        invalidSize.shotBallCount = 7
+        XCTAssertNil(NineBallShotAccess.reconciled(invalidSize, allowsShotTracking: true, isVIP: true, remaining: 3).shotBallCount)
+
+        // 叠分/小组/房间等不支持逐杆场景，即使会员也清除逐杆且保留规则字段。
+        var classic = NineBallSetupFamily.classic.preset()
+        classic.shotBallCount = 9
+        let reconciledClassic = NineBallShotAccess.reconciled(classic, allowsShotTracking: false, isVIP: true, remaining: 3)
+        XCTAssertNil(reconciledClassic.shotBallCount)
+        XCTAssertEqual(reconciledClassic.goldenNine, classic.goldenNine)
+
+        // 计费拦截与不重复扣费校验（独立 UserDefaults，不污染本机持久化）。
+        defaults.set(1, forKey: "remaining")
+        XCTAssertEqual(NineBallShotAccess.resolve(requested: 9, isVIP: false, in: defaults), 9)
+        // resolve 仅校验不扣次。
+        XCTAssertEqual(NineBallShotAccess.remaining(in: defaults), 1)
+        // 非逐杆开赛 commit 不扣次。
+        XCTAssertNil(NineBallShotAccess.commit(requested: nil, isVIP: false, in: defaults))
+        XCTAssertEqual(NineBallShotAccess.remaining(in: defaults), 1)
+        // 合法逐杆开赛仅扣 1 次。
+        XCTAssertEqual(NineBallShotAccess.commit(requested: 9, isVIP: false, in: defaults), 9)
+        XCTAssertEqual(NineBallShotAccess.remaining(in: defaults), 0)
+        // 次数耗尽后 resolve 与 commit 均拦截且不再多扣。
+        XCTAssertNil(NineBallShotAccess.resolve(requested: 9, isVIP: false, in: defaults))
+        XCTAssertNil(NineBallShotAccess.commit(requested: 9, isVIP: false, in: defaults))
+        XCTAssertEqual(NineBallShotAccess.remaining(in: defaults), 0)
+        XCTAssertFalse(defaults.bool(forKey: "enabled"))
+        // 会员开赛放行且不扣试次。
+        XCTAssertEqual(NineBallShotAccess.resolve(requested: 6, isVIP: true, in: defaults), 6)
+        XCTAssertEqual(NineBallShotAccess.commit(requested: 6, isVIP: true, in: defaults), 6)
+        XCTAssertEqual(NineBallShotAccess.remaining(in: defaults), 0)
     }
 }
 

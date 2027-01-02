@@ -6,8 +6,10 @@ import XCTest
 @MainActor
 final class NativeCueRoomTests: XCTestCase {
     private func fixture(_ name: String) throws -> CoScoreJSON {
-        let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("Fixtures/android-cue-room-transitions.json")
+        let source = try LocalizationTestSupport.requireHostPath(
+            URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+                .appendingPathComponent("Fixtures/android-cue-room-transitions.json")
+        )
         let values = try JSONDecoder().decode(CoScoreJSON.self, from: Data(contentsOf: source))
         return try XCTUnwrap(values[name])
     }
@@ -703,8 +705,10 @@ final class NativeCueRoomTests: XCTestCase {
     }
 
     func testCardRoomMatchesAndroidStateAndRecordRows() throws {
-        let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("Fixtures/android-card-room-transitions.json")
+        let source = try LocalizationTestSupport.requireHostPath(
+            URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+                .appendingPathComponent("Fixtures/android-card-room-transitions.json")
+        )
         let fixtures = try JSONDecoder().decode(CoScoreJSON.self, from: Data(contentsOf: source))
         let cases: [(String, String, [SpecialtyAction])] = [
             ("doudizhu", "doudizhu", [.landlord(seat: 0, otherWinners: false, base: 2, multiplier: 1), .score(seat: 3, delta: 1)]),
@@ -754,8 +758,10 @@ final class NativeCueRoomTests: XCTestCase {
     }
 
     func testCardRoomSeriesAwaitsNextGameOrFinish() throws {
-        let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("Fixtures/android-card-room-transitions.json")
+        let source = try LocalizationTestSupport.requireHostPath(
+            URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+                .appendingPathComponent("Fixtures/android-card-room-transitions.json")
+        )
         let fixtures = try JSONDecoder().decode(CoScoreJSON.self, from: Data(contentsOf: source))
         let rules = CardRoomRules(game: "guandan")
         let seed = try XCTUnwrap(fixtures["guandanPass"]?["seed"]?.objectValue)

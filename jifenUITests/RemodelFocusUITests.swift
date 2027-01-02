@@ -206,6 +206,12 @@ final class RemodelFocusUITests: XCTestCase {
             XCTAssertTrue(app.wait(for: .runningForeground, timeout: 12))
             XCTAssertTrue(selectTab("计分", in: app), "Missing Score tab for \(item.id)")
             XCTAssertTrue(openCatalogCard(item.id, label: item.label, in: app), "Missing catalog \(item.id)")
+            if item.id == "simpleScore" {
+                let custom = app.switches["multi_score_custom_adjust_toggle"]
+                XCTAssertTrue(custom.waitForExistence(timeout: 5))
+                if custom.value as? String == "1" { custom.tap() }
+                XCTAssertEqual(custom.value as? String, "0")
+            }
             tapStart(in: app)
 
             XCUIDevice.shared.orientation = .landscapeLeft
@@ -357,7 +363,7 @@ final class RemodelFocusUITests: XCTestCase {
                 if ["pingpong", "tennis"].contains(id) {
                     let picker = app.segmentedControls["singles_doubles_picker"]
                     guard picker.waitForExistence(timeout: 5) else { return false }
-                    if id == "pingpong" { dismissServePopupIfNeeded(in: app) }
+                    if id == "pingpong" { XCTAssertFalse(app.switches["setup_announce_server_toggle"].exists) }
                     picker.buttons.element(boundBy: 0).tap()
                     return picker.value as? String == "单打" && app.buttons["sports_setup_start"].isHittable
                 }

@@ -79,7 +79,7 @@ final class MinorSportsFlowUITests: XCTestCase {
 
             let anchor = app.descendants(matching: .any)[project.boardAnchor]
             XCTAssertTrue(anchor.waitForExistence(timeout: 10), "\(project.title): 未进入计分板（缺少 \(project.boardAnchor)）")
-            XCTAssertFalse(app.buttons["开始"].exists, "\(project.title): 已进入计分板但设置页开始按钮仍在")
+            XCTAssertFalse(app.buttons["sports_setup_start"].exists, "\(project.title): 已进入计分板但设置页开始按钮仍在")
 
             // 记录进入成功，便于报告核对四个项目都实际打开过计分板。
             add(XCTAttachment(string: "opened \(project.catalogID) doubles=\(project.needsDoublesSelection) -> \(project.boardAnchor)"))
@@ -105,7 +105,7 @@ final class MinorSportsFlowUITests: XCTestCase {
             app.swipeUp()
         }
         card.tap()
-        let start = app.buttons["开始"]
+        let start = app.buttons["sports_setup_start"]
         XCTAssertTrue(start.waitForExistence(timeout: 6))
         start.tap()
         let red = app.staticTexts["rally_score_left"]
@@ -143,6 +143,7 @@ final class MinorSportsFlowUITests: XCTestCase {
             "-AppleLocale", "zh_CN",
             "-UITestSkipLegalConsent",
             "-UITestSkipScoreboardUsageHints",
+            "-new_year_2027_popup_shown", "YES",
             "-jifen-v2.appAppearanceMode", "light",
         ]
         app.launch()

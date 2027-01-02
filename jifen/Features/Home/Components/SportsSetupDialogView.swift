@@ -171,6 +171,8 @@ struct SportsSetupDialogView: View {
     @State private var showWatchNotForegroundAlert = false
     /// 首局双打开赛站位确认：在当前 Setup 页弹出，保持当前方向，取消不建赛不触发联动。
     @State private var pendingOpeningCourt: PendingSetupOpeningCourt?
+    /// 已确认、等待站位 fullScreenCover 完全退场后再开赛的载荷（防竞态与重复提交）。
+    @State private var confirmedOpeningCourt: PendingSetupOpeningCourt?
     @State private var showEightBallRulesHelp = false
 
     // Managers
@@ -269,10 +271,13 @@ struct SportsSetupDialogView: View {
             initializeView()
         }
         .onDisappear(perform: cancelWatchStart)
-        .fullScreenCover(isPresented: Binding(
-            get: { pendingOpeningCourt != nil },
-            set: { if !$0 { pendingOpeningCourt = nil } }
-        )) {
+        .fullScreenCover(
+            isPresented: Binding(
+                get: { pendingOpeningCourt != nil },
+                set: { if !$0 { pendingOpeningCourt = nil } }
+            ),
+            onDismiss: completeConfirmedOpeningCourt
+        ) {
             if let pending = pendingOpeningCourt, let sport = setupOpeningCourtSport {
                 BadmintonOpeningCourtDialog(
                     sport: sport,
@@ -536,7 +541,7 @@ struct SportsSetupDialogView: View {
     }
 
     private func requestStart(startOnWatch: Bool) {
-        guard !isStartBlocked, !isSendingSetupToWatch, pendingOpeningCourt == nil else { return }
+        guard !isStartBlocked, !isSendingSetupToWatch, pendingOpeningCourt == nil, confirmedOpeningCourt == nil else { return }
         if requiresSetupOpeningCourt {
             guard validateBeforeOpeningCourt() else { return }
             focusedSetupFieldID = nil
@@ -552,9 +557,15 @@ struct SportsSetupDialogView: View {
     }
 
     private func finishOpeningCourt() {
-        guard let pending = pendingOpeningCourt else { return }
+        guard let pending = pendingOpeningCourt, confirmedOpeningCourt == nil else { return }
+        confirmedOpeningCourt = pending
         pendingOpeningCourt = nil
-        Task { await confirmSetup(startOnWatch: pending.startOnWatch, openingCourt: pending.court) }
+    }
+
+    private func completeConfirmedOpeningCourt() {
+        guard let confirmed = confirmedOpeningCourt else { return }
+        confirmedOpeningCourt = nil
+        Task { await confirmSetup(startOnWatch: confirmed.startOnWatch, openingCourt: confirmed.court) }
     }
 
     private func startButton(startOnWatch: Bool) -> some View {

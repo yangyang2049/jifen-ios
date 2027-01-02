@@ -76,13 +76,15 @@ final class ZhHantSmokeUITests: XCTestCase {
 
         let picker = app.segmentedControls["singles_doubles_picker"]
         XCTAssertTrue(picker.waitForExistence(timeout: 5))
-        dismissServePopupIfNeeded(in: app)
+        XCTAssertFalse(app.switches["setup_announce_server_toggle"].exists)
         picker.buttons.element(boundBy: 0).tap()
         XCTAssertEqual(picker.value as? String, "單打")
         // A previous 21-point game must not change this 10–0 badge scenario.
+        XCTAssertFalse(app.switches["setup_announce_server_toggle"].exists)
         let eleven = app.buttons["11"].firstMatch
         XCTAssertTrue(eleven.wait(for: \.isHittable, toEqual: true, timeout: 4))
         eleven.tap()
+        XCTAssertTrue(eleven.isSelected)
         let start = app.buttons["sports_setup_start"]
         XCTAssertTrue(start.waitForExistence(timeout: 4), "Setup start button not found")
         start.tap()

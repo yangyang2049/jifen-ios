@@ -9,13 +9,12 @@ struct MahjongScoreboardView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var session: MahjongSessionState
-    @State private var style: MultiScoreboardStyle
+    private let style: MultiScoreboardStyle
     @State private var draft: MahjongFormDraft
     @State private var showSheet = false
     @State private var showLedger = false
     @State private var fromDraw = false
     @State private var showMenu = false
-    @State private var showStylePicker = false
     @State private var showCasting = false
     @State private var showInstructions = false
     @State private var showMatchEndDialog = false
@@ -41,7 +40,7 @@ struct MahjongScoreboardView: View {
         self.onClose = onClose
         let initialSession = createMahjongSession(initialSetup)
         _session = State(initialValue: initialSession)
-        _style = State(initialValue: MultiScoreboardStyle.fromMahjongColor(initialSetup.tableOptions.color))
+        style = MultiScoreboardStyle.fromMahjongColor(initialSetup.tableOptions.color)
         _draft = State(initialValue: createMahjongForm(action: .selfDraw, session: initialSession))
     }
 
@@ -55,7 +54,7 @@ struct MahjongScoreboardView: View {
         self.startsRestored = true
         self.onClose = onClose
         _session = State(initialValue: restoredSession)
-        _style = State(initialValue: MultiScoreboardStyle.fromMahjongColor(restoredSession.setup.tableOptions.color))
+        style = MultiScoreboardStyle.fromMahjongColor(restoredSession.setup.tableOptions.color)
         _draft = State(initialValue: createMahjongForm(action: .selfDraw, session: restoredSession))
         _recordID = State(initialValue: restoredRecordID)
         _gameStartTime = State(initialValue: restoredStartTime)
@@ -150,16 +149,6 @@ struct MahjongScoreboardView: View {
         .statusBarHidden()
         .keepsScreenAwake(PreferencesManager.shared.keepScoreboardScreenOn)
         .cloudSyncSharingEntryOverlay(respectsSafeArea: true)
-        .sheet(isPresented: $showStylePicker) {
-            MultiScoreboardStylePicker(style: $style, previewLayout: .mahjongFourSeat)
-        }
-        .onChange(of: style) { _, newStyle in
-            let color = newStyle.mahjongColorString
-            session.setup.tableOptions.color = color
-            MahjongSetupMemory.updateColor(color, for: session.setup.ruleset)
-            persistDraft()
-            publishDisplay()
-        }
         .sheet(isPresented: $showCasting) {
             CastConnectionView()
         }
@@ -358,12 +347,6 @@ struct MahjongScoreboardView: View {
                 icon: "camera"
             ),
             ScoreboardMenuItem(
-                title: NSLocalizedString("multi_score_style", value: "样式", comment: ""),
-                action: "style",
-                group: .tools,
-                icon: "paintpalette"
-            ),
-            ScoreboardMenuItem(
                 title: NSLocalizedString("mahjong_instructions", value: "操作说明", comment: ""),
                 action: "instructions",
                 group: .tools,
@@ -403,8 +386,6 @@ struct MahjongScoreboardView: View {
                     hideChrome = false
                 }
             }
-        case "style":
-            showStylePicker = true
         case "instructions":
             showInstructions = true
         default:

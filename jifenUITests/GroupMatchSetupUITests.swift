@@ -172,6 +172,36 @@ final class GroupMatchSetupUITests: XCTestCase {
         XCTAssertEqual(point.label, "1")
     }
 
+    func testActivityDoublesOpeningCourtConfirmEntersLiveScoring() {
+        let app = launch(sport: "badminton", singles: false, extra: ["-UITestActivityWrites"])
+        defer { app.terminate() }
+        openActivity(app)
+        let quick = app.buttons["group_activity_quick_start"]
+        XCTAssertTrue(quick.waitForExistence(timeout: 5))
+        quick.tap()
+        let submit = app.buttons["group_match_submit"]
+        XCTAssertTrue(submit.waitForExistence(timeout: 8))
+        submit.tap()
+        let confirm = app.buttons["badminton_opening_confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 8), app.debugDescription)
+        let cancel = app.buttons["badminton_opening_back"]
+        XCTAssertTrue(cancel.exists)
+        cancel.tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(submit.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["scoreboard_menu_button"].exists)
+
+        submit.tap()
+        XCTAssertTrue(confirm.waitForExistence(timeout: 8))
+        confirm.tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["scoreboard_menu_button"].waitForExistence(timeout: 12), app.debugDescription)
+        let point = app.descendants(matching: .any)["rally_doubles_score_left"].firstMatch
+        XCTAssertTrue(point.waitForExistence(timeout: 5))
+        point.tap()
+        XCTAssertTrue(point.wait(for: \.label, toEqual: "1", timeout: 4))
+    }
+
     func testSecondActivityMatchStartsFromSessionDetail() {
         let app = launch(sport: "badminton", singles: true, extra: ["-UITestActivityWrites"])
         openActivity(app)

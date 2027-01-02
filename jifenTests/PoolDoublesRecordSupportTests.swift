@@ -702,8 +702,12 @@ final class PoolDoublesRecordSupportTests: XCTestCase {
     }
 
     func testSinglesRaceShotSetupRoutingPersistenceAndProjection() throws {
+        let suite = "eight-race-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = PreferencesManager(defaults: defaults)
         var draft = SportsSetupDraft()
-        draft.initialize(gameType: .eightBall, initialSetup: nil, initialMaxSets: 5, initialPointsPerSet: nil, initialTieBreakPoints: nil)
+        draft.initialize(gameType: .eightBall, initialSetup: nil, initialMaxSets: 5, initialPointsPerSet: nil, initialTieBreakPoints: nil, preferences: preferences)
         draft.setBilliardsMode("race")
         draft.team1Name = "Alice"
         draft.team2Name = "Bob"

@@ -10,38 +10,96 @@ enum NineBallShotAccess {
     private static var defaults: UserDefaults {
         UserDefaults(suiteName: "nine_ball_local") ?? .standard
     }
-    static func remaining() -> Int {
-        if defaults.object(forKey: "remaining") != nil { return min(3, max(0, defaults.integer(forKey: "remaining"))) }
+    static func remaining(in defaults: UserDefaults? = nil) -> Int {
+        let store = defaults ?? Self.defaults
+        if store.object(forKey: "remaining") != nil { return min(3, max(0, store.integer(forKey: "remaining"))) }
         return 3
     }
     static var hasUsedTracking: Bool { defaults.bool(forKey: "used") }
-    static func lastSize() -> Int {
-        let size = defaults.integer(forKey: "size")
+    static func lastSize(in defaults: UserDefaults? = nil) -> Int {
+        let store = defaults ?? Self.defaults
+        let size = store.integer(forKey: "size")
         return [4, 6, 9].contains(size) ? size : 9
     }
-    @MainActor static func initial(preset: Int?) -> Int? {
-        if !SessionStore.shared.isVIP && remaining() == 0 { return nil }
-        if let preset { return preset }
-        return defaults.bool(forKey: "enabled") ? lastSize() : nil
-    }
-    /// 校验并返回归一化后的逐杆球数，不扣减免费次数；用于握手/开局前预检。
-    @MainActor static func resolve(requested: Int?) -> Int? {
+    /// 按真实会员状态与剩余试次校验逐杆球数（仅校验，不扣减次数）。
+    static func validatedSize(
+        requested: Int?,
+        allowsShotTracking: Bool,
+        isVIP: Bool,
+        remaining: Int
+    ) -> Int? {
+        guard allowsShotTracking else { return nil }
         let size = requested.flatMap { [4, 6, 9].contains($0) ? $0 : nil }
-        if size != nil, !SessionStore.shared.isVIP, remaining() == 0 { return nil }
+        if size != nil, !isVIP, remaining <= 0 { return nil }
         return size
     }
+    /// 按真实权益修正配置中的 `shotBallCount`，保留指定球、叠分等其余规则不变。
+    static func reconciled(
+        _ config: NineBallChaseConfig,
+        allowsShotTracking: Bool,
+        isVIP: Bool,
+        remaining: Int
+    ) -> NineBallChaseConfig {
+        var next = config
+        next.shotBallCount = validatedSize(
+            requested: config.shotBallCount,
+            allowsShotTracking: allowsShotTracking,
+            isVIP: isVIP,
+            remaining: remaining
+        )
+        return next
+    }
+    @MainActor static func initial(
+        preset: Int?,
+        isVIP: Bool? = nil,
+        in defaults: UserDefaults? = nil
+    ) -> Int? {
+        let vip = isVIP ?? SessionStore.shared.isVIP
+        let store = defaults ?? Self.defaults
+        let left = remaining(in: store)
+        if !vip && left == 0 { return nil }
+        if let preset {
+            return validatedSize(requested: preset, allowsShotTracking: true, isVIP: vip, remaining: left)
+        }
+        return store.bool(forKey: "enabled") ? lastSize(in: store) : nil
+    }
+    /// 校验并返回归一化后的逐杆球数，不扣减免费次数；用于握手/开局前预检。
+    @MainActor static func resolve(
+        requested: Int?,
+        isVIP: Bool? = nil,
+        in defaults: UserDefaults? = nil
+    ) -> Int? {
+        let vip = isVIP ?? SessionStore.shared.isVIP
+        return validatedSize(
+            requested: requested,
+            allowsShotTracking: true,
+            isVIP: vip,
+            remaining: remaining(in: defaults)
+        )
+    }
     /// 真正开局时再落盘记忆并扣减免费次数，避免手表握手失败/取消时提前消耗额度。
-    @MainActor @discardableResult static func commit(requested: Int?) -> Int? {
+    @MainActor @discardableResult static func commit(
+        requested: Int?,
+        isVIP: Bool? = nil,
+        in defaults: UserDefaults? = nil
+    ) -> Int? {
+        let vip = isVIP ?? SessionStore.shared.isVIP
+        let store = defaults ?? Self.defaults
         let size = requested.flatMap { [4, 6, 9].contains($0) ? $0 : nil }
-        defaults.set(size != nil, forKey: "enabled")
         if let size {
-            if !SessionStore.shared.isVIP {
-                let left = remaining()
-                if left == 0 { return nil }
-                defaults.set(left - 1, forKey: "remaining")
+            if !vip {
+                let left = remaining(in: store)
+                if left == 0 {
+                    store.set(false, forKey: "enabled")
+                    return nil
+                }
+                store.set(left - 1, forKey: "remaining")
             }
-            defaults.set(size, forKey: "size")
-            defaults.set(true, forKey: "used")
+            store.set(true, forKey: "enabled")
+            store.set(size, forKey: "size")
+            store.set(true, forKey: "used")
+        } else {
+            store.set(false, forKey: "enabled")
         }
         return size
     }
@@ -535,14 +593,29 @@ struct NineBallSetupDialogView: View {
             MembershipView()
         }
         .onChange(of: SessionStore.shared.isVIP) { _, vip in
+            let remaining = NineBallShotAccess.remaining()
+            shotTrialRemaining = remaining
+            let personalFolkAllowed = groupSelection == nil && !isRoomSetup
             if vip && showShotTrialUpgrade {
-                folk.shotBallCount = lastShotSize
-            } else if !vip && NineBallShotAccess.remaining() == 0 {
-                folk.shotBallCount = nil
+                if personalFolkAllowed {
+                    folk.shotBallCount = lastShotSize
+                }
+            } else {
+                folk = NineBallShotAccess.reconciled(
+                    folk,
+                    allowsShotTracking: personalFolkAllowed,
+                    isVIP: vip,
+                    remaining: remaining
+                )
             }
+            if classic.shotBallCount != nil { classic.shotBallCount = nil }
+            if tournament.shotBallCount != nil { tournament.shotBallCount = nil }
         }
-        .onAppear { shotTrialRemaining = NineBallShotAccess.remaining() }
-        .onChange(of: family) { _, _ in shotTrialRemaining = NineBallShotAccess.remaining() }
+        .onChange(of: showShotTrialUpgrade) { _, presented in
+            if !presented { syncShotTrackingAccess() }
+        }
+        .onAppear(perform: syncShotTrackingAccess)
+        .onChange(of: family) { _, _ in syncShotTrackingAccess() }
         .sheet(isPresented: Binding(get: { activeNameIndex != nil }, set: { if !$0 { activeNameIndex = nil } })) {
             if let index = activeNameIndex {
                 CommonNameSelectorDialog(nameType: .player,
@@ -1011,6 +1084,23 @@ struct NineBallSetupDialogView: View {
     private func shotSizeTitle(_ size: Int) -> String {
         nineBallText("nine_ball_shot_size_\(size)", "\(size)-ball")
     }
+    private func syncShotTrackingAccess() {
+        let remaining = NineBallShotAccess.remaining()
+        shotTrialRemaining = remaining
+        folk = NineBallShotAccess.reconciled(
+            folk,
+            allowsShotTracking: groupSelection == nil && !isRoomSetup,
+            isVIP: SessionStore.shared.isVIP,
+            remaining: remaining
+        )
+        if classic.shotBallCount != nil { classic.shotBallCount = nil }
+        if tournament.shotBallCount != nil { tournament.shotBallCount = nil }
+        if folk.shotBallCount == nil,
+           error == nineBallText("nine_shot_log_trial_message", "开通会员可继续使用逐杆记录。只记分仍可免费开赛。") {
+            error = ""
+        }
+    }
+
     private func applyInitialSetup() {
         guard !initialized else { return }; initialized = true
         if initialSetup == nil, let memory {
@@ -1022,6 +1112,7 @@ struct NineBallSetupDialogView: View {
         if let setup = initialSetup ?? memory?.read() {
             restore(setup, includeNames: initialSetup != nil)
         }
+        syncShotTrackingAccess()
     }
 
     private var handoffDoubleHelp: String {
@@ -1042,7 +1133,14 @@ struct NineBallSetupDialogView: View {
         family = NineBallSetupFamily.family(forRuleVersion: setup.nineBallRuleVersion, ruleFamily: config.ruleFamily)
         if family == .tournament { config.penaltyRules = nil }
         else if config.penaltyRules == nil { config.penaltyRules = .default }
-        if !allowsShotTracking { config.shotBallCount = nil }
+        let remaining = NineBallShotAccess.remaining()
+        shotTrialRemaining = remaining
+        config = NineBallShotAccess.reconciled(
+            config,
+            allowsShotTracking: allowsShotTracking,
+            isVIP: SessionStore.shared.isVIP,
+            remaining: remaining
+        )
         switch family {
         case .classic:
             classic = config
@@ -1128,7 +1226,7 @@ struct NineBallSetupDialogView: View {
         guard !startOnWatch || isSendingSetupToWatch else { return }
         isSendingSetupToWatch = false
         if allowsShotTracking {
-            _ = NineBallShotAccess.commit(requested: folk.shotBallCount)
+            _ = NineBallShotAccess.commit(requested: shotSize)
             shotTrialRemaining = NineBallShotAccess.remaining()
         }
         onConfirm(result)

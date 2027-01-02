@@ -508,4 +508,76 @@ final class ScoreboardMenuConfirmStateTests: XCTestCase {
         preferences.resetToOfflineReleaseDefaults()
         XCTAssertTrue(PreferencesManager(defaults: defaults).basketballAutoBuzzerEnabled)
     }
+
+    func testMenuVoicePopupDoesNotAutoOpenOnAppearOrPreferenceRestore() {
+        var state = ScoreboardMenuVoicePopupState()
+        // 打开菜单且语音已开时不自动弹出。
+        state.reset()
+        XCTAssertFalse(state.isVisible)
+        XCTAssertFalse(state.pendingUserEnable)
+
+        // 偏好恢复或联动同步把语音置为 true，不得自动弹出。
+        state.handleVoiceEnabledChange(true, hasVoiceOptions: true)
+        XCTAssertFalse(state.isVisible)
+        XCTAssertFalse(state.pendingUserEnable)
+    }
+
+    func testMenuVoicePopupSupportsActiveEnableManualToggleTimeoutAndNonVoiceDismiss() {
+        var state = ScoreboardMenuVoicePopupState()
+
+        // 用户主动点击下拉箭头：打开 -> 关闭 -> 重开。
+        state.toggleManual(hasVoiceOptions: true)
+        XCTAssertTrue(state.isVisible)
+        state.toggleManual(hasVoiceOptions: true)
+        XCTAssertFalse(state.isVisible)
+        state.toggleManual(hasVoiceOptions: true)
+        XCTAssertTrue(state.isVisible)
+
+        // 点击非语音菜单项（如撤销/重置）时收起浮层并清挂起标记。
+        state.handleNonVoiceActionTap()
+        XCTAssertFalse(state.isVisible)
+        XCTAssertFalse(state.pendingUserEnable)
+
+        // 用户主动把语音从关切到开：挂起令牌到位后收到 enabled=true 才弹出。
+        let token = state.handleVoiceActionTap(currentlyEnabled: false)
+        XCTAssertNotNil(token)
+        XCTAssertTrue(state.pendingUserEnable)
+        XCTAssertFalse(state.isVisible)
+        state.handleVoiceEnabledChange(true, hasVoiceOptions: true)
+        XCTAssertTrue(state.isVisible)
+        XCTAssertFalse(state.pendingUserEnable)
+
+        // 关闭语音立即收起。
+        XCTAssertNil(state.handleVoiceActionTap(currentlyEnabled: true))
+        XCTAssertFalse(state.isVisible)
+        state.handleVoiceEnabledChange(false, hasVoiceOptions: false)
+        XCTAssertFalse(state.isVisible)
+
+        // 主动开启被拦截（未切换为 true）且超时后，后续偏好恢复不得误弹。
+        let failedToken = state.handleVoiceActionTap(currentlyEnabled: false)
+        XCTAssertNotNil(failedToken)
+        if let failedToken {
+            state.expirePendingUserEnable(token: failedToken)
+        }
+        XCTAssertFalse(state.pendingUserEnable)
+        state.handleVoiceEnabledChange(true, hasVoiceOptions: true)
+        XCTAssertFalse(state.isVisible)
+
+        // 过期令牌不得误清更新一次的用户点击。
+        let firstToken = state.handleVoiceActionTap(currentlyEnabled: false)
+        let secondToken = state.handleVoiceActionTap(currentlyEnabled: false)
+        XCTAssertNotEqual(firstToken, secondToken)
+        if let firstToken {
+            state.expirePendingUserEnable(token: firstToken)
+        }
+        XCTAssertTrue(state.pendingUserEnable)
+        state.handleVoiceEnabledChange(true, hasVoiceOptions: true)
+        XCTAssertTrue(state.isVisible)
+
+        // 无可用选项时手动点击也不弹出。
+        state.dismiss()
+        XCTAssertFalse(state.isVisible)
+        state.toggleManual(hasVoiceOptions: false)
+        XCTAssertFalse(state.isVisible)
+    }
 }

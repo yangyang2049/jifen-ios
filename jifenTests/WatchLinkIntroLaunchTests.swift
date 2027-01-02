@@ -100,10 +100,12 @@ final class WatchLinkIntroArtworkTests: XCTestCase {
             throw XCTSkip("版本 \(version ?? "nil") 不展示手表启动介绍")
         }
 
-        let catalog = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("jifen/Assets.xcassets")
+        let catalog = try LocalizationTestSupport.requireHostPath(
+            URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("jifen/Assets.xcassets")
+        )
         let prefix = WatchLinkIntroPresentation.artworkNamePrefix
         for locale in ["en", "zh-Hans", "zh-Hant"] {
             let name = "\(prefix)\(locale)"

@@ -2122,28 +2122,29 @@ final class FullAppScreenshotUITests: XCTestCase {
         XCTAssertGreaterThan(entry.frame.midY, adjust.frame.maxY)
         snap("multi_style_entry_below_existing_adjust")
         entry.tap()
-        let modes = app.segmentedControls["multi_score_style_modes"]
-        XCTAssertTrue(modes.waitForExistence(timeout: 4))
-        modes.buttons["纯色"].tap()
+        XCTAssertFalse(app.segmentedControls["multi_score_style_modes"].exists)
+        let colorful = app.buttons["multi_score_style_color_colorful"]
+        XCTAssertTrue(colorful.waitForExistence(timeout: 4) && colorful.isHittable)
         let paper = app.buttons["multi_score_style_color_paper"]
         XCTAssertTrue(paper.waitForExistence(timeout: 4) && paper.isHittable)
         paper.tap()
         XCTAssertTrue(paper.isSelected)
         snap("multi_style_solid_palette_paper")
-        modes.buttons["彩色"].tap()
-        XCTAssertFalse(app.buttons["multi_score_style_color_paper"].exists)
+        colorful.tap()
+        XCTAssertTrue(colorful.isSelected)
+        XCTAssertFalse(paper.isSelected)
         snap("multi_style_colorful_preview")
-        modes.buttons["纯色"].tap()
-        XCTAssertTrue(app.buttons["multi_score_style_color_paper"].isSelected)
+        paper.tap()
+        XCTAssertTrue(paper.isSelected)
         app.buttons["multi_score_style_done"].tap()
         XCTAssertTrue(entry.waitForExistence(timeout: 4) && entry.isHittable)
-        XCTAssertTrue(entry.label.contains("纯色"))
+        XCTAssertTrue(entry.label.contains("纸白"))
         XCTAssertTrue(tapStart())
         XCTAssertTrue(waitForPriorityScoreboard())
         snap("multi_style_paper_scoreboard")
         // Relaunch through the real setup flow to prove the selection was saved.
         XCTAssertTrue(openPriorityScoreboardSetup(id: "multiScoreboard", label: "多人计分"))
-        XCTAssertTrue(app.buttons["setup_multi_style"].label.contains("纯色"))
+        XCTAssertTrue(app.buttons["setup_multi_style"].label.contains("纸白"))
         app.buttons["setup_multi_style"].tap()
         XCTAssertTrue(app.buttons["multi_score_style_color_paper"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.buttons["multi_score_style_color_paper"].isSelected)
@@ -2382,12 +2383,10 @@ final class FullAppScreenshotUITests: XCTestCase {
         let entry = app.buttons["setup_multi_style"]
         let originalLabel = entry.label
         entry.tap()
-        let modes = app.segmentedControls["multi_score_style_modes"]
-        XCTAssertTrue(modes.waitForExistence(timeout: 4))
-        modes.buttons["multi_score_style_mode_solid"].tap()
+        XCTAssertFalse(app.segmentedControls["multi_score_style_modes"].exists)
         let colors = ["ink", "graphite", "paper", "mist", "forest", "jade", "navy", "lake", "violet", "rose", "clay", "olive"]
-        let originalColor = colors.first { app.buttons["multi_score_style_color_\($0)"].isSelected }
-        XCTAssertNotNil(originalColor)
+        let originalSwatch = (["colorful"] + colors).first { app.buttons["multi_score_style_color_\($0)"].isSelected }
+        XCTAssertNotNil(originalSwatch)
         let doneY = app.buttons["multi_score_style_done"].frame.midY
         for color in colors {
             let button = app.buttons["multi_score_style_color_\(color)"]
@@ -2403,15 +2402,14 @@ final class FullAppScreenshotUITests: XCTestCase {
         openStyleAuditSetup(locale: UITestLocale.zhHans)
         XCTAssertEqual(app.buttons["setup_multi_style"].label, originalLabel, "Cancel must discard the style draft")
         app.buttons["setup_multi_style"].tap()
-        app.segmentedControls["multi_score_style_modes"].buttons["multi_score_style_mode_solid"].tap()
-        XCTAssertTrue(app.buttons["multi_score_style_color_\(originalColor!)"].isSelected)
+        XCTAssertTrue(app.buttons["multi_score_style_color_\(originalSwatch!)"].isSelected)
     }
 
     @objc func testMultiScoreStyleLocalizedPanels() {
         continueAfterFailure = false
         defer { app?.terminate() }
         let cases: [(UITestLocale.Configuration, String, String)] = [
-            (UITestLocale.en, "Scoreboard style", "Paper white"),
+            (UITestLocale.en, "Scoreboard Style", "Paper white"),
             (UITestLocale.de, "Anzeigestil", "Papierweiß"),
             (UITestLocale.zhHant, "計分板樣式", "紙白"),
             (UITestLocale.ja, "スコアボードの配色", "紙の白"),
@@ -2423,9 +2421,8 @@ final class FullAppScreenshotUITests: XCTestCase {
             XCTAssertTrue(entry.label.contains(title), locale.language)
             snap("style_locale_\(locale.language)_entry", settle: 0.2)
             entry.tap()
-            let modes = app.segmentedControls["multi_score_style_modes"]
-            XCTAssertTrue(modes.waitForExistence(timeout: 4))
-            modes.buttons["multi_score_style_mode_solid"].tap()
+            let colorful = app.buttons["multi_score_style_color_colorful"]
+            XCTAssertTrue(colorful.waitForExistence(timeout: 4) && colorful.isHittable)
             let paper = app.buttons["multi_score_style_color_paper"]
             XCTAssertTrue(paper.waitForExistence(timeout: 4) && paper.isHittable)
             XCTAssertEqual(paper.label, paperName)
@@ -2433,6 +2430,11 @@ final class FullAppScreenshotUITests: XCTestCase {
             XCTAssertTrue(paper.isSelected)
             for color in ["ink", "graphite", "paper", "mist", "forest", "jade", "navy", "lake", "violet", "rose", "clay", "olive"] {
                 let button = app.buttons["multi_score_style_color_\(color)"]
+                let doneTop = app.buttons["multi_score_style_done"].frame.minY
+                if button.frame.maxY > doneTop {
+                    let start = button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                    start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -120)))
+                }
                 XCTAssertTrue(button.isHittable, "\(locale.language)/\(color)")
                 XCTAssertFalse(button.label.contains("multi_score_color_"))
                 XCTAssertLessThanOrEqual(button.frame.maxY, app.buttons["multi_score_style_done"].frame.minY)

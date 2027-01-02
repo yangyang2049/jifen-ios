@@ -376,13 +376,6 @@ struct BasketballTeamPanel: View {
                     Circle()
                         .fill(isSignalPlaying ? Theme.Basketball.signalActive : Theme.Chrome.control)
                 )
-                .overlay(
-                    Circle()
-                        .strokeBorder(
-                            isSignalPlaying ? Theme.Basketball.signalBorder : Color.white.opacity(0.18),
-                            lineWidth: isSignalPlaying ? 1.5 : 1
-                        )
-                )
                 .scaleEffect(isSignalPlaying && !reduceMotion ? 1.06 : 1.0)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: isSignalPlaying)
                 .contentShape(Circle())

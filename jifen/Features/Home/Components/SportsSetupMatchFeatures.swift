@@ -182,12 +182,7 @@ struct SportsSetupMatchFeaturesSection: View {
             }
             .onChange(of: draft.voiceAnnouncement) { _, enabled in
                 guard gameType == .pingpong else { return }
-                showServePopup = enabled
-            }
-            .onAppear {
-                if gameType == .pingpong && draft.voiceAnnouncement {
-                    showServePopup = true
-                }
+                if !enabled { showServePopup = false }
             }
         }
     }
@@ -262,8 +257,15 @@ struct SportsSetupMatchFeaturesSection: View {
         case .autoChangeSides: draft.autoChangeSides.toggle()
         case .showMatchTime: draft.showMatchTime.toggle()
         case .voiceAnnouncement:
-            if draft.voiceAnnouncement { draft.voiceAnnouncement = false }
-            else { draft.voiceAnnouncement = ScoreVoiceAnnouncer.shared.prepareToEnable() }
+            if draft.voiceAnnouncement {
+                draft.voiceAnnouncement = false
+            } else {
+                let enabled = ScoreVoiceAnnouncer.shared.prepareToEnable()
+                draft.voiceAnnouncement = enabled
+                if gameType == .pingpong && enabled {
+                    showServePopup = true
+                }
+            }
         }
     }
 }

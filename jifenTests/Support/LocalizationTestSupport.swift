@@ -1,4 +1,5 @@
 import Foundation
+import XCTest
 
 /// Shared plumbing for every localization that has been promoted into the app.
 /// (LocalizationIntegrityTests, ScoreboardRecordV4Tests, …).
@@ -13,6 +14,25 @@ enum LocalizationTestSupport {
             .deletingLastPathComponent()   // Support
             .deletingLastPathComponent()   // jifenTests
             .deletingLastPathComponent()   // repo root
+    }
+
+    @discardableResult
+    static func requireHostPath(_ url: URL, file: StaticString = #filePath, line: UInt = #line) throws -> URL {
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            throw XCTSkip("Host repository path is unavailable on device: \(url.lastPathComponent)", file: file, line: line)
+        }
+        return url
+    }
+
+    @discardableResult
+    static func requireRepositoryRoot(file: StaticString = #filePath, line: UInt = #line) throws -> URL {
+        _ = try requireHostPath(repositoryRoot.appendingPathComponent("jifen/Resources"), file: file, line: line)
+        return repositoryRoot
+    }
+
+    static func requirePromotedLocales(file: StaticString = #filePath, line: UInt = #line) throws -> [String] {
+        _ = try requireRepositoryRoot(file: file, line: line)
+        return promotedLocales
     }
 
     static var promotedLocales: [String] {
@@ -54,7 +74,8 @@ enum LocalizationTestSupport {
     }
 
     static func propertyList(relativePath: String) throws -> [String: Any] {
-        let data = try Data(contentsOf: repositoryRoot.appendingPathComponent(relativePath))
+        let url = try requireHostPath(repositoryRoot.appendingPathComponent(relativePath))
+        let data = try Data(contentsOf: url)
         return try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] ?? [:]
     }
 
@@ -64,8 +85,9 @@ enum LocalizationTestSupport {
     static let simplifiedOnlyCharacters: Set<Character> = Set("万与专业丢两个临为举么义买于云仅从仪们优会传伤体余侧储儿兑关内册写农决况净准减凭击刘则刚创删别办务动势区医协单占历参双发变号后吗启员响团围国图场坏块声处备复头实审宽对将尝尽属币帅带干并广庄庆应开异弃张弹强当录态总戏战户执扩扫扰抛抢报择损换据掷掼摄摇数斗断无旧时昵显暂术机权条来标样检横气没浅测游滚满滩点状独环现电疗盖盘码确离种积称稳竖笔筛简篮类纠红约级线练组细终经绑结给络绝统继绩绪续维绿编网罚胜节范荐获蓝补见观规视览触计订认让训议记许论设访证评识试话该详语误说请诺读调谢负责败账购费资赖赛赢趋转轮软轻载辅辑输边达迁过运这进违连迟适选邮采里钟钥钮铅链销锁错键镜长闭问间阅队际随隐静页顶项须预领频颗题颜额风飞馆馈骂验骚骤鸣鸿麦黄")
 
     static func entries(relativePath: String) throws -> [Entry] {
+        let url = try requireHostPath(repositoryRoot.appendingPathComponent(relativePath))
         let content = try String(
-            contentsOf: repositoryRoot.appendingPathComponent(relativePath),
+            contentsOf: url,
             encoding: .utf8
         )
         let pattern = #"(?m)^\s*\"((?:\\.|[^\"])*)\"\s*=\s*\"((?:\\.|[^\"])*)\"\s*;"#

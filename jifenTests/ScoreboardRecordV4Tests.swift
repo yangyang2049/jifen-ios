@@ -2408,6 +2408,7 @@ final class ScoreboardRecordV4Tests: XCTestCase {
     }
 
     func testCompletedMatchChineseResourcesUsePlayAnotherMatchWording() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let expected: [String: String] = [
             "en": "Play Again",
             "zh-Hans": "再来一场",

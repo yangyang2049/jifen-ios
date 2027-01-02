@@ -23,6 +23,7 @@ final class OpenSourceLicensesTests: XCTestCase {
     ]
 
     func testCatalogLoadsEveryLicenseTextInSourceOrder() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let entries = LicenseCatalog.loadFromSource(repositoryRoot: repositoryRoot)
         XCTAssertFalse(entries.isEmpty, "licenses 目录为空，关于页会是一张白页")
         XCTAssertEqual(
@@ -66,6 +67,7 @@ final class OpenSourceLicensesTests: XCTestCase {
     }
 
     func testEveryBundledFontHasALicenseText() throws {
+        _ = try LocalizationTestSupport.requireRepositoryRoot()
         let fonts = try FileManager.default
             .contentsOfDirectory(at: resourcesDirectory, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension.lowercased() == "ttf" || $0.pathExtension.lowercased() == "otf" }
@@ -88,7 +90,9 @@ final class OpenSourceLicensesTests: XCTestCase {
     }
 
     func testEveryScoreboardBackgroundHasACreditEntry() throws {
-        let assets = repositoryRoot.appendingPathComponent("jifen/Assets.xcassets")
+        let assets = try LocalizationTestSupport.requireHostPath(
+            repositoryRoot.appendingPathComponent("jifen/Assets.xcassets")
+        )
         let backgrounds = try FileManager.default
             .contentsOfDirectory(at: assets, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.hasPrefix("scoreboard_event_background") }
@@ -109,7 +113,7 @@ final class OpenSourceLicensesTests: XCTestCase {
     }
 
     func testLicenseKeysExistInEveryPromotedLocale() throws {
-        for locale in LocalizationTestSupport.promotedLocales {
+        for locale in try LocalizationTestSupport.requirePromotedLocales() {
             let values = try LocalizationTestSupport.valuesByKey(
                 relativePath: LocalizationTestSupport.localizablePaths[locale]!
             )

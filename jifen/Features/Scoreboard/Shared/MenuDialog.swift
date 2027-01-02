@@ -304,6 +304,74 @@ func balancedMenuRows<T>(_ items: [T], wide: Bool = false) -> [[T]] {
     }
 }
 
+/// 计分板菜单内语音选项浮层的状态机：
+/// - 打开菜单或偏好/联动恢复 `voiceAnnouncementEnabled = true` 时不自动弹出，保证撤销等主菜单项首点即达。
+/// - 仅用户主动在菜单中将语音从关切到开，或点击下拉箭头时打开；再次点击箭头、关闭语音、点其他菜单项或离开菜单时收起。
+struct ScoreboardMenuVoicePopupState: Equatable {
+    private(set) var isVisible = false
+    private(set) var pendingUserEnable = false
+    private(set) var pendingEnableToken: UInt64 = 0
+
+    mutating func reset() {
+        isVisible = false
+        pendingUserEnable = false
+    }
+
+    /// 用户点击主语音开关卡片；从关切开时返回本次挂起令牌供超时清理使用。
+    @discardableResult
+    mutating func handleVoiceActionTap(currentlyEnabled: Bool) -> UInt64? {
+        if currentlyEnabled {
+            pendingUserEnable = false
+            isVisible = false
+            return nil
+        }
+        pendingUserEnable = true
+        pendingEnableToken &+= 1
+        return pendingEnableToken
+    }
+
+    /// 用户点击非语音菜单项时取消未兑现的开启挂起并收起浮层。
+    mutating func handleNonVoiceActionTap() {
+        pendingUserEnable = false
+        isVisible = false
+    }
+
+    /// 挂起开启请求超时（例如 `prepareToEnable()` 未放行），防止后续偏好/联动恢复误弹。
+    mutating func expirePendingUserEnable(token: UInt64) {
+        guard pendingUserEnable, pendingEnableToken == token else { return }
+        pendingUserEnable = false
+    }
+
+    /// `voiceAnnouncementEnabled` 变更回调：仅响应用户主动开启，忽略偏好恢复与联动同步。
+    mutating func handleVoiceEnabledChange(_ enabled: Bool, hasVoiceOptions: Bool) {
+        if !enabled {
+            pendingUserEnable = false
+            isVisible = false
+            return
+        }
+        let shouldReveal = pendingUserEnable && hasVoiceOptions
+        pendingUserEnable = false
+        if shouldReveal {
+            isVisible = true
+        }
+    }
+
+    /// 用户主动点击语音卡下拉箭头：打开 / 重开 / 关闭。
+    mutating func toggleManual(hasVoiceOptions: Bool) {
+        pendingUserEnable = false
+        if isVisible {
+            isVisible = false
+        } else if hasVoiceOptions {
+            isVisible = true
+        }
+    }
+
+    mutating func dismiss() {
+        pendingUserEnable = false
+        isVisible = false
+    }
+}
+
 struct MenuDialog: View {
     @Environment(\.scoreboardInvitationRequested) private var invitationRequested
 
@@ -321,8 +389,11 @@ struct MenuDialog: View {
     var voiceAnnouncementEnabled: Bool = false
     @AppStorage("pingpongAnnounceServer") private var announceServer = true
     @AppStorage("voiceAnnouncementLanguage") private var voiceLanguagePref = "auto"
-    @State private var showServePopup = false
+    @State private var voicePopupState = ScoreboardMenuVoicePopupState()
+    @State private var voiceEnableTimeoutTask: Task<Void, Never>?
     @State private var showEndSharingConfirm = false
+
+    private static let pendingVoiceEnableTimeoutNanoseconds: UInt64 = 500_000_000
 
     /// "zh-CN"/"en-US" 当前生效值:显式偏好优先,未手动选择时跟随 App 语言。
     private var selectedLanguageCode: String {
@@ -341,13 +412,17 @@ struct MenuDialog: View {
         analyticsGameType == .pingpong && resolvedItems.contains { $0.action == "voiceAnnouncement" }
     }
 
-    private var hasVoiceOptions: Bool {
+    private func canPresentVoiceOptions(voiceEnabled: Bool) -> Bool {
         SportsVoiceOptionsPolicy.canPresent(
             isVoiceControl: resolvedItems.contains { $0.action == "voiceAnnouncement" },
-            isVoiceEnabled: voiceAnnouncementEnabled,
+            isVoiceEnabled: voiceEnabled,
             hasServeOption: hasServeOption,
             appLanguage: SportsVoiceSupport.localization
         )
+    }
+
+    private var hasVoiceOptions: Bool {
+        canPresentVoiceOptions(voiceEnabled: voiceAnnouncementEnabled)
     }
 
     private var servePopupWidth: CGFloat { min(280, dialogWidth - 32) }
@@ -357,9 +432,19 @@ struct MenuDialog: View {
         return min(limit, max(-limit, voiceAnchorOffset))
     }
 
-    private func revealServePopup() {
-        guard hasVoiceOptions else { return }
-        showServePopup = true
+    private func cancelPendingVoiceEnableTimeout() {
+        voiceEnableTimeoutTask?.cancel()
+        voiceEnableTimeoutTask = nil
+    }
+
+    private func schedulePendingVoiceEnableTimeout(token: UInt64) {
+        cancelPendingVoiceEnableTimeout()
+        voiceEnableTimeoutTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: Self.pendingVoiceEnableTimeoutNanoseconds)
+            guard !Task.isCancelled else { return }
+            voicePopupState.expirePendingUserEnable(token: token)
+            voiceEnableTimeoutTask = nil
+        }
     }
 
     // Keep the operation menu opaque over the saturated score panels. A single
@@ -508,7 +593,8 @@ struct MenuDialog: View {
             // 与 GameOverDialog 对齐：固定深色面板一律锁定 dark 环境。
             .environment(\.colorScheme, .dark)
             .onAppear {
-                revealServePopup()
+                cancelPendingVoiceEnableTimeout()
+                voicePopupState.reset()
                 var parameters: AnalyticsParameters = [.actionName: .string("menu_open")]
                 if let analyticsGameType {
                     parameters[.gameType] = .string(analyticsGameType.analyticsIdentifier)
@@ -516,9 +602,16 @@ struct MenuDialog: View {
                 AppAnalytics.track(.scoreboardAction, parameters: parameters)
             }
             .onChange(of: voiceAnnouncementEnabled) { _, enabled in
-                if enabled { revealServePopup() } else { showServePopup = false }
+                cancelPendingVoiceEnableTimeout()
+                voicePopupState.handleVoiceEnabledChange(
+                    enabled,
+                    hasVoiceOptions: canPresentVoiceOptions(voiceEnabled: enabled)
+                )
             }
-            .onDisappear { showServePopup = false }
+            .onDisappear {
+                cancelPendingVoiceEnableTimeout()
+                voicePopupState.reset()
+            }
             .alert(
                 NSLocalizedString("sync_end_confirm_title", value: "结束同步？", comment: ""),
                 isPresented: $showEndSharingConfirm
@@ -571,7 +664,8 @@ struct MenuDialog: View {
                         .overlay {
                             if item.action == "voiceAnnouncement", hasVoiceOptions {
                                 Button {
-                                    if showServePopup { showServePopup = false } else { revealServePopup() }
+                                    cancelPendingVoiceEnableTimeout()
+                                    voicePopupState.toggleManual(hasVoiceOptions: hasVoiceOptions)
                                 } label: {
                                     Image(systemName: "chevron.down")
                                         .font(.system(size: 11, weight: .semibold))
@@ -599,7 +693,7 @@ struct MenuDialog: View {
             sectionDivider.frame(height: 1).allowsHitTesting(false)
         }
         .overlay(alignment: .top) {
-            if showServePopup, hasVoiceOptions {
+            if voicePopupState.isVisible, hasVoiceOptions {
                 VStack(spacing: 0) {
                     Image(systemName: "triangle.fill")
                         .font(.system(size: 14))
@@ -655,7 +749,13 @@ struct MenuDialog: View {
                         }
                     }
                     // 仅外框裁圆角，内部分区用直线分隔，说明底色贴合面板下沿。
-                    .background(cardBackground)
+                    // 在背景层吸收空白与说明区点击，既防穿透到底层菜单卡片（如撤销/重置），又不与前景 Toggle/Button 争手势。
+                    .background {
+                        RoundedRectangle(cornerRadius: 14)
+                            .fill(cardBackground)
+                            .contentShape(RoundedRectangle(cornerRadius: 14))
+                            .onTapGesture { }
+                    }
                     .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
                 .frame(width: servePopupWidth)
@@ -741,6 +841,16 @@ struct MenuDialog: View {
     private func menuCard(item: ScoreboardMenuItem, size: ScoreboardMenuCardSize, stripItem: Bool) -> some View {
         Button {
             guard item.enabled else { return }
+            if item.action == "voiceAnnouncement" {
+                if let token = voicePopupState.handleVoiceActionTap(currentlyEnabled: voiceAnnouncementEnabled) {
+                    schedulePendingVoiceEnableTimeout(token: token)
+                } else {
+                    cancelPendingVoiceEnableTimeout()
+                }
+            } else {
+                cancelPendingVoiceEnableTimeout()
+                voicePopupState.handleNonVoiceActionTap()
+            }
             trackMenuAction(item)
             if item.action == ScoreboardMenuActionID.coScoreInvite.rawValue, let invitationRequested {
                 onClose()

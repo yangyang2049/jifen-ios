@@ -457,7 +457,7 @@ struct NineBallChaseScoreboardView: View {
                         horizontalSafeInset: horizontalSafeInset,
                         portraitLayout: portraitLayout,
                         openingPending: showOpeningBreakerDialog || showBreakerPicker || showBreakerIntro,
-                        portraitNavigation: cornerNavigation(blackBar: portraitLayout && (state.playerCount == 4 || proxy.size.width < 620)),
+                        portraitNavigation: cornerNavigation(blackBar: portraitLayout && (state.playerCount >= 3 || proxy.size.width < 620)),
                         folkTimeExpired: folkTimeExpired,
                         folkElapsedSeconds: folkElapsedSeconds
                     )
@@ -465,14 +465,14 @@ struct NineBallChaseScoreboardView: View {
                 } else {
                 let roomControls = room != nil && !portraitLayout && rows.count == 1 && state.playerCount >= 3
                 let controlInset = ScoreboardConstants.buttonPadding + ScoreboardConstants.buttonSize
-                // 四人竖屏独立导航栏不属于任何玩家，避免点击空白处触发记分。
-                let hasBar = portraitLayout && state.playerCount == 4 && !showEditPanel
+                // 三/四人竖屏独立黑色导航栏不属于任何玩家，避免点击空白处触发记分。
+                let hasBar = portraitLayout && state.playerCount >= 3 && !showEditPanel
                 let fourBarHeight = Theme.NineBall.fourPortraitBarHeight(bottomSafeInset: bottomSafeInset)
                 let clearance = hasBar ? fourBarHeight : Theme.NineBall.statsClearance
                 let gridBottom = portraitLayout ? (hasBar ? fourBarHeight : bottomSafeInset + clearance) : 0
                 // 四人竖屏胶囊仅在本机民间 limit 存在时显示（高 24、距安全区 4），首行顶部预留 inset + 28；
                 // 3 人竖屏保留原 32 高胶囊预留。
-                let fourCapsuleVisible = hasBar && folkProgressText != nil
+                let fourCapsuleVisible = hasBar && state.playerCount == 4 && folkProgressText != nil
                 let hasPortraitRack = portraitLayout && state.playerCount > 2 && state.playerCount != 4
                     && state.usesRackRules && !state.finished && !showEditPanel
                 let gridTop = topSafeInset + (fourCapsuleVisible
@@ -582,7 +582,7 @@ struct NineBallChaseScoreboardView: View {
                     .disabled(scoringLocked)
                 }
 
-                if !hasPortraitShotNavigation && (windowIsLandscape || state.playerCount != 4) && !showEditPanel && !hasChaseDialog {
+                if !hasPortraitShotNavigation && (windowIsLandscape || state.playerCount < 3) && !showEditPanel && !hasChaseDialog {
                     VStack {
                         Spacer()
                         let hasStatsBar = state.playerCount == 2 && windowIsLandscape && shotTable == nil

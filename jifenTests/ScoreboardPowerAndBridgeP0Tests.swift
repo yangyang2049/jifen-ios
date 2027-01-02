@@ -293,8 +293,10 @@ final class ScoreboardPowerAndBridgeP0Tests: XCTestCase {
     }
 
     private func makeBadmintonCheckpoint(additionalLeftPoints: Int = 0) throws -> (CoScoreS1Checkpoint, CoScoreProjectState) {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("Fixtures/android-s1-rally-v1.json")
+        let url = try LocalizationTestSupport.requireHostPath(
+            URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+                .appendingPathComponent("Fixtures/android-s1-rally-v1.json")
+        )
         let decoded = try JSONDecoder().decode(CoScoreJSON.self, from: Data(contentsOf: url))
         let raw = try XCTUnwrap(decoded.objectValue)
         let project = CoScoreProjectState(

@@ -1828,6 +1828,16 @@ final class ResumeSessionLifecycleTests: XCTestCase {
         XCTAssertEqual(ScoreboardEntryTransitionPolicy.iconAssetName(for: .go), "icon_3d_go")
         XCTAssertGreaterThan(ScoreboardEntryTransitionPolicy.sameOrientationDismissDelayMs, ScoreboardEntryTransitionPolicy.readyDismissDelayMs)
         XCTAssertGreaterThan(ScoreboardEntryTransitionPolicy.fallbackTimeoutMs, ScoreboardEntryTransitionPolicy.sameOrientationDismissDelayMs)
+        XCTAssertEqual(ScoreboardEntryTransitionPolicy.sameOrientationDismissDelayMs, ScoreboardEntryTransitionPolicy.minimumSwitchDisplayDurationMs)
+        XCTAssertNil(ScoreboardEntryTransitionPolicy.switchDismissDelayMs(elapsedSinceShowMs: 200, orientationReadyOffsetMs: nil))
+        // 常规横屏切换：200ms 变横 -> 至少等满 640ms 最小展示后再加 80ms 缓冲（200+520=720ms 起淡出）。
+        XCTAssertEqual(ScoreboardEntryTransitionPolicy.switchDismissDelayMs(elapsedSinceShowMs: 200, orientationReadyOffsetMs: 200), 520)
+        // 系统推迟旋转（500ms 才变横）：额外等满变横后 360ms 收尾缓冲，且完整消失早于 1500ms 兜底。
+        let lateReadyDelay = ScoreboardEntryTransitionPolicy.switchDismissDelayMs(elapsedSinceShowMs: 500, orientationReadyOffsetMs: 500)
+        XCTAssertEqual(lateReadyDelay, 440)
+        if let lateReadyDelay {
+            XCTAssertLessThan(500 + lateReadyDelay + Int(ScoreboardEntryTransitionPolicy.dismissFadeDuration * 1_000), ScoreboardEntryTransitionPolicy.fallbackTimeoutMs)
+        }
     }
 
     func testScoreboardEntryTransitionWindowPresenterCoversWindowWithoutDuplicatesOrResidue() {

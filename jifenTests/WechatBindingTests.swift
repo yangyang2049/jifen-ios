@@ -515,8 +515,9 @@ final class AccountLinkContractTests: XCTestCase {
         XCTAssertEqual(AccountLoginMethodText.joined(["huawei", "huawei_android"]).components(separatedBy: " / ").count, 1)
     }
     func testWechatLoginMethodUsesProviderNameAcrossLanguages() throws {
+        let root = try LocalizationTestSupport.requireRepositoryRoot()
         for (locale, name) in [("en", "WeChat"), ("zh-Hans", "微信"), ("zh-Hant", "微信")] {
-            let path = LocalizationTestSupport.repositoryRoot
+            let path = root
                 .appendingPathComponent("jifen/Resources/\(locale).lproj").path
             let bundle = try XCTUnwrap(Bundle(path: path))
             XCTAssertEqual(AccountLoginMethodText.joined(["wechat"], bundle: bundle), name, locale)
