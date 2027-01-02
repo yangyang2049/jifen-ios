@@ -843,6 +843,81 @@ final class PhoneWatchLinkServiceTests: XCTestCase {
     }
 
 
+    func testNineBallWatchSetupCarriesV3FamilyRosterRulesAndBreaker() async throws {
+        for family in ["folk", "tournament"] {
+            let transport = FakeWatchLinkTransport()
+            let service = makeService(transport: transport)
+            let config = SportsSetupResult(
+                team1Name: "甲", team2Name: "乙", nineBallBigGold: 15, nineBallBreakerPlayer: 1,
+                nineBallRuleFamily: family, nineBallThirdFoul: 6, nineBallBreakRule: "alternate",
+                nineBallTotalRacks: 12, nineBallRuleVersion: 3, playerCount: 3, playerNames: ["甲", "乙", "丙"]
+            )
+            let start = Task {
+                try await SportsSetupWatchSessionLauncher.start(gameType: .nineBall, config: config, using: service)
+            }
+            defer { start.cancel() }
+            await waitUntil { !self.frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).isEmpty }
+            let request = try XCTUnwrap(frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).last)
+            XCTAssertEqual(request.payload.gameType, .nineBall)
+            guard case .nineBall(let state)? = request.payload.initialSnapshot else {
+                return XCTFail("Missing nine-ball opening snapshot")
+            }
+            let names = family == "folk" ? ["甲", "乙", "丙"] : ["甲", "乙"]
+            XCTAssertEqual(state.playerCount, names.count)
+            XCTAssertEqual(Array(state.playerNames.prefix(names.count)), names)
+            XCTAssertEqual(state.ruleVersion, 3)
+            XCTAssertEqual(state.initialBreakerPlayer, 1)
+            XCTAssertEqual(state.config.ruleFamily.rawValue, family)
+            XCTAssertEqual(state.config.bigGold, 15)
+            XCTAssertEqual(state.config.breakRule, .alternate)
+            XCTAssertEqual(state.config.thirdFoul, 6)
+            XCTAssertEqual(state.config.totalRacks, 12)
+            transport.deliver(try watchFrame(
+                .setupAccepted, handle: request.handle, sequence: 1,
+                correlationId: request.messageId, payload: EmptyLinkPayload()
+            ))
+            let id = try await start.value
+            XCTAssertEqual(id, request.sessionId)
+        }
+    }
+
+    func testPingPongSetupSendsOnlyEnabledTwentyOnePointServiceChanges() async throws {
+        for doubles in [false, true] {
+            for (target, enabled) in [(21, true), (21, false), (11, true)] {
+                let transport = FakeWatchLinkTransport()
+                let service = makeService(transport: transport)
+                var config = SportsSetupResult(team1Name: "Red", team2Name: "Blue")
+                config.pointsPerSet = target
+                config.isSingles = !doubles
+                config.pingPongServeEveryFive = enabled
+                config.autoChangeSides = false
+                config.team1Player1Name = "Red A"
+                config.team1Player2Name = "Red B"
+                config.team2Player1Name = "Blue A"
+                config.team2Player2Name = "Blue B"
+                let start = Task {
+                    try await SportsSetupWatchSessionLauncher.start(gameType: .pingpong, config: config, using: service)
+                }
+                defer { start.cancel() }
+                await waitUntil { !self.frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).isEmpty }
+                let request = try XCTUnwrap(frames(.setupRequest, from: transport, as: LinkedScoreboardSetup.self).last)
+                let rally = try XCTUnwrap(request.payload.initialSnapshot?.rallyState)
+                XCTAssertEqual(request.payload.gameType, doubles ? .pingpongDoubles : .pingpong)
+                XCTAssertNil(rally.rules.sideSwitchEveryTotalPoints)
+                XCTAssertEqual(rally.rules.usesFivePointService, target == 21 && enabled)
+                XCTAssertEqual(rally.rules.decidingSetSideSwitchPoint, target / 2)
+                XCTAssertFalse(rally.rules.autoChangeSides)
+                XCTAssertEqual(rally.doubles != nil, doubles)
+                transport.deliver(try watchFrame(
+                    .setupAccepted, handle: request.handle, sequence: 1,
+                    correlationId: request.messageId, payload: EmptyLinkPayload()
+                ))
+                let sessionId = try await start.value
+                XCTAssertEqual(sessionId, request.sessionId)
+            }
+        }
+    }
+
     func testIndoorVolleyballPhoneStartSendsTeamsAndSetRules() async throws {
         let cases: [(jifen.GameType, ScoreCore.GameType, Int, Int)] = [
             (.volleyball, .volleyball, 5, 25),
@@ -1724,5 +1799,178 @@ final class FakeWatchLinkTransport: @unchecked Sendable, WatchLinkTransport {
 
     func deliver(_ data: Data) {
         onReceive?(data)
+    }
+}
+
+@MainActor
+extension PhoneWatchLinkServiceTests {
+    private func makeLinkedFinishedPayload(
+        snapshot: LinkedScoreboardSnapshot,
+        participants: [String]
+    ) -> LinkMatchFinishedPayload {
+        LinkMatchFinishedPayload(
+            snapshot: snapshot,
+            recordId: "w_test_watch_billiards_\(UUID().uuidString)",
+            winnerSide: nil,
+            manualEnd: false,
+            startTimeEpochMilliseconds: 1_700_000_000_000,
+            endTimeEpochMilliseconds: 1_700_000_060_000,
+            durationSeconds: 60,
+            totalScoreChanges: 4,
+            detailedActions: [],
+            participantNames: participants
+        )
+    }
+
+    private func makeStandaloneCanonicalRecord(
+        snapshot: LinkedScoreboardSnapshot,
+        gameType: ScoreCore.GameType,
+        participants: [String]
+    ) -> CanonicalMatchRecord {
+        MatchRecordProjector.canonicalRecord(
+            id: "local_\(UUID().uuidString)",
+            kind: .sport(gameType),
+            source: .watchLocal,
+            snapshot: snapshot,
+            gameType: gameType,
+            winnerSide: nil,
+            startEpochMilliseconds: 1_700_000_000_000,
+            endEpochMilliseconds: 1_700_000_060_000,
+            durationSeconds: 60,
+            participantNames: participants,
+            detailedActions: [],
+            totalScoreChanges: 4
+        )
+    }
+
+    private func assertNineBallRematchRoundTrips(
+        _ record: ScoreboardRecord,
+        expectedVersion: Int,
+        expectedBigGold: Int,
+        expectedNormalWin: Int,
+        expectedFamily: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        XCTAssertEqual(record.nineBallRuleVersion, expectedVersion, file: file, line: line)
+        XCTAssertFalse(record.isLegacyNineBallRecord, file: file, line: line)
+        XCTAssertNil(record.team1SetScore, file: file, line: line)
+        XCTAssertNil(record.team2SetScore, file: file, line: line)
+
+        let setup = ScoreboardRecordConfiguration.setup(from: record)
+        XCTAssertEqual(setup.nineBallRuleVersion, expectedVersion, file: file, line: line)
+        XCTAssertEqual(setup.nineBallBigGold, expectedBigGold, file: file, line: line)
+        XCTAssertEqual(setup.nineBallNormalWin, expectedNormalWin, file: file, line: line)
+        XCTAssertEqual(setup.nineBallRuleFamily, expectedFamily, file: file, line: line)
+        guard case let .nineBall(names, nineConfig)? = setup.billiardsConfiguration(for: .nineBall) else {
+            return XCTFail("Expected nineBall billiardsConfiguration", file: file, line: line)
+        }
+        XCTAssertEqual(nineConfig.bigGold, expectedBigGold, file: file, line: line)
+        XCTAssertEqual(nineConfig.normalWin, expectedNormalWin, file: file, line: line)
+        XCTAssertEqual(nineConfig.ruleFamily.rawValue, expectedFamily, file: file, line: line)
+        XCTAssertEqual(names.count, expectedFamily == "tournament" ? 2 : record.displayParticipants.count, file: file, line: line)
+    }
+
+    func testLinkedNineBallWatchRecordKeepsFolkAndTournamentRuleVersionAndRematchSetup() throws {
+        var folkConfig = NineBallChaseConfig()
+        folkConfig.bigGold = 20
+        folkConfig.normalWin = 6
+        folkConfig.handoffDoubleEnabled = true
+        folkConfig.folkRules = NineBallFolkRules(enabled: true)
+        var folkState = NineBallChaseState.initial(config: folkConfig, playerCount: 3, playerNames: ["甲", "乙", "丙"], ruleVersion: 3)
+        folkState.playerPoints = [14, 2, -16]
+
+        let folkRecord = try LinkedMatchRecordIngestor.makeRecord(
+            payload: makeLinkedFinishedPayload(snapshot: .nineBall(folkState), participants: ["甲", "乙", "丙"]),
+            gameType: .nineBall
+        )
+        assertNineBallRematchRoundTrips(folkRecord, expectedVersion: 3, expectedBigGold: 20, expectedNormalWin: 6, expectedFamily: "folk")
+        XCTAssertEqual(folkRecord.projectConfiguration?["nineBallHandoffDoubleEnabled"]?.value as? Bool, true)
+        XCTAssertNotNil(folkRecord.projectConfiguration?["nineBallFolkRules"]?.value as? String)
+        XCTAssertEqual(folkRecord.extraData?["chaseRuleVersion"]?.value as? Int, 3)
+        XCTAssertEqual(folkRecord.extraData?["chaseRuleFamily"]?.value as? String, "folk")
+
+        let tournamentConfig = NineBallChaseConfig(ruleFamily: .tournament, totalRacks: 20)
+        var tournamentState = NineBallChaseState.initial(
+            config: tournamentConfig, playerCount: 2, playerNames: ["甲", "乙"], ruleVersion: 3
+        )
+        tournamentState.playerPoints = [9, 4]
+        let tournamentRecord = try LinkedMatchRecordIngestor.makeRecord(
+            payload: makeLinkedFinishedPayload(snapshot: .nineBall(tournamentState), participants: ["甲", "乙"]),
+            gameType: .nineBall
+        )
+        assertNineBallRematchRoundTrips(tournamentRecord, expectedVersion: 3, expectedBigGold: 10, expectedNormalWin: 4, expectedFamily: "tournament")
+        XCTAssertEqual(tournamentRecord.projectConfiguration?["nineBallTotalRacks"]?.value as? Int, 20)
+    }
+
+    func testStandaloneNineBallWatchRecordKeepsV3RulesWithoutSetScores() throws {
+        var config = NineBallChaseConfig(bigGold: 12, normalWin: 5, ruleFamily: .folk, handoffDoubleEnabled: true)
+        config.handoffEnabled = true
+        let state = NineBallChaseState.initial(config: config, playerCount: 2, playerNames: ["阿明", "小红"], ruleVersion: 3)
+        let payload = makeStandaloneCanonicalRecord(snapshot: .nineBall(state), gameType: .nineBall, participants: ["阿明", "小红"])
+
+        let record = try WatchStandaloneRecordIngestor.makeRecord(payload)
+        assertNineBallRematchRoundTrips(record, expectedVersion: 3, expectedBigGold: 12, expectedNormalWin: 5, expectedFamily: "folk")
+        XCTAssertEqual(record.team1FinalScore, state.leftPoints)
+        XCTAssertEqual(record.team2FinalScore, state.rightPoints)
+    }
+
+    func testWatchSnookerRecordRestoresMaxSetsAndOpeningBreaker() throws {
+        var snooker = SnookerState.initial(striker: .right, maxFrames: 5, initialReds: 15)
+        snooker.leftFrames = 2
+        snooker.rightFrames = 1
+        snooker.leftScore = 74
+        snooker.rightScore = 51
+
+        let linked = try LinkedMatchRecordIngestor.makeRecord(
+            payload: makeLinkedFinishedPayload(snapshot: .snooker(snooker), participants: ["甲", "乙"]),
+            gameType: .snooker
+        )
+        XCTAssertEqual(linked.projectConfiguration?["maxSets"]?.value as? Int, 5)
+        XCTAssertEqual(linked.projectConfiguration?["maxFrames"]?.value as? Int, 5)
+        XCTAssertEqual(linked.projectConfiguration?["servingSide"]?.value as? String, MatchSide.right.rawValue)
+        let linkedSetup = ScoreboardRecordConfiguration.setup(from: linked)
+        XCTAssertEqual(linkedSetup.maxSets, 5)
+        XCTAssertEqual(linkedSetup.servingSide, MatchSide.right.rawValue)
+
+        let standalonePayload = makeStandaloneCanonicalRecord(snapshot: .snooker(snooker), gameType: .snooker, participants: ["甲", "乙"])
+        let standalone = try WatchStandaloneRecordIngestor.makeRecord(standalonePayload)
+        let standaloneSetup = ScoreboardRecordConfiguration.setup(from: standalone)
+        XCTAssertEqual(standaloneSetup.maxSets, 5)
+        XCTAssertEqual(standaloneSetup.servingSide, MatchSide.right.rawValue)
+    }
+
+    func testNineBallWatchLinkRejectsShotTrackingAndFolkRulesInLauncher() async {
+        let normal = NineBallChaseConfig(ruleFamily: .folk)
+        XCTAssertTrue(SportsSetupWatchSessionLauncher.nineBallSupportsWatchLink(normal))
+
+        var shot = normal
+        shot.shotBallCount = 6
+        XCTAssertFalse(SportsSetupWatchSessionLauncher.nineBallSupportsWatchLink(shot))
+
+        var folkRules = normal
+        folkRules.folkRules = NineBallFolkRules(enabled: true)
+        XCTAssertFalse(SportsSetupWatchSessionLauncher.nineBallSupportsWatchLink(folkRules))
+        folkRules.folkRules?.enabled = false
+        XCTAssertTrue(SportsSetupWatchSessionLauncher.nineBallSupportsWatchLink(folkRules))
+
+        let service = makeService(transport: FakeWatchLinkTransport())
+        var blockedSetup = SportsSetupResult(team1Name: "甲", team2Name: "乙")
+        blockedSetup.nineBallRuleVersion = 3
+        blockedSetup.nineBallRuleFamily = "folk"
+        blockedSetup.nineBallShotBallCount = 6
+        do {
+            _ = try await SportsSetupWatchSessionLauncher.start(gameType: .nineBall, config: blockedSetup, using: service)
+            XCTFail("Shot-tracking nine-ball must not launch a Watch linked session")
+        } catch {
+            // 预期抛出 watchUnavailable。
+        }
+        XCTAssertNil(service.activeSessionId)
+    }
+
+    func testMahjongIsBlockedFromWatchLinkRegistryAndFlags() {
+        XCTAssertNil(WatchSportRegistry.descriptor(for: .mahjong))
+        XCTAssertFalse(WatchSportRegistry.supportsPhoneWatchLink(.mahjong))
+        XCTAssertFalse(AppFeatureFlags.isWatchLinkSupportedSetup(gameType: .mahjong))
     }
 }

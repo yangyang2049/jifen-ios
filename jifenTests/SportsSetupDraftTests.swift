@@ -740,6 +740,27 @@ final class SportsSetupDraftTests: XCTestCase {
         XCTAssertEqual(custom.pickleballRules.nextSetServerModel, .opening)
     }
 
+    func testPingPongFivePointSwitchIsOptionalAndOnlyAppliesToTwentyOne() throws {
+        var draft = SportsSetupDraft()
+        draft.applyRules(gameType: .pingpong, setup: nil, initialPointsPerSet: 21)
+        XCTAssertFalse(draft.pingPongServeEveryFive)
+        let legacy = SportsSetupResult(team1Name: "A", team2Name: "B")
+        let oldData = try JSONEncoder().encode(legacy)
+        XCTAssertNil(try JSONDecoder().decode(SportsSetupResult.self, from: oldData).pingPongServeEveryFive)
+        draft.pingPongServeEveryFive = true
+        let saved = draft.makeResult(gameType: .pingpong, usesDoublesPlayerInputs: false)
+        let decoded = try JSONDecoder().decode(SportsSetupResult.self, from: JSONEncoder().encode(saved))
+        XCTAssertNil(decoded.pingPongRules.sideSwitchEveryTotalPoints)
+        XCTAssertTrue(decoded.pingPongRules.usesFivePointService)
+        var restored = SportsSetupDraft()
+        restored.applyRules(gameType: .pingpong, setup: decoded)
+        XCTAssertTrue(restored.pingPongServeEveryFive)
+        restored.selectedPointsPerSet = 11
+        let short = restored.makeResult(gameType: .pingpong, usesDoublesPlayerInputs: false)
+        XCTAssertNil(short.pingPongServeEveryFive)
+        XCTAssertNil(short.pingPongRules.sideSwitchEveryTotalPoints)
+    }
+
     func testInitializationRestoresTennisConfiguration() {
         let setup = SportsSetupResult(
             team1Name: "A",

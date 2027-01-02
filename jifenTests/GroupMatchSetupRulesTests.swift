@@ -103,6 +103,34 @@ final class GroupMatchSetupRulesTests: XCTestCase {
         }
     }
 
+    /// 小组规则叠加不吞掉 21 分“每 5 分换发”开关；最终目标分非 21 时不生效。
+    func testPingPongFivePointServeSurvivesGroupRulesAndFollowsFinalTarget() {
+        var base = defaults(.tableTennis)
+        base.pointsToWinSet = 21
+        var seeded = GroupMatchSetupBridge.draft(from: base, format: .singles)
+        seeded.selectedPointsPerSet = 21
+        seeded.customPointsText = ""
+        seeded.pingPongServeEveryFive = true
+        var setup = seeded.makeResult(gameType: .pingpong, usesDoublesPlayerInputs: false)
+        let rules = GroupMatchSetupBridge.rules(from: seeded, sport: .tableTennis, base: base)
+        rules.apply(to: &setup)
+        XCTAssertEqual(setup.groupMatchRules?.pointsToWinSet, 21)
+        XCTAssertTrue(setup.pingPongRules.usesFivePointService)
+
+        // 小组规则把目标分覆盖为 11 时，开关不生效也不残留 true。
+        var overridden = setup
+        overridden.pointsPerSet = 21
+        overridden.groupMatchRules = defaults(.tableTennis) // pointsToWinSet = 11
+        XCTAssertEqual(overridden.pingPongRules.pointsToWinSet, 11)
+        XCTAssertFalse(overridden.pingPongRules.usesFivePointService)
+        XCTAssertNil(overridden.pingPongRules.pingPongServeEveryFive)
+
+        // 关闭开关时保持默认每 2 分换发。
+        var off = setup
+        off.pingPongServeEveryFive = nil
+        XCTAssertFalse(off.pingPongRules.usesFivePointService)
+    }
+
     func testDirectStartAppliesTheSameGroupRulesToTheScoreboard() {
         var base = defaults(.badminton)
         base.useRallyScoring = true

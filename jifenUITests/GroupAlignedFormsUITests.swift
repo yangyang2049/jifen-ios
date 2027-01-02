@@ -46,7 +46,9 @@ final class GroupAlignedFormsUITests: XCTestCase {
         let names = app.descendants(matching: .any)["group_temporary_names"].firstMatch
         XCTAssertTrue(names.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["modal_close_button"].exists)
-        XCTAssertTrue(app.buttons["取消"].exists)
+        let close = app.buttons["modal_close_button"]
+        XCTAssertTrue(close.isHittable)
+        XCTAssertLessThan(close.frame.midX, app.buttons["group_management_submit"].frame.midX)
         XCTAssertFalse(app.buttons["group_management_submit"].isEnabled)
         names.tap(); names.typeText("新成员甲\n新成员乙")
         XCTAssertTrue(app.buttons["group_management_submit"].isEnabled)
@@ -129,7 +131,14 @@ final class GroupAlignedFormsUITests: XCTestCase {
         tap("周末羽毛球", app)
         XCTAssertTrue(app.buttons["group_activity_registration_manage"].waitForExistence(timeout: 5))
         screenshot("11-activity-detail-page", app)
-        tap("group_activity_registration_manage", app)
+        let manage = app.buttons["group_activity_registration_manage"]
+        let quickStart = app.buttons["group_activity_quick_start"]
+        for _ in 0..<4 where !manage.isHittable || manage.frame.maxY >= quickStart.frame.minY {
+            app.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(manage.isHittable)
+        XCTAssertLessThan(manage.frame.maxY, quickStart.frame.minY)
+        manage.tap()
         XCTAssertTrue(app.buttons["group_registration_close"].waitForExistence(timeout: 5))
         let member = app.buttons["group_registration_member_ui-b"]
         XCTAssertTrue(member.waitForExistence(timeout: 5))
@@ -137,8 +146,15 @@ final class GroupAlignedFormsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["group_registration_save"].isEnabled)
         screenshot("07-registration-sheet-draft", app)
         tap("group_registration_close", app)
-        XCTAssertTrue(app.buttons["group_registration_discard"].waitForExistence(timeout: 5))
-        tap("group_registration_discard", app)
+        XCTAssertTrue(member.waitForNonExistence(timeout: 5))
+        manage.tap()
+        XCTAssertTrue(member.waitForExistence(timeout: 5))
+        XCTAssertTrue(member.isSelected, "Closing without saving must discard the removal")
+        XCTAssertEqual(app.buttons["group_registration_save"].label, "完成")
+        tap("group_registration_close", app)
+        XCTAssertTrue(member.waitForNonExistence(timeout: 5))
+        let lineup = app.buttons["group_activity_lineup_open"]
+        for _ in 0..<4 where !lineup.isHittable || lineup.frame.minY < app.navigationBars.firstMatch.frame.maxY { app.swipeDown() }
         tap("group_activity_lineup_open", app)
         reveal("group_activity_lineup_edit", app); tap("group_activity_lineup_edit", app)
         XCTAssertTrue(app.buttons["group_training_publish"].waitForExistence(timeout: 5))

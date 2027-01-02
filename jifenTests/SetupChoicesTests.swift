@@ -5,6 +5,192 @@ import ScoreCore
 
 @MainActor
 final class SetupChoicesTests: XCTestCase {
+    func testFreshPingPongRemembersFivePointServiceFor21PointsAndPreservesOtherPreferences() throws {
+        let suite = "pingpong-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let memory = SetupChoices(.pingpong, defaults: defaults)
+        for singles in [true, false] {
+            for everyFive in [true, false] {
+                var setup = SportsSetupResult(team1Name: "A", team2Name: "B")
+                setup.isSingles = singles
+                setup.pointsPerSet = 21
+                setup.maxSets = 7
+                setup.matchCompletionMode = .playAll
+                setup.autoChangeSides = false
+                setup.servingSide = MatchSide.right.rawValue
+                setup.voiceAnnouncement = true
+                setup.pingPongServeEveryFive = everyFive
+                memory.save(setup)
+
+                // Saving local memory must not mutate the current match payload.
+                XCTAssertEqual(setup.pingPongServeEveryFive, everyFive)
+                XCTAssertEqual(setup.pingPongRules.usesFivePointService, everyFive)
+
+                let mode = singles ? "singles" : "doubles"
+                let remembered = try XCTUnwrap(memory.read(mode))
+                XCTAssertEqual(remembered.isSingles, singles)
+                XCTAssertEqual(remembered.pointsPerSet, 21)
+                XCTAssertEqual(remembered.maxSets, 7)
+                XCTAssertEqual(remembered.matchCompletionMode, .playAll)
+                XCTAssertEqual(remembered.autoChangeSides, false)
+                XCTAssertEqual(remembered.servingSide, MatchSide.right.rawValue)
+                XCTAssertEqual(remembered.voiceAnnouncement, true)
+                XCTAssertEqual(remembered.pingPongServeEveryFive, everyFive)
+                XCTAssertEqual(remembered.pingPongRules.usesFivePointService, everyFive)
+                XCTAssertEqual(
+                    pingPongServeInterval(
+                        remembered.pingPongRules.pointsToWinSet,
+                        everyFive: remembered.pingPongRules.usesFivePointService
+                    ),
+                    everyFive ? 5 : 2
+                )
+
+                // New match setup draft restores the remembered 5-serve toggle for 21 points.
+                var draft = SportsSetupDraft()
+                draft.isSingles = singles
+                draft.applyRules(gameType: .pingpong, setup: remembered)
+                XCTAssertEqual(draft.pingPongServeEveryFive, everyFive)
+                XCTAssertEqual(draft.selectedPointsPerSet, 21)
+                XCTAssertEqual(draft.selectedMaxSets, 7)
+                XCTAssertEqual(draft.matchCompletionMode, .playAll)
+                XCTAssertFalse(draft.autoChangeSides)
+                XCTAssertEqual(draft.servingSide, .right)
+                XCTAssertTrue(draft.voiceAnnouncement)
+
+                let freshResult = draft.makeResult(gameType: .pingpong, usesDoublesPlayerInputs: !singles)
+                XCTAssertEqual(freshResult.pointsPerSet, 21)
+                XCTAssertEqual(freshResult.pingPongServeEveryFive, everyFive)
+                XCTAssertEqual(freshResult.pingPongRules.usesFivePointService, everyFive)
+
+                // Explicit setup (replay / initialSetup) bypasses local memory (memory holds everyFive).
+                // Use 21-point explicit payload with opposite toggle to verify it is not overwritten.
+                var explicit = setup
+                explicit.pingPongServeEveryFive = !everyFive
+                XCTAssertNil(SetupChoices.memoryChoice(initialSetup: explicit, memory: memory, mode: mode))
+                XCTAssertEqual(SetupChoices.memoryChoice(initialSetup: nil, memory: memory, mode: mode)?.pointsPerSet, 21)
+                XCTAssertEqual(SetupChoices.memoryChoice(initialSetup: nil, memory: memory, mode: mode)?.pingPongServeEveryFive, everyFive)
+                draft.applyRules(gameType: .pingpong, setup: explicit)
+                XCTAssertEqual(draft.pingPongServeEveryFive, !everyFive)
+                let explicitResult = draft.makeResult(gameType: .pingpong, usesDoublesPlayerInputs: !singles)
+                XCTAssertEqual(explicitResult.pingPongServeEveryFive, !everyFive)
+                XCTAssertEqual(explicitResult.pingPongRules.usesFivePointService, !everyFive)
+            }
+        }
+    }
+
+    func testPingPongLegacyDirtyStoredChoicesAreScrubbedOnlyOutside21Points() throws {
+        let suite = "pingpong-dirty-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let memory = SetupChoices(.pingpong, defaults: defaults)
+        let baseKey = "setupChoices.v1.local.\(jifen.GameType.pingpong.rawValue)"
+
+        for singles in [true, false] {
+            let mode = singles ? "singles" : "doubles"
+            for dirtyPoints in [21, 11] {
+                var dirty = SportsSetupResult(team1Name: "", team2Name: "")
+                dirty.isSingles = singles
+                dirty.pointsPerSet = dirtyPoints
+                dirty.maxSets = 5
+                dirty.matchCompletionMode = .bestOf
+                dirty.autoChangeSides = false
+                dirty.servingSide = MatchSide.right.rawValue
+                dirty.pingPongServeEveryFive = true
+
+                defaults.set(try JSONEncoder().encode(dirty), forKey: baseKey + "." + mode)
+                defaults.set(mode, forKey: baseKey)
+
+                let scrubbed = try XCTUnwrap(memory.read(mode))
+                XCTAssertEqual(scrubbed.pointsPerSet, dirtyPoints)
+                XCTAssertEqual(scrubbed.maxSets, 5)
+                XCTAssertEqual(scrubbed.autoChangeSides, false)
+                XCTAssertEqual(scrubbed.servingSide, MatchSide.right.rawValue)
+                let expectedEveryFive = dirtyPoints == 21
+                XCTAssertEqual(scrubbed.pingPongServeEveryFive, expectedEveryFive ? true : nil)
+                XCTAssertEqual(scrubbed.pingPongRules.usesFivePointService, expectedEveryFive)
+                XCTAssertEqual(
+                    pingPongServeInterval(
+                        scrubbed.pingPongRules.pointsToWinSet,
+                        everyFive: scrubbed.pingPongRules.usesFivePointService
+                    ),
+                    expectedEveryFive ? 5 : 2
+                )
+
+                var draft = SportsSetupDraft()
+                draft.isSingles = singles
+                draft.applyRules(gameType: .pingpong, setup: scrubbed)
+                XCTAssertEqual(draft.selectedPointsPerSet, dirtyPoints)
+                XCTAssertEqual(draft.pingPongServeEveryFive, expectedEveryFive)
+            }
+        }
+    }
+
+    func testPingPongSamePagePointSwitchPreservesToggleAndResumeRules() throws {
+        // Temporary point-preset switch on the same setup page (21 -> 11 -> 21) preserves the toggle.
+        var draft = SportsSetupDraft()
+        draft.applyRules(gameType: .pingpong, setup: nil)
+        draft.selectedPointsPerSet = 21
+        draft.pingPongServeEveryFive = true
+
+        draft.selectedPointsPerSet = 11
+        XCTAssertTrue(draft.pingPongServeEveryFive)
+        let elevenResult = draft.makeResult(gameType: .pingpong, usesDoublesPlayerInputs: false)
+        XCTAssertEqual(elevenResult.pointsPerSet, 11)
+        XCTAssertNil(elevenResult.pingPongServeEveryFive)
+        XCTAssertFalse(elevenResult.pingPongRules.usesFivePointService)
+
+        draft.selectedPointsPerSet = 21
+        XCTAssertTrue(draft.pingPongServeEveryFive)
+        let twentyOneResult = draft.makeResult(gameType: .pingpong, usesDoublesPlayerInputs: false)
+        XCTAssertEqual(twentyOneResult.pointsPerSet, 21)
+        XCTAssertEqual(twentyOneResult.pingPongServeEveryFive, true)
+        XCTAssertTrue(twentyOneResult.pingPongRules.usesFivePointService)
+
+        // Resumed match preserves explicit 5-serve and 2-serve; missing rule defaults to 2.
+        var explicitFive = RallyRuleSet.pingPong(maxSets: 5)
+        explicitFive.pointsToWinSet = 21
+        explicitFive.pingPongServeEveryFive = true
+        let decodedFive = try JSONDecoder().decode(RallyRuleSet.self, from: try JSONEncoder().encode(explicitFive))
+        XCTAssertEqual(decodedFive.pingPongServeEveryFive, true)
+        XCTAssertTrue(decodedFive.usesFivePointService)
+        XCTAssertEqual(pingPongServeInterval(decodedFive.pointsToWinSet, everyFive: decodedFive.usesFivePointService), 5)
+
+        var explicitTwo = RallyRuleSet.pingPong(maxSets: 5)
+        explicitTwo.pointsToWinSet = 21
+        explicitTwo.pingPongServeEveryFive = false
+        let decodedTwo = try JSONDecoder().decode(RallyRuleSet.self, from: try JSONEncoder().encode(explicitTwo))
+        XCTAssertEqual(decodedTwo.pingPongServeEveryFive, false)
+        XCTAssertFalse(decodedTwo.usesFivePointService)
+        XCTAssertEqual(pingPongServeInterval(decodedTwo.pointsToWinSet, everyFive: decodedTwo.usesFivePointService), 2)
+
+        let missingRuleJSON = """
+        {
+          "maxSets": 5,
+          "pointsToWinSet": 21,
+          "winByTwo": true,
+          "autoChangeSides": true,
+          "servingModel": "pingPongTwoServes"
+        }
+        """
+        let decodedMissing = try JSONDecoder().decode(RallyRuleSet.self, from: Data(missingRuleJSON.utf8))
+        XCTAssertNil(decodedMissing.pingPongServeEveryFive)
+        XCTAssertFalse(decodedMissing.usesFivePointService)
+        XCTAssertEqual(pingPongServeInterval(decodedMissing.pointsToWinSet, everyFive: decodedMissing.usesFivePointService), 2)
+
+        // At 20-20 deuce, serve alternates every 1 point for both 2-serve and 5-serve rules.
+        XCTAssertEqual(pingPongServiceTurns(left: 20, right: 20, target: 21, everyFive: false), 20)
+        XCTAssertEqual(pingPongServiceTurns(left: 21, right: 20, target: 21, everyFive: false), 21)
+        XCTAssertEqual(pingPongServiceTurns(left: 21, right: 21, target: 21, everyFive: false), 22)
+        XCTAssertEqual(pingPongServiceTurns(left: 22, right: 21, target: 21, everyFive: false), 23)
+
+        XCTAssertEqual(pingPongServiceTurns(left: 19, right: 20, target: 21, everyFive: true), 7)
+        XCTAssertEqual(pingPongServiceTurns(left: 20, right: 20, target: 21, everyFive: true), 8)
+        XCTAssertEqual(pingPongServiceTurns(left: 21, right: 20, target: 21, everyFive: true), 9)
+        XCTAssertEqual(pingPongServiceTurns(left: 21, right: 21, target: 21, everyFive: true), 10)
+        XCTAssertEqual(pingPongServiceTurns(left: 22, right: 21, target: 21, everyFive: true), 11)
+    }
+
     func testFreshSnookerDefaultsToFifteenButReplayKeepsReds() throws {
         let suite = "snooker-" + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

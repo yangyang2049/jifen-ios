@@ -313,4 +313,92 @@ final class RecordSegmentPhase2Tests: XCTestCase {
         .init(type: .scoreChanged, epochMilliseconds: ms, team: winner, scores: [0, 0],
               scoreChange: 1, operationCode: "eight_ball_rack")
     }
+
+    // MARK: - B4 顶卡比分缩放与列宽纯函数
+
+    func testSegmentNameWidthMatchesColumnTiers() {
+        XCTAssertEqual(RecordDetailLayoutHelper.segmentNameWidth(columns: 1), 0.44, accuracy: 0.001)
+        XCTAssertEqual(RecordDetailLayoutHelper.segmentNameWidth(columns: 3), 0.44, accuracy: 0.001)
+        XCTAssertEqual(RecordDetailLayoutHelper.segmentNameWidth(columns: 4), 0.40, accuracy: 0.001)
+        XCTAssertEqual(RecordDetailLayoutHelper.segmentNameWidth(columns: 5), 0.35, accuracy: 0.001)
+        XCTAssertEqual(RecordDetailLayoutHelper.segmentNameWidth(columns: 6), 0.30, accuracy: 0.001)
+        XCTAssertEqual(RecordDetailLayoutHelper.segmentNameWidth(columns: 7), 0.27, accuracy: 0.001)
+        XCTAssertEqual(RecordDetailLayoutHelper.segmentNameWidth(columns: 10), 0.27, accuracy: 0.001)
+    }
+
+    func testFitRecordScoresHandlesNormalShrinkStackedAndSingleCount() {
+        // Single item never divides by zero
+        let single = RecordDetailLayoutHelper.fitRecordScores(
+            availableWidth: 200, count: 1, dash: false, preferred: 42, widestMeasured: 60
+        )
+        XCTAssertEqual(single.fontSize, 42)
+        XCTAssertEqual(single.gap, 0)
+        XCTAssertFalse(single.stacked)
+
+        // Wide enough: keeps preferred font size and initial gap
+        let wide = RecordDetailLayoutHelper.fitRecordScores(
+            availableWidth: 320, count: 2, dash: true, preferred: 42, widestMeasured: 80
+        )
+        XCTAssertEqual(wide.fontSize, 42)
+        XCTAssertEqual(wide.gap, 40)
+        XCTAssertFalse(wide.stacked)
+
+        // Medium width: shrinks uniformly without stacking
+        let medium = RecordDetailLayoutHelper.fitRecordScores(
+            availableWidth: 220, count: 2, dash: true, preferred: 42, widestMeasured: 130
+        )
+        XCTAssertLessThan(medium.fontSize, 42)
+        XCTAssertGreaterThanOrEqual(medium.fontSize, 20)
+        XCTAssertEqual(medium.gap, 14)
+        XCTAssertFalse(medium.stacked)
+
+        // Ultra-narrow dash pair: fitted < 20 triggers stacked layout
+        let narrow = RecordDetailLayoutHelper.fitRecordScores(
+            availableWidth: 160, count: 2, dash: true, preferred: 42, widestMeasured: 180
+        )
+        XCTAssertLessThan(narrow.fontSize, 20)
+        XCTAssertGreaterThanOrEqual(narrow.fontSize, 12)
+        XCTAssertTrue(narrow.stacked)
+    }
+
+    // MARK: - D 趋势图纵轴留白与横轴刻度
+
+    func testTrendChartYPositionAppliesVerticalInsetAndClampsBounds() {
+        XCTAssertEqual(
+            ScoreboardTrendChartGeometry.yPosition(score: 10, maxScore: 10, plotHeight: 100),
+            8,
+            accuracy: 0.001
+        )
+        XCTAssertEqual(
+            ScoreboardTrendChartGeometry.yPosition(score: 0, maxScore: 10, plotHeight: 100),
+            92,
+            accuracy: 0.001
+        )
+        XCTAssertEqual(
+            ScoreboardTrendChartGeometry.yPosition(score: 5, maxScore: 10, plotHeight: 100),
+            50,
+            accuracy: 0.001
+        )
+        XCTAssertEqual(
+            ScoreboardTrendChartGeometry.yPosition(score: 0, maxScore: 0, plotHeight: 100),
+            92,
+            accuracy: 0.001
+        )
+        XCTAssertEqual(
+            ScoreboardTrendChartGeometry.yPosition(score: 99, maxScore: 10, plotHeight: 100),
+            8,
+            accuracy: 0.001
+        )
+    }
+
+    func testTrendChartXAxisLabelIndicesCoverEndpointsWithoutDuplicates() {
+        XCTAssertEqual(ScoreboardTrendChartGeometry.xAxisLabelIndices(pointCount: 0), [])
+        XCTAssertEqual(ScoreboardTrendChartGeometry.xAxisLabelIndices(pointCount: 1), [])
+        XCTAssertEqual(ScoreboardTrendChartGeometry.xAxisLabelIndices(pointCount: 4), [0, 1, 2, 3])
+        XCTAssertEqual(ScoreboardTrendChartGeometry.xAxisLabelIndices(pointCount: 21), [0, 5, 10, 15, 20])
+        let medium = ScoreboardTrendChartGeometry.xAxisLabelIndices(pointCount: 10)
+        XCTAssertEqual(medium.first, 0)
+        XCTAssertEqual(medium.last, 9)
+        XCTAssertEqual(medium, Array(Set(medium)).sorted())
+    }
 }

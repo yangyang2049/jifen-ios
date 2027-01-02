@@ -6,6 +6,23 @@ import XCTest
 
 @MainActor
 final class PoolDoublesRecordSupportTests: XCTestCase {
+    func testPlayerActionUsesTheScoreboardLanguageForSpacing() {
+        XCTAssertEqual(pairPlayerAction("Alice", "scored", localization: "en"), "Alice scored")
+        XCTAssertEqual(pairPlayerAction("李", "shoots", localization: "en-US"), "李 shoots")
+        XCTAssertEqual(pairPlayerAction("Jean Paul", "Empochée", localization: "fr-CA"), "Jean Paul Empochée")
+        XCTAssertEqual(pairPlayerAction("甲", "进球", localization: "zh-Hans"), "甲进球")
+        XCTAssertEqual(pairPlayerAction("Bob", "接桿", localization: "zh-Hant"), "Bob接桿")
+        XCTAssertEqual(pairPlayerAction("田中", "続行", localization: "ja"), "田中続行")
+        XCTAssertEqual(pairPlayerAction("김", "계속", localization: "ko"), "김 계속")
+    }
+
+    func testPlayerActionAvoidsExtraSpacesForMissingNamesAndPaddedFragments() {
+        XCTAssertEqual(pairPlayerAction("", " missed", localization: "en"), "missed")
+        XCTAssertEqual(pairPlayerAction("Alice", " continues", localization: "en"), "Alice continues")
+        XCTAssertEqual(pairPlayerAction("Bob ", "breaks", localization: "en"), "Bob breaks")
+        XCTAssertEqual(pairPlayerAction("Alice", "", localization: "en"), "Alice")
+    }
+
     func testTrackedFoulMovesBallAndDropsIncompatibleReasons() {
         var draft = PairFoulDraft(reasons: ["noContact", "noRail", "push"])
         draft.pick(3, offTable: false)

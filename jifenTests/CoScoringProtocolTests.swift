@@ -608,6 +608,20 @@ final class CoScoringProtocolTests: XCTestCase {
         ))
         XCTAssertFalse(CoScoringErrorMapper.shouldClearRecovery(URLError(.timedOut)))
     }
+
+    func testRoomRecordDetailedActionRecognizesEditScoreAndNegatesPositiveSubtract() throws {
+        let rows: [[String: Any]] = [
+            ["actionType": "SCORE_SUBTRACT", "team": "team1", "scoreChange": 3, "team1Score": 5, "team2Score": 4],
+            ["actionType": "SCORE_ADD", "team": "team2", "scoreChange": 2, "team1Score": 5, "team2Score": 6],
+            ["actionType": "EDIT_SCORE", "team": "team1", "scoreChange": -4, "team1Score": 1, "team2Score": 6],
+            ["actionType": "EDIT_SCORE", "team": "team2", "scoreChange": 5, "team1Score": 1, "team2Score": 11],
+            ["actionType": "SCORE_SUBTRACT", "team": "team1", "scoreChange": -2, "team1Score": 0, "team2Score": 11]
+        ]
+        let decoded = rows.compactMap { CoScoringRoomRecord.detailedAction(CoScoreJSON(any: $0)) }
+        XCTAssertEqual(decoded.count, 5)
+        XCTAssertEqual(decoded.map(\.type), [.scoreChanged, .scoreChanged, .scoreChanged, .scoreChanged, .scoreChanged])
+        XCTAssertEqual(decoded.map(\.scoreChange), [-3, 2, -4, 5, -2])
+    }
 }
 
 // MARK: - B02 待确认操作持久化与幂等恢复

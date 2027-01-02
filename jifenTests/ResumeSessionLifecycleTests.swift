@@ -3,6 +3,8 @@ import PersistenceCore
 import RecordCore
 import ScoreCore
 import SessionCore
+import SwiftUI
+import UIKit
 import XCTest
 @testable import jifen
 
@@ -1710,7 +1712,7 @@ final class ResumeSessionLifecycleTests: XCTestCase {
         let portrait = CGSize(width: 390, height: 844)
         let landscape = CGSize(width: 844, height: 390)
 
-        // Phone entering landscape scoreboard from portrait -> shows transition.
+        // All projects entering a scoreboard show the full-screen entry transition (landscape, portrait, free, iPad).
         XCTAssertTrue(ScoreboardEntryTransitionPolicy.shouldShowTransition(
             usesPadLayout: false,
             targetOrientation: .landscape,
@@ -1718,6 +1720,60 @@ final class ResumeSessionLifecycleTests: XCTestCase {
             viewportSize: portrait,
             reduceMotion: false,
             animationsEnabled: true
+        ))
+        XCTAssertTrue(ScoreboardEntryTransitionPolicy.shouldShowTransition(
+            usesPadLayout: false,
+            targetOrientation: .portrait,
+            currentInterfaceOrientation: .portrait,
+            viewportSize: portrait,
+            reduceMotion: false,
+            animationsEnabled: true
+        ))
+        XCTAssertTrue(ScoreboardEntryTransitionPolicy.shouldShowTransition(
+            usesPadLayout: false,
+            targetOrientation: nil,
+            currentInterfaceOrientation: .portrait,
+            viewportSize: portrait,
+            reduceMotion: false,
+            animationsEnabled: true
+        ))
+        XCTAssertTrue(ScoreboardEntryTransitionPolicy.shouldShowTransition(
+            usesPadLayout: false,
+            targetOrientation: .landscape,
+            currentInterfaceOrientation: .landscapeLeft,
+            viewportSize: landscape,
+            reduceMotion: false,
+            animationsEnabled: true
+        ))
+        XCTAssertTrue(ScoreboardEntryTransitionPolicy.shouldShowTransition(
+            usesPadLayout: true,
+            targetOrientation: nil,
+            currentInterfaceOrientation: .portrait,
+            viewportSize: portrait,
+            reduceMotion: false,
+            animationsEnabled: true
+        ))
+
+        // Orientation switch & readiness detection for landscape, portrait, and free orientations.
+        XCTAssertTrue(ScoreboardEntryTransitionPolicy.requiresOrientationSwitch(
+            targetOrientation: .landscape,
+            currentInterfaceOrientation: .portrait,
+            viewportSize: portrait
+        ))
+        XCTAssertFalse(ScoreboardEntryTransitionPolicy.requiresOrientationSwitch(
+            targetOrientation: .portrait,
+            currentInterfaceOrientation: .portrait,
+            viewportSize: portrait
+        ))
+        XCTAssertTrue(ScoreboardEntryTransitionPolicy.requiresOrientationSwitch(
+            targetOrientation: .portrait,
+            currentInterfaceOrientation: .landscapeLeft,
+            viewportSize: landscape
+        ))
+        XCTAssertFalse(ScoreboardEntryTransitionPolicy.requiresOrientationSwitch(
+            targetOrientation: nil,
+            currentInterfaceOrientation: .portrait,
+            viewportSize: portrait
         ))
         XCTAssertFalse(ScoreboardEntryTransitionPolicy.isOrientationReady(
             targetOrientation: .landscape,
@@ -1727,26 +1783,20 @@ final class ResumeSessionLifecycleTests: XCTestCase {
             targetOrientation: .landscape,
             viewportSize: landscape
         ))
-
-        // Already landscape -> does not show.
-        XCTAssertFalse(ScoreboardEntryTransitionPolicy.shouldShowTransition(
-            usesPadLayout: false,
-            targetOrientation: .landscape,
-            currentInterfaceOrientation: .landscapeLeft,
-            viewportSize: landscape,
-            reduceMotion: false,
-            animationsEnabled: true
+        XCTAssertTrue(ScoreboardEntryTransitionPolicy.isOrientationReady(
+            targetOrientation: .portrait,
+            viewportSize: portrait
+        ))
+        XCTAssertFalse(ScoreboardEntryTransitionPolicy.isOrientationReady(
+            targetOrientation: .portrait,
+            viewportSize: landscape
+        ))
+        XCTAssertTrue(ScoreboardEntryTransitionPolicy.isOrientationReady(
+            targetOrientation: nil,
+            viewportSize: portrait
         ))
 
-        // iPad, Reduce Motion, animations disabled, or portrait-only board -> does not show.
-        XCTAssertFalse(ScoreboardEntryTransitionPolicy.shouldShowTransition(
-            usesPadLayout: true,
-            targetOrientation: .landscape,
-            currentInterfaceOrientation: .portrait,
-            viewportSize: portrait,
-            reduceMotion: false,
-            animationsEnabled: true
-        ))
+        // Reduce Motion or disabled animations suppress the transition.
         XCTAssertFalse(ScoreboardEntryTransitionPolicy.shouldShowTransition(
             usesPadLayout: false,
             targetOrientation: .landscape,
@@ -1757,25 +1807,129 @@ final class ResumeSessionLifecycleTests: XCTestCase {
         ))
         XCTAssertFalse(ScoreboardEntryTransitionPolicy.shouldShowTransition(
             usesPadLayout: false,
-            targetOrientation: .landscape,
+            targetOrientation: .portrait,
             currentInterfaceOrientation: .portrait,
             viewportSize: portrait,
             reduceMotion: false,
             animationsEnabled: false
         ))
-        XCTAssertFalse(ScoreboardEntryTransitionPolicy.shouldShowTransition(
-            usesPadLayout: false,
-            targetOrientation: .portrait,
-            currentInterfaceOrientation: .portrait,
-            viewportSize: portrait,
-            reduceMotion: false,
-            animationsEnabled: true
-        ))
 
-        // Reuses existing 3D icon asset naming.
+        // Reuses existing 3D icon asset naming across all registered projects.
+        for gameType in jifen.GameType.allCases {
+            let asset = ScoreboardEntryTransitionPolicy.iconAssetName(for: gameType)
+            XCTAssertNotNil(asset, "Missing icon asset mapping for \(gameType.rawValue)")
+            XCTAssertTrue(asset?.hasPrefix("icon_3d_") == true, "Unexpected asset \(asset ?? "nil") for \(gameType.rawValue)")
+        }
         XCTAssertEqual(ScoreboardEntryTransitionPolicy.iconAssetName(for: .badminton), "icon_3d_badminton")
-        XCTAssertEqual(ScoreboardEntryTransitionPolicy.iconAssetName(for: .nineBall), "icon_3d_nine_ball")
-        XCTAssertGreaterThan(ScoreboardEntryTransitionPolicy.fallbackTimeoutMs, 0)
+        XCTAssertEqual(ScoreboardEntryTransitionPolicy.iconAssetName(for: .basketballTraining), "icon_3d_basketball")
+        XCTAssertEqual(ScoreboardEntryTransitionPolicy.iconAssetName(for: .footballShootingTraining), "icon_3d_football")
+        XCTAssertEqual(ScoreboardEntryTransitionPolicy.iconAssetName(for: .douniu), "icon_3d_basketball")
+        XCTAssertEqual(ScoreboardEntryTransitionPolicy.iconAssetName(for: .mahjong), "icon_3d_mahjong")
+        XCTAssertEqual(ScoreboardEntryTransitionPolicy.iconAssetName(for: .go), "icon_3d_go")
+        XCTAssertGreaterThan(ScoreboardEntryTransitionPolicy.sameOrientationDismissDelayMs, ScoreboardEntryTransitionPolicy.readyDismissDelayMs)
+        XCTAssertGreaterThan(ScoreboardEntryTransitionPolicy.fallbackTimeoutMs, ScoreboardEntryTransitionPolicy.sameOrientationDismissDelayMs)
+    }
+
+    func testScoreboardEntryTransitionWindowPresenterCoversWindowWithoutDuplicatesOrResidue() {
+        let presenter = ScoreboardEntryTransitionWindowPresenter.shared
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 375, height: 667))
+        let ownerA = UUID()
+        let ownerB = UUID()
+        defer {
+            presenter.dismiss(ownerID: ownerA, animated: false, fadeDuration: 0)
+            presenter.dismiss(ownerID: ownerB, animated: false, fadeDuration: 0)
+        }
+
+        XCTAssertTrue(presenter.present(ownerID: ownerA, gameType: .douniu, colorScheme: .light, preferredWindow: window))
+        XCTAssertEqual(presenter.activeOwnerID, ownerA)
+        let hostA = presenter.activeHostView
+        XCTAssertNotNil(hostA)
+        XCTAssertTrue(hostA?.superview === window)
+        XCTAssertEqual(hostA?.frame, window.bounds)
+        XCTAssertEqual(hostA?.isUserInteractionEnabled, false)
+        XCTAssertEqual(hostA?.accessibilityIdentifier, "scoreboard_entry_rotation_transition")
+        XCTAssertEqual(hostA?.overrideUserInterfaceStyle, .light)
+        XCTAssertEqual(window.subviews.filter { $0.accessibilityIdentifier == "scoreboard_entry_rotation_transition" }.count, 1)
+
+        // Re-presenting with the same owner is idempotent and does not duplicate subviews.
+        XCTAssertTrue(presenter.present(ownerID: ownerA, gameType: .douniu, colorScheme: .dark, preferredWindow: window))
+        XCTAssertTrue(presenter.activeHostView === hostA)
+        XCTAssertEqual(hostA?.overrideUserInterfaceStyle, .dark)
+        XCTAssertEqual(window.subviews.filter { $0.accessibilityIdentifier == "scoreboard_entry_rotation_transition" }.count, 1)
+
+        // A new owner replaces the previous overlay cleanly so only one overlay exists in the window.
+        XCTAssertTrue(presenter.present(ownerID: ownerB, gameType: .basketballTraining, colorScheme: .light, preferredWindow: window))
+        XCTAssertEqual(presenter.activeOwnerID, ownerB)
+        XCTAssertNil(hostA?.superview)
+        XCTAssertEqual(window.subviews.filter { $0.accessibilityIdentifier == "scoreboard_entry_rotation_transition" }.count, 1)
+
+        // Stale owner dismissal must not clear the newer owner's overlay.
+        presenter.dismiss(ownerID: ownerA, animated: false, fadeDuration: 0)
+        XCTAssertEqual(presenter.activeOwnerID, ownerB)
+        XCTAssertEqual(window.subviews.filter { $0.accessibilityIdentifier == "scoreboard_entry_rotation_transition" }.count, 1)
+
+        // Matching owner dismissal removes the overlay completely with zero residue.
+        presenter.dismiss(ownerID: ownerB, animated: false, fadeDuration: 0)
+        XCTAssertNil(presenter.activeOwnerID)
+        XCTAssertNil(presenter.activeHostView)
+        XCTAssertTrue(window.subviews.filter { $0.accessibilityIdentifier == "scoreboard_entry_rotation_transition" }.isEmpty)
+    }
+
+    func testScoreboardEntryTransitionWindowPresenterPreventsResurrectionAndGuaranteesExit() {
+        let presenter = ScoreboardEntryTransitionWindowPresenter.shared
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 375, height: 667))
+        let ownerFade = UUID()
+        let ownerEarlyDismiss = UUID()
+        let ownerAnchorDismantle = UUID()
+        let ownerNext = UUID()
+        defer {
+            presenter.dismiss(ownerID: ownerFade, animated: false, fadeDuration: 0)
+            presenter.dismiss(ownerID: ownerEarlyDismiss, animated: false, fadeDuration: 0)
+            presenter.dismiss(ownerID: ownerAnchorDismantle, animated: false, fadeDuration: 0)
+            presenter.dismiss(ownerID: ownerNext, animated: false, fadeDuration: 0)
+        }
+
+        var fadeDismissedCount = 0
+        XCTAssertTrue(presenter.present(
+            ownerID: ownerFade,
+            gameType: .badminton,
+            colorScheme: .light,
+            preferredWindow: window,
+            onDismiss: { fadeDismissedCount += 1 }
+        ))
+        // 旋转后窗口尺寸变化时 update 同步全屏边界，不重复叠层。
+        window.frame = CGRect(x: 0, y: 0, width: 667, height: 375)
+        presenter.update(ownerID: ownerFade, colorScheme: .light, preferredWindow: window)
+        XCTAssertEqual(presenter.activeHostView?.frame, window.bounds)
+        XCTAssertEqual(window.subviews.filter { $0.accessibilityIdentifier == "scoreboard_entry_rotation_transition" }.count, 1)
+
+        // 进入动画淡出后，重复 present/update 不得复活旧遮罩；随后强制无动画退场可立刻移除。
+        presenter.dismiss(ownerID: ownerFade, animated: true, fadeDuration: 0.11)
+        XCTAssertFalse(presenter.present(ownerID: ownerFade, gameType: .badminton, colorScheme: .light, preferredWindow: window))
+        presenter.update(ownerID: ownerFade, colorScheme: .dark, preferredWindow: window)
+        presenter.dismiss(ownerID: ownerFade, animated: false, fadeDuration: 0)
+        XCTAssertNil(presenter.activeOwnerID)
+        XCTAssertEqual(fadeDismissedCount, 1)
+        XCTAssertTrue(window.subviews.filter { $0.accessibilityIdentifier == "scoreboard_entry_rotation_transition" }.isEmpty)
+        // 退场完成后的迟到 present 同样必须被拒绝。
+        XCTAssertFalse(presenter.present(ownerID: ownerFade, gameType: .badminton, colorScheme: .light, preferredWindow: window))
+        XCTAssertTrue(window.subviews.filter { $0.accessibilityIdentifier == "scoreboard_entry_rotation_transition" }.isEmpty)
+
+        // 先收到取消/退场再收到迟到的挂载请求时，不得挂回遮罩。
+        presenter.dismiss(ownerID: ownerEarlyDismiss, animated: false, fadeDuration: 0)
+        XCTAssertFalse(presenter.present(ownerID: ownerEarlyDismiss, gameType: .footballShootingTraining, colorScheme: .light, preferredWindow: window))
+        XCTAssertTrue(window.subviews.filter { $0.accessibilityIdentifier == "scoreboard_entry_rotation_transition" }.isEmpty)
+
+        // 锚点卸载兜底可清理未淡出的遮罩，但绝不误关已接管的新窗口 owner。
+        XCTAssertTrue(presenter.present(ownerID: ownerAnchorDismantle, gameType: .douniu, colorScheme: .light, preferredWindow: window))
+        XCTAssertTrue(presenter.present(ownerID: ownerNext, gameType: .basketballTraining, colorScheme: .dark, preferredWindow: window))
+        presenter.dismissIfNotDismissing(ownerID: ownerAnchorDismantle)
+        XCTAssertEqual(presenter.activeOwnerID, ownerNext)
+        XCTAssertEqual(window.subviews.filter { $0.accessibilityIdentifier == "scoreboard_entry_rotation_transition" }.count, 1)
+
+        presenter.dismissIfNotDismissing(ownerID: ownerNext)
+        XCTAssertNil(presenter.activeOwnerID)
+        XCTAssertTrue(window.subviews.filter { $0.accessibilityIdentifier == "scoreboard_entry_rotation_transition" }.isEmpty)
     }
 
     func testMahjongPlayerStatsDerivesHuSelfDrawSingleDealInForMultiWinnerAndPreservesLegacyNil() throws {

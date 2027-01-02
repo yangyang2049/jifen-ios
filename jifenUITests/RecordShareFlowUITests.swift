@@ -75,7 +75,8 @@ final class RecordShareFlowUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = [
             "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
-            "-UITestSkipLegalConsent", "-UITestSkipScoreboardUsageHints"
+            "-UITestSkipLegalConsent", "-UITestSkipScoreboardUsageHints", "-UITestFreshMatchHistory",
+            "-new_year_2027_popup_shown", "YES", "-linked_score_watch_start_guide_popup_shown_v1", "YES"
         ]
         app.launch()
         defer {
@@ -93,6 +94,14 @@ final class RecordShareFlowUITests: XCTestCase {
         tapCatalogCard("scoreboard_catalog_pingpong", tab: "计分", in: app)
         let start = app.buttons["sports_setup_start"]
         XCTAssertTrue(start.waitForExistence(timeout: 8), "Ping-pong setup did not open")
+        dismissServePopupIfNeeded(in: app)
+        let mode = app.segmentedControls["singles_doubles_picker"]
+        mode.buttons.element(boundBy: 0).tap()
+        XCTAssertEqual(mode.value as? String, "单打")
+        dismissServePopupIfNeeded(in: app)
+        app.buttons["setup_match_sets_5"].tap()
+        app.buttons["11"].firstMatch.tap()
+        XCTAssertTrue(start.isHittable)
         start.tap()
 
         let left = app.staticTexts["rally_score_left"]
@@ -108,23 +117,11 @@ final class RecordShareFlowUITests: XCTestCase {
         )).firstMatch
         for set in 1...3 {
             for point in 1...11 {
-                if dialog.exists || (set < 3 && continueBreak.exists) { break }
-                if !left.isHittable {
-                    let retryStart = app.buttons["sports_setup_start"]
-                    if retryStart.exists { retryStart.tap() }
-                }
-                let beforeLabel = left.label
+                XCTAssertTrue(left.wait(for: \.isHittable, toEqual: true, timeout: 4))
                 left.tap()
                 if point < 11 {
-                    let expected = "\(point)"
-                    let advanced = XCTNSPredicateExpectation(
-                        predicate: NSPredicate(format: "label == %@ OR label != %@", expected, beforeLabel),
-                        object: left
-                    )
-                    if XCTWaiter.wait(for: [advanced], timeout: 1.2) != .completed,
-                       !dialog.exists, !continueBreak.exists, left.isHittable {
-                        left.tap()
-                    }
+                    XCTAssertTrue(left.wait(for: \.label, toEqual: String(point), timeout: 4),
+                                  "Wrong score in set \(set) at point \(point)")
                 }
             }
             if set < 3 {

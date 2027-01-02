@@ -8,6 +8,37 @@ final class MultiScorePagingTests: XCTestCase {
     private let largePortrait = CGSize(width: 834, height: 1112)
     private let largeLandscape = CGSize(width: 1112, height: 834)
 
+    func testPagedCommonScoreCeilingUsesFullRosterSoPagesShareSameFont() {
+        let slotWidth: CGFloat = 84
+        let baseCeiling: CGFloat = 80
+        let measure: (String, CGFloat) -> CGFloat = { text, size in
+            CGFloat(text.count) * size * 0.62
+        }
+        let pageOneScores = Array(repeating: 8, count: 9)
+        let roster = pageOneScores + [8888, -999, 0, 7, 88, 120]
+
+        // 只算第 1 页小比分会得到原始上限（旧行为下第 1 页偏大）。
+        let pageOneOnlyCeiling = MultiScorePaging.pagedCommonScoreCeiling(
+            scores: pageOneScores, baseCeiling: baseCeiling, slotWidth: slotWidth, measureWidth: measure
+        )
+        XCTAssertEqual(pageOneOnlyCeiling, baseCeiling, accuracy: 0.0001)
+
+        // 按全名单（含未挂载页）预算时，公共上限会被第 2 页的宽比分拉低。
+        let common = MultiScorePaging.pagedCommonScoreCeiling(
+            scores: roster, baseCeiling: baseCeiling, slotWidth: slotWidth, measureWidth: measure
+        )
+        XCTAssertLessThan(common, pageOneOnlyCeiling)
+        // 无论停在哪一页，传入同一全量名单得到的公共上限都完全一致，且每个比分都不超宽。
+        for score in roster {
+            XCTAssertLessThanOrEqual(measure("\(score)", common), slotWidth + 0.01)
+        }
+        let negativeCeiling = MultiScorePaging.pagedCommonScoreCeiling(
+            scores: [0, -9999], baseCeiling: baseCeiling, slotWidth: slotWidth, measureWidth: measure
+        )
+        XCTAssertGreaterThan(negativeCeiling, 1)
+        XCTAssertLessThan(negativeCeiling, common)
+    }
+
     func testOnlyCompactPortraitWithPagingOrSettlementReservesOneBar() {
         XCTAssertEqual(MultiScorePaging.portraitBarHeight(size: .zero, pageCount: 2, rounds: true), 0)
         for roundMode in [false, true] {

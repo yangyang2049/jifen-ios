@@ -405,6 +405,50 @@ final class LocalDualDeviceRoomTests: XCTestCase {
         XCTAssertTrue(staleReason.hasPrefix("stale_revision"))
     }
 
+    func testWritableRoomPreservesPingPongServiceAndDisplayAcrossClients() throws {
+        for doubles in [false, true] {
+            for five in [false, true] {
+                let broker = LocalRoomBroker()
+                let seat = "seat-guest-1"
+                let host = LocalRoomClient(role: .host, seatId: nil, broker: broker)
+                let guest = LocalRoomClient(role: .guest, seatId: seat, broker: broker)
+                XCTAssertTrue(broker.joinGuest(seatId: seat))
+                var setup = SportsSetupResult(team1Name: "A", team2Name: "B")
+                setup.isSingles = !doubles
+                setup.maxSets = 3
+                setup.pointsPerSet = 21
+                setup.pingPongServeEveryFive = five
+                setup.team1Player1Name = "A1"
+                setup.team1Player2Name = "A2"
+                setup.team2Player1Name = "B1"
+                setup.team2Player2Name = "B2"
+                let game = CoScoreS1CheckpointFactory.effectiveGameType(.pingpong, setup: setup)
+                let seed = try XCTUnwrap(CoScoreS1CheckpointFactory.checkpoint(
+                    gameType: .pingpong, setup: setup, now: 1_796_400_000_000
+                ))
+                XCTAssertNotNil(broker.start(gameType: game.rawValue, projectState: CoScoreS1WireCodec.encode(seed)))
+                XCTAssertNotNil(broker.setWriteAllowed(true, seatId: seat))
+                XCTAssertTrue(host.sync(force: true))
+                XCTAssertTrue(guest.sync(force: true))
+                let initial = try XCTUnwrap(rallyState(try XCTUnwrap(host.checkpoint)))
+                XCTAssertEqual(initial.rules.usesFivePointService, five)
+                for n in 1...6 {
+                    let writer = n.isMultiple(of: 2) ? host : guest
+                    guard case .accepted = writer.submit(opId: "point-\(n)", intent: .rally(.pointWon(.left)), at: 20) else {
+                        return XCTFail("Writable room rejected point \(n)")
+                    }
+                    XCTAssertTrue(host.sync(force: true))
+                    XCTAssertTrue(guest.sync(force: true))
+                    XCTAssertEqual(host.checkpoint, guest.checkpoint)
+                    let state = try XCTUnwrap(rallyState(try XCTUnwrap(guest.checkpoint)))
+                    XCTAssertEqual(state.leftPoints, n)
+                    XCTAssertFalse(state.sidesSwapped)
+                    XCTAssertEqual(state.servingSide == initial.servingSide, (n / (five ? 5 : 2)).isMultiple(of: 2))
+                }
+            }
+        }
+    }
+
     func testLocalRoomPingPongDoublesRotatesServerAndSurvivesRestart() throws {
         let broker = LocalRoomBroker()
         let host = LocalRoomClient(role: .host, seatId: nil, broker: broker)

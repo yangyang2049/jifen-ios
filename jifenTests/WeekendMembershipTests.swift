@@ -165,7 +165,7 @@ final class WeekendMembershipTests: XCTestCase {
     }
 
     @MainActor
-    private func checkQuote(storefront: String, locale: String) async throws {
+    private func simulatedStore(storefront: String, locale: String) throws -> SKTestSession {
         let rate = try XCTUnwrap(NewYearLifetimeOffer.rates[storefront])
         // Keep this local to the test. Never attach a test store to the shipping scheme.
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".storekit")
@@ -175,8 +175,8 @@ final class WeekendMembershipTests: XCTestCase {
           "identifier": "\(UUID().uuidString)",
           "products": [{
             "displayPrice": "\(rate.offer)", "familyShareable": false, "internalID": "10001",
-            "localizations": [{"description": "Test", "displayName": "Lifetime", "locale": "en_US"}],
-            "productID": "\(sku)", "referenceName": "Lifetime", "type": "NonConsumable"
+            "localizations": [{"description": "Test", "displayName": "Fixture-\(storefront)", "locale": "\(locale)"}],
+            "productID": "\(sku)", "referenceName": "Fixture-\(storefront)", "type": "NonConsumable"
           }],
           "nonRenewingSubscriptions": [], "subscriptionGroups": [],
           "settings": {"_locale": "\(locale)", "_storefront": "\(storefront)"},
@@ -188,16 +188,64 @@ final class WeekendMembershipTests: XCTestCase {
         let store = try SKTestSession(contentsOf: file)
         store.storefront = storefront
         store.locale = Locale(identifier: locale)
-        defer { store.resetToDefaultState() }
-        let products = try await Product.products(for: [sku])
-        let product = try XCTUnwrap(products.first)
-        // The simulator may briefly report the previous SKTestSession's storefront on launch.
+        return store
+    }
+
+    private enum StoreFixtureError: Error {
+        case wrongStore(expected: String, observed: String?)
+        case unexpectedProduct(expected: String, observed: String)
+    }
+
+    // Storefront.current may still describe the previous session even when the
+    // new catalog is ready. Never combine that result with a different store.
+    @MainActor
+    private func simulatedProduct(in storefront: String) async throws -> Product {
+        let sku = StoreKitPurchaseManager.lifetimeProductID
         var country = await Storefront.current?.countryCode
-        for _ in 0..<30 {
-            if country == storefront { break }
+        for _ in 0..<30 where country != storefront {
             try await Task.sleep(for: .milliseconds(100))
             country = await Storefront.current?.countryCode
         }
+        guard country == storefront else {
+            throw StoreFixtureError.wrongStore(expected: storefront, observed: country)
+        }
+        let products = try await Product.products(for: [sku])
+        let product = try XCTUnwrap(products.first)
+        let after = await Storefront.current?.countryCode
+        guard after == storefront else {
+            throw StoreFixtureError.wrongStore(expected: storefront, observed: after)
+        }
+        let marker = "Fixture-\(storefront)"
+        guard product.displayName == marker else {
+            throw StoreFixtureError.unexpectedProduct(expected: marker, observed: product.displayName)
+        }
+        return product
+    }
+
+    @MainActor
+    func testSimulatedStorefrontTransitionRejectsPreviousQuote() async throws {
+        let previous: Product
+        do {
+            let usa = try simulatedStore(storefront: "USA", locale: "en_US")
+            defer { usa.resetToDefaultState() }
+            previous = try await simulatedProduct(in: "USA")
+        }
+        let china = try simulatedStore(storefront: "CHN", locale: "zh_CN")
+        defer { china.resetToDefaultState() }
+        let fresh = try await simulatedProduct(in: "CHN")
+        XCTAssertEqual(fresh.priceFormatStyle.currencyCode, "CNY")
+        let stale = try await MembershipStoreQuote.currentProduct(matching: previous, quotedStorefront: "USA")
+        XCTAssertNil(stale)
+        XCTAssertNil(NewYearLifetimeOffer.price(for: previous, storefront: "CHN", at: try date("2026-12-26T00:00:00Z")))
+    }
+
+    @MainActor
+    private func checkQuote(storefront: String, locale: String) async throws {
+        let rate = try XCTUnwrap(NewYearLifetimeOffer.rates[storefront])
+        let store = try simulatedStore(storefront: storefront, locale: locale)
+        defer { store.resetToDefaultState() }
+        let product = try await simulatedProduct(in: storefront)
+        let country = await Storefront.current?.countryCode
         XCTAssertEqual(country, storefront)
         XCTAssertEqual(product.priceFormatStyle.currencyCode, rate.currency)
         XCTAssertEqual(product.price, rate.offer)

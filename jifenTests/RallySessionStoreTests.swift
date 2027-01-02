@@ -13,6 +13,132 @@ final class RallySessionStoreTests: XCTestCase {
         .init(id: "right-bottom", name: "Blue B", role: "player")
     ]
 
+    func testPingPongServiceChangeMatrixDoesNotRepeatDecidingSetChange() {
+        for automatic in [false, true] {
+            for periodic in [false, true] {
+                for doubles in [false, true] {
+                    var setup = SportsSetupResult(team1Name: "A", team2Name: "B")
+                    setup.isSingles = !doubles
+                    setup.pointsPerSet = 21
+                    setup.maxSets = 1
+                    setup.autoChangeSides = automatic
+                    setup.pingPongServeEveryFive = periodic
+                    let store = RallySessionStore(leftName: "A", rightName: "B",
+                                                  gameType: doubles ? .pingpongDoubles : .pingpong,
+                                                  rules: setup.pingPongRules, participants: doubles ? participants : [])
+                    for total in 1...15 {
+                        // Reach 3–2, 5–5 and then 10–5 (only the decider changes ends).
+                        let side: MatchSide = total <= 10 && total.isMultiple(of: 2) ? .right : .left
+                        var events: [RallyMatchEvent] = []
+                        store.send(.pointWon(side), onEvents: { events = $0 })
+                        let due = total == 15
+                        let changes = events.filter { $0 == .sidesExchanged || $0 == .sidesExchangeReminder }
+                        XCTAssertEqual(changes, due ? [automatic ? .sidesExchanged : .sidesExchangeReminder] : [])
+                        XCTAssertEqual(store.state.sidesSwapped, automatic && total == 15)
+                        XCTAssertEqual(store.state.servingSide, (total / (periodic ? 5 : 2)).isMultiple(of: 2) ? .left : .right)
+                    }
+                }
+            }
+        }
+    }
+
+    func testOptionalFivePointServicePreservesEndsUndoAndMatchBoundary() throws {
+        for doubles in [false, true] {
+            for enabled in [false, true] {
+                for target in [11, 21] {
+                    var setup = SportsSetupResult(team1Name: "A", team2Name: "B")
+                    setup.isSingles = !doubles
+                    setup.pointsPerSet = target
+                    setup.maxSets = 3
+                    setup.autoChangeSides = true
+                    setup.pingPongServeEveryFive = enabled
+                    let store = RallySessionStore(leftName: "A", rightName: "B",
+                                                  gameType: doubles ? .pingpongDoubles : .pingpong,
+                                                  rules: setup.pingPongRules, participants: doubles ? participants : [])
+                    let active = enabled && target == 21
+                    for total in 1...10 {
+                        let before = store.state
+                        let scorer: MatchSide = total.isMultiple(of: 2) ? .right : .left
+                        store.send(.pointWon(scorer))
+                        let after = store.state
+                        XCTAssertFalse(after.sidesSwapped)
+                        let turns = total / (active ? 5 : 2)
+                        XCTAssertEqual(after.servingSide, turns.isMultiple(of: 2) ? .left : .right)
+                        if doubles {
+                            XCTAssertEqual(after.doubles?.serverSlotIndex, turns % 4)
+                            XCTAssertEqual(after.doubles?.receiverSlotIndex, (turns + 1) % 4)
+                        }
+                        if total.isMultiple(of: 5) {
+                            store.undo()
+                            XCTAssertEqual(store.state, before)
+                            store.send(.pointWon(scorer))
+                            XCTAssertEqual(store.state, after)
+                            let saved = try JSONEncoder().encode(after)
+                            XCTAssertEqual(try JSONDecoder().decode(RallyMatchState.self, from: saved), after)
+                        }
+                    }
+                }
+            }
+        }
+
+        var setup = SportsSetupResult(team1Name: "A", team2Name: "B")
+        setup.maxSets = 1
+        setup.pointsPerSet = 21
+        setup.pingPongServeEveryFive = true
+        let match = RallySessionStore(leftName: "A", rightName: "B", gameType: .pingpong, rules: setup.pingPongRules)
+        for _ in 1...9 { match.send(.pointWon(.left)) }
+        XCTAssertFalse(match.state.sidesSwapped)
+        match.send(.pointWon(.left)) // Deciding-set threshold.
+        XCTAssertTrue(match.state.sidesSwapped)
+        for _ in 1...4 { match.send(.pointWon(.right)) }
+        for _ in 11...20 { match.send(.pointWon(.left)) }
+        let endsBeforeMatchPoint = match.state.sidesSwapped
+        match.send(.pointWon(.left)) // 21–4 ends the match on total 25.
+        XCTAssertTrue(match.state.finished)
+        XCTAssertEqual(match.state.sidesSwapped, endsBeforeMatchPoint)
+    }
+
+    func testPingPongServiceAtRegularAndDeuceBoundariesWithUndo() throws {
+        for (target, interval) in [(11, 2), (21, 2), (21, 5)] {
+            for doubles in [false, true] {
+                let game: ScoreCore.GameType = doubles ? .pingpongDoubles : .pingpong
+                var setup = SportsSetupResult(team1Name: "A", team2Name: "B")
+                setup.isSingles = !doubles
+                setup.pointsPerSet = target
+                setup.pingPongServeEveryFive = interval == 5
+                setup.maxSets = 3
+                let store = RallySessionStore(leftName: "A", rightName: "B", gameType: game,
+                                              rules: setup.pingPongRules, participants: doubles ? participants : [])
+                let tieTotal = (target - 1) * 2
+                for total in 1...(tieTotal + 2) {
+                    let before = store.state
+                    let side: MatchSide = total.isMultiple(of: 2) ? .right : .left
+                    store.send(.pointWon(side))
+                    let turns = min(total, tieTotal) / interval + max(0, total - tieTotal)
+                    XCTAssertEqual(store.state.leftPoints + store.state.rightPoints, total)
+                    XCTAssertEqual(store.state.servingSide, turns.isMultiple(of: 2) ? .left : .right)
+                    if doubles {
+                        XCTAssertEqual(store.state.doubles?.serverSlotIndex, turns % 4)
+                        XCTAssertEqual(store.state.doubles?.receiverSlotIndex, (turns + 1) % 4)
+                    }
+                    if total == interval || total >= tieTotal {
+                        let after = store.state
+                        store.undo()
+                        XCTAssertEqual(store.state, before)
+                        store.send(.pointWon(side))
+                        XCTAssertEqual(store.state, after)
+                    }
+                }
+                XCTAssertEqual(store.state.leftPoints, target)
+                XCTAssertEqual(store.state.rightPoints, target)
+                store.send(.pointWon(.left))
+                XCTAssertEqual(store.state.leftSets, 0)
+                store.send(.pointWon(.left))
+                XCTAssertEqual(store.state.leftSets, 1)
+            }
+        }
+    }
+
     func testPingPongDoublesUsesCrossPlatformSlotOrder() {
         let store = RallySessionStore(
             leftName: "Red",

@@ -260,6 +260,55 @@ final class ScoreboardDisplayTests: XCTestCase {
         window.isHidden = true
     }
 
+    func testSharedScoresShrinkAndRecoverTogetherOnScreen() throws {
+        let size = CGSize(width: 360, height: 100)
+        func row(_ text: String) -> some View {
+            HStack(spacing: 0) {
+                ForEach(0..<4, id: \.self) { index in
+                    Text(index == 3 ? text : "8")
+                        .font(.system(size: 58, weight: .bold).monospacedDigit())
+                        .foregroundStyle(.white)
+                        .sharedScoreSize(58)
+                        .frame(width: 90, height: 100)
+                }
+            }.background(.black).scoreSizeGroup()
+        }
+        let window = UIWindow(frame: CGRect(origin: .zero, size: size))
+        let controller = UIHostingController(rootView: row("8"))
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        func heights(_ text: String) throws -> [Int] {
+            controller.rootView = row(text)
+            controller.view.layoutIfNeeded()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+                controller.view.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: true)
+            }
+            let context = try XCTUnwrap(CGContext(data: nil, width: 360, height: 100, bitsPerComponent: 8,
+                bytesPerRow: 360, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+            context.draw(try XCTUnwrap(image.cgImage), in: CGRect(origin: .zero, size: size))
+            let pixels = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+            var result = [Int](repeating: 0, count: 4)
+            for cell in 0..<4 {
+                for y in 0..<100 {
+                    let offset = y * 360 + cell * 90
+                    if (0..<90).contains(where: { pixels[offset + $0] > 128 }) { result[cell] += 1 }
+                }
+            }
+            print("Shared score ink heights for \(text) = \(result)")
+            XCTAssertGreaterThan(result.min() ?? 0, 10)
+            XCTAssertLessThanOrEqual((result.max() ?? 0) - (result.min() ?? 0), 1)
+            return result
+        }
+        let normal = try heights("8")
+        let fitted = try heights("8888")
+        XCTAssertLessThan(fitted[0], normal[0] - 10)
+        XCTAssertEqual(try heights("8"), normal)
+    }
+
     func testUnoSeriesProgressSurvivesTheDisplayWire() throws {
         var state = fixture(gameID: "uno", score: 42)
         state.sportState = [
@@ -2733,6 +2782,409 @@ final class ScoreboardDisplayTests: XCTestCase {
                 "\(label) rendered ToastView behind MenuDialog (whiteToastPixels=\(whiteToastPixels))"
             )
         }
+    }
+
+    func testFootballGoalBandScoreSlotComputesActualSlotWithoutDigitHeuristic() {
+        let widePanel = CGSize(width: 420, height: 390)
+        let wideBand = FootballGoalBand(width: widePanel.width, height: widePanel.height, stacked: false)
+        let regularNoKickoff = wideBand.scoreSlot(panel: widePanel, five: false, kickoff: false)
+        let regularKickoff = wideBand.scoreSlot(panel: widePanel, five: false, kickoff: true)
+        let fiveNoKickoff = wideBand.scoreSlot(panel: widePanel, five: true, kickoff: false)
+        let fiveKickoff = wideBand.scoreSlot(panel: widePanel, five: true, kickoff: true)
+
+        XCTAssertEqual(regularNoKickoff.width, 420 - 2 * 14, accuracy: 0.01)
+        XCTAssertEqual(regularKickoff.width, 420 - 2 * 130, accuracy: 0.01)
+        XCTAssertEqual(fiveNoKickoff.width, 420 - 2 * 80, accuracy: 0.01)
+        XCTAssertEqual(fiveKickoff.width, 420 - 2 * 130, accuracy: 0.01)
+        XCTAssertEqual(regularNoKickoff.heightLimit, fiveNoKickoff.heightLimit, accuracy: 0.01)
+        XCTAssertEqual(regularNoKickoff.heightLimit, max(18, (wideBand.top - widePanel.height / 2 - 5) / 0.45), accuracy: 0.01)
+
+        let narrowPanel = CGSize(width: 240, height: 360)
+        let narrowBand = FootballGoalBand(width: narrowPanel.width, height: narrowPanel.height, stacked: true)
+        let narrowFive = narrowBand.scoreSlot(panel: narrowPanel, five: true, kickoff: false)
+        let narrowKickoff = narrowBand.scoreSlot(panel: narrowPanel, five: true, kickoff: true)
+        XCTAssertEqual(narrowFive.width, 240 - 2 * 62, accuracy: 0.01)
+        XCTAssertEqual(narrowKickoff.width, 240 - 2 * 110, accuracy: 0.01)
+    }
+
+    func testTwoSideProjectionMainScoreDoesNotShrinkNamesOrSetsAcrossDigitCounts() throws {
+        let viewports = [
+            CGSize(width: 1280, height: 720),
+            CGSize(width: 852, height: 393),
+            CGSize(width: 393, height: 852)
+        ]
+        for projection in [ScoreboardExternalProjection.localProjection, .synchronizedDisplay] {
+            for viewport in viewports {
+                for gameID in ["football", "football_5v5", "pingpong", "snooker"] {
+                    func model(leftScore: String, rightScore: String) throws -> DisplayTwoSideRenderModel {
+                        var state = fixture(
+                            gameID: gameID,
+                            leftName: "主队",
+                            rightName: "客队",
+                            leftScore: leftScore,
+                            rightScore: rightScore,
+                            revision: 1
+                        )
+                        if gameID == "pingpong" {
+                            state.teams[0].sets = 2
+                            state.teams[1].sets = 1
+                        }
+                        return try XCTUnwrap(
+                            DisplayPanelProjection(state: state, projection: projection)
+                                .twoSideModel(for: .twoSide, viewport: viewport)
+                        )
+                    }
+
+                    let baseline = try model(leftScore: "8", rightScore: "0")
+                    for candidate in [("1111", "8"), ("8888", "8"), ("-9999", "8")] {
+                        let wide = try model(leftScore: candidate.0, rightScore: candidate.1)
+                        XCTAssertEqual(
+                            wide.scoreFontSize,
+                            baseline.scoreFontSize,
+                            accuracy: 0.01,
+                            "\(gameID) \(projection) \(viewport) \(candidate.0): main score ceiling should not use digit heuristic"
+                        )
+                        XCTAssertEqual(
+                            wide.nameFontSize,
+                            baseline.nameFontSize,
+                            accuracy: 0.01,
+                            "\(gameID) \(projection) \(viewport) \(candidate.0): team name should not shrink with score digits"
+                        )
+                        XCTAssertEqual(
+                            wide.setsFontSize,
+                            baseline.setsFontSize,
+                            accuracy: 0.01,
+                            "\(gameID) \(projection) \(viewport) \(candidate.0): set score should not shrink with score digits"
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    func testMultiGridTileScoreCeilingIgnoresDigitCountHeuristic() {
+        let cellSize = CGSize(width: 200, height: 320)
+        let pref = ScoreboardTypographyPreference.default(font: .default)
+        func resolve(_ text: String) -> ScoreboardTypographyResult {
+            ScoreboardTypographyResolver.resolve(
+                ScoreboardTypographyLayoutContext(
+                    profile: .multi,
+                    containerSize: cellSize,
+                    nameText: "Player 1",
+                    scoreText: text,
+                    preference: pref,
+                    horizontalPadding: 12,
+                    reservedHeight: 20,
+                    isLargeScreen: false
+                )
+            )
+        }
+
+        let singleBaseline = resolve("8")
+        let singleCeiling = DisplayMultiGridSurface.tileScoreCeiling(
+            singleRow: true,
+            cellHeight: cellSize.height,
+            scoreScale: 1,
+            typography: singleBaseline
+        )
+        let multiCeilingBaseline = DisplayMultiGridSurface.tileScoreCeiling(
+            singleRow: false,
+            cellHeight: cellSize.height,
+            scoreScale: 1,
+            typography: singleBaseline
+        )
+
+        XCTAssertEqual(singleCeiling, cellSize.height * 0.28, accuracy: 0.01)
+        for text in ["1111", "8888", "-9999"] {
+            let resolved = resolve(text)
+            XCTAssertEqual(
+                DisplayMultiGridSurface.tileScoreCeiling(
+                    singleRow: true,
+                    cellHeight: cellSize.height,
+                    scoreScale: 1,
+                    typography: resolved
+                ),
+                singleCeiling,
+                accuracy: 0.01,
+                "singleRow score ceiling should not compress by digit count for \(text)"
+            )
+            XCTAssertEqual(
+                DisplayMultiGridSurface.tileScoreCeiling(
+                    singleRow: false,
+                    cellHeight: cellSize.height,
+                    scoreScale: 1,
+                    typography: resolved
+                ),
+                multiCeilingBaseline,
+                accuracy: 0.01,
+                "multiRow score ceiling should use linkedScoreSize without heuristic cap for \(text)"
+            )
+            XCTAssertGreaterThan(
+                resolved.linkedScoreSize,
+                resolved.scoreFontSize,
+                "\(text) in 200pt cell should not inherit heuristic width cap from scoreFontSize"
+            )
+        }
+    }
+
+    func testSharedScoreFitHandlesProportional1111Vs8888NegativeUndoAndTierIsolation() throws {
+        let font = UIFont.systemFont(ofSize: 100, weight: .bold)
+        let available = CGSize(width: 140, height: 120)
+        func measure(_ text: String) -> CGSize {
+            (text as NSString).size(withAttributes: [.font: font])
+        }
+
+        let onesLimit = try XCTUnwrap(ScoreGroupFit.limit(points: 100, natural: measure("1111"), available: available))
+        let eightsLimit = try XCTUnwrap(ScoreGroupFit.limit(points: 100, natural: measure("8888"), available: available))
+        let negativeLimit = try XCTUnwrap(ScoreGroupFit.limit(points: 100, natural: measure("-9999"), available: available))
+        let singleLimit = try XCTUnwrap(ScoreGroupFit.limit(points: 100, natural: measure("8"), available: available))
+
+        XCTAssertGreaterThan(onesLimit, eightsLimit, "Proportional 1111 should fit larger than 8888")
+        XCTAssertLessThan(negativeLimit, eightsLimit, "Negative -9999 should fit tighter than 8888")
+        XCTAssertEqual(singleLimit, 100, accuracy: 0.01)
+
+        // Same-tier peers shrink together; bench tier stays isolated.
+        var group: [ScoreTier: CGFloat] = [:]
+        ScoreGroupFit.merge(&group, [.main: singleLimit])
+        ScoreGroupFit.merge(&group, [.main: negativeLimit])
+        ScoreGroupFit.merge(&group, [.bench: 42])
+        XCTAssertEqual(group[.main] ?? 0, negativeLimit, accuracy: 0.01)
+        XCTAssertEqual(group[.bench] ?? 0, 42, accuracy: 0.01)
+
+        // Undo back to single digit recovers full main tier size without affecting bench.
+        var undone: [ScoreTier: CGFloat] = [:]
+        ScoreGroupFit.merge(&undone, [.main: singleLimit])
+        ScoreGroupFit.merge(&undone, [.main: singleLimit])
+        ScoreGroupFit.merge(&undone, [.bench: 42])
+        XCTAssertEqual(undone[.main] ?? 0, singleLimit, accuracy: 0.01)
+        XCTAssertEqual(undone[.bench] ?? 0, 42, accuracy: 0.01)
+    }
+
+    func testSharedScoresRender1111Vs8888NegativeUndoAndSeparateBenchTierOnScreen() throws {
+        let size = CGSize(width: 360, height: 150)
+        func board(_ text: String, probeOnly: Bool) -> some View {
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    ForEach(0..<3, id: \.self) { index in
+                        Text(index == 2 ? text : "8")
+                            .font(.system(size: 58, weight: .bold))
+                            .foregroundStyle(probeOnly ? .clear : .white)
+                            .overlay {
+                                // Same-glyph probe inside sharedScoreSize content:
+                                // does not affect layout/measurement of the real score,
+                                // and inherits the exact scaleEffect computed for each cell.
+                                Text("8")
+                                    .font(.system(size: 58, weight: .bold))
+                                    .fixedSize()
+                                    .foregroundStyle(probeOnly ? .white : .clear)
+                            }
+                            .sharedScoreSize(58, tier: .main)
+                            .frame(width: 120, height: 100)
+                    }
+                }
+                Text("8")
+                    .font(.system(size: 30, weight: .bold))
+                    .foregroundStyle(.white)
+                    .sharedScoreSize(30, tier: .bench)
+                    .frame(width: 120, height: 50)
+            }
+            .background(.black)
+            .scoreSizeGroup()
+        }
+
+        let window = UIWindow(frame: CGRect(origin: .zero, size: size))
+        let controller = UIHostingController(rootView: board("8", probeOnly: false))
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+
+        func renderHeights(_ text: String, probeOnly: Bool) throws -> (main: [Int], bench: Int) {
+            controller.rootView = board(text, probeOnly: probeOnly)
+            controller.view.layoutIfNeeded()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+                controller.view.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: true)
+            }
+            let context = try XCTUnwrap(CGContext(
+                data: nil,
+                width: 360,
+                height: 150,
+                bitsPerComponent: 8,
+                bytesPerRow: 360,
+                space: CGColorSpaceCreateDeviceGray(),
+                bitmapInfo: CGImageAlphaInfo.none.rawValue
+            ))
+            context.draw(try XCTUnwrap(image.cgImage), in: CGRect(origin: .zero, size: size))
+            let pixels = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+            var mainHeights = [Int](repeating: 0, count: 3)
+            for cell in 0..<3 {
+                for y in 0..<100 {
+                    let offset = y * 360 + cell * 120
+                    if (0..<120).contains(where: { pixels[offset + $0] > 128 }) { mainHeights[cell] += 1 }
+                }
+            }
+            var benchHeight = 0
+            for y in 100..<150 {
+                let offset = y * 360
+                if (0..<360).contains(where: { pixels[offset + $0] > 128 }) { benchHeight += 1 }
+            }
+            return (mainHeights, benchHeight)
+        }
+
+        func measureGroup(_ label: String, text: String) throws -> (realMain: [Int], probeMain: [Int], bench: Int) {
+            let real = try renderHeights(text, probeOnly: false)
+            let probe = try renderHeights(text, probeOnly: true)
+            let realDiff = (real.main.max() ?? 0) - (real.main.min() ?? 0)
+            let probeDiff = (probe.main.max() ?? 0) - (probe.main.min() ?? 0)
+            print("Shared score fit [\(label)] text=\(text) realMain=\(real.main) realDiff=\(realDiff) probeMain=\(probe.main) probeDiff=\(probeDiff) bench=\(real.bench) probeBench=\(probe.bench)")
+            XCTAssertGreaterThan(real.main.min() ?? 0, 10, "\(label): real score ink missing realMain=\(real.main)")
+            XCTAssertGreaterThan(probe.main.min() ?? 0, 10, "\(label): same-glyph probe ink missing probeMain=\(probe.main)")
+            XCTAssertLessThanOrEqual(
+                abs(real.main[0] - real.main[1]),
+                1,
+                "\(label): same-glyph real peers diverged realMain=\(real.main)"
+            )
+            XCTAssertLessThanOrEqual(
+                abs(probe.main[0] - real.main[0]),
+                1,
+                "\(label): probe diverged from real cell 0 realMain=\(real.main) probeMain=\(probe.main)"
+            )
+            XCTAssertLessThanOrEqual(
+                abs(probe.main[1] - real.main[1]),
+                1,
+                "\(label): probe diverged from real cell 1 realMain=\(real.main) probeMain=\(probe.main)"
+            )
+            XCTAssertLessThanOrEqual(
+                probeDiff,
+                1,
+                "\(label): same-glyph probe ink heights diverged realMain=\(real.main) probeMain=\(probe.main)"
+            )
+            XCTAssertLessThanOrEqual(
+                abs(probe.bench - real.bench),
+                1,
+                "\(label): bench probe diverged bench=\(real.bench) probeBench=\(probe.bench)"
+            )
+            return (real.main, probe.main, real.bench)
+        }
+
+        let normal = try measureGroup("normal", text: "8")
+        let ones = try measureGroup("ones", text: "1111")
+        let eights = try measureGroup("eights", text: "8888")
+        let negative = try measureGroup("negative", text: "-9999")
+        let undone = try measureGroup("undone", text: "8")
+
+        XCTAssertGreaterThan(ones.realMain[0], eights.realMain[0], "Proportional 1111 should render taller than 8888")
+        XCTAssertGreaterThan(ones.probeMain[2], eights.probeMain[2], "Proportional 1111 probe should render taller than 8888")
+        XCTAssertLessThan(negative.realMain[0], eights.realMain[0], "Negative -9999 should shrink peers further than 8888")
+        XCTAssertLessThan(negative.probeMain[2], eights.probeMain[2], "Negative -9999 probe should shrink further than 8888")
+        XCTAssertEqual(undone.realMain, normal.realMain, "Undo should recover all main-tier peers to original height")
+        XCTAssertEqual(undone.probeMain, normal.probeMain, "Undo should recover all main-tier probes to original height")
+        XCTAssertEqual(ones.bench, normal.bench, "Bench tier should stay isolated from main-tier shrinking")
+        XCTAssertEqual(negative.bench, normal.bench, "Bench tier should stay isolated from negative main score")
+    }
+
+    func testFootballKickoffVisibilityMatchesOverlayChromeAndSE2Slot() {
+        XCTAssertTrue(
+            ScoreboardTemplate.isFootballKickoffVisible(
+                hasKickoffOverlay: true,
+                hasContentOverlay: true,
+                isEditMode: false,
+                isStyleEditing: false,
+                showDisplaySettings: false,
+                usesPhotoTheme: false,
+                hasFootballClock: true
+            ),
+            "Non-edit pre-kickoff football board should keep kickoff card reservation"
+        )
+        XCTAssertFalse(
+            ScoreboardTemplate.isFootballKickoffVisible(
+                hasKickoffOverlay: true,
+                hasContentOverlay: true,
+                isEditMode: true,
+                isStyleEditing: false,
+                showDisplaySettings: false,
+                usesPhotoTheme: false,
+                hasFootballClock: true
+            ),
+            "Score edit mode hides kickoff overlay and must not report it visible"
+        )
+        XCTAssertFalse(
+            ScoreboardTemplate.isFootballKickoffVisible(
+                hasKickoffOverlay: true,
+                hasContentOverlay: true,
+                isEditMode: false,
+                isStyleEditing: true,
+                showDisplaySettings: false,
+                usesPhotoTheme: false,
+                hasFootballClock: true
+            ),
+            "Style edit mode hides kickoff overlay and must not reserve 220pt for it"
+        )
+        XCTAssertFalse(
+            ScoreboardTemplate.isFootballKickoffVisible(
+                hasKickoffOverlay: true,
+                hasContentOverlay: true,
+                isEditMode: false,
+                isStyleEditing: false,
+                showDisplaySettings: true,
+                usesPhotoTheme: false,
+                hasFootballClock: true
+            ),
+            "Display settings hides kickoff overlay and must not reserve 220pt for it"
+        )
+        XCTAssertFalse(
+            ScoreboardTemplate.isFootballKickoffVisible(
+                hasKickoffOverlay: true,
+                hasContentOverlay: true,
+                isEditMode: false,
+                isStyleEditing: false,
+                showDisplaySettings: false,
+                usesPhotoTheme: true,
+                hasFootballClock: true
+            ),
+            "Photo theme suppresses contentOverlayProvider kickoff card on football boards"
+        )
+
+        // SE2 landscape (667 x 375) -> half panel 333.5 x 375.
+        let se2Panel = CGSize(width: 667.0 / 2.0, height: 375.0)
+        let band = FootballGoalBand(width: se2Panel.width, height: se2Panel.height, stacked: false)
+        let footballKickoffSlot = band.scoreSlot(panel: se2Panel, five: false, kickoff: true)
+        let footballHiddenKickoffSlot = band.scoreSlot(panel: se2Panel, five: false, kickoff: false)
+        let futsalHiddenKickoffSlot = band.scoreSlot(panel: se2Panel, five: true, kickoff: false)
+
+        XCTAssertEqual(footballKickoffSlot.width, 113.5, accuracy: 0.01)
+        XCTAssertEqual(footballHiddenKickoffSlot.width, 305.5, accuracy: 0.01)
+        XCTAssertEqual(futsalHiddenKickoffSlot.width, 173.5, accuracy: 0.01)
+
+        // In score edit mode (TeamSection else branch), +/- buttons (50*2) + spacing (16*2) = 132pt
+        // leave 201.5pt for the shared-size score text rather than 113.5pt.
+        let editControlsAndSpacing: CGFloat = 50 * 2 + 16 * 2
+        let editScoreSlotWidth = se2Panel.width - editControlsAndSpacing
+        XCTAssertEqual(editScoreSlotWidth, 201.5, accuracy: 0.01)
+
+        let editCeiling = ScoreboardLayoutMetrics.editMainScoreFontSize(
+            regularSize: ScoreboardLayoutMetrics.mainScoreFontSize(halfViewportHeight: se2Panel.height)
+        )
+        let regularScoreLimit = ScoreGroupFit.limit(
+            points: editCeiling,
+            natural: CGSize(width: 120, height: editCeiling),
+            available: CGSize(width: editScoreSlotWidth, height: se2Panel.height)
+        )
+        let wideScoreLimit = ScoreGroupFit.limit(
+            points: editCeiling,
+            natural: CGSize(width: 260, height: editCeiling),
+            available: CGSize(width: editScoreSlotWidth, height: se2Panel.height)
+        )
+        XCTAssertEqual(regularScoreLimit ?? 0, editCeiling, accuracy: 0.01)
+        XCTAssertGreaterThan(wideScoreLimit ?? 0, 0)
+        XCTAssertLessThan(wideScoreLimit ?? .greatestFiniteMagnitude, editCeiling)
+
+        var merged: [ScoreTier: CGFloat] = [:]
+        if let regularScoreLimit { ScoreGroupFit.merge(&merged, [.main: regularScoreLimit]) }
+        if let wideScoreLimit { ScoreGroupFit.merge(&merged, [.main: wideScoreLimit]) }
+        XCTAssertEqual(merged[.main] ?? 0, wideScoreLimit ?? -1, accuracy: 0.01)
     }
 }
 

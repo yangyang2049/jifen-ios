@@ -474,4 +474,159 @@ final class BadmintonOpeningCourtTests: XCTestCase {
             ["甲", "Blue A", "Red B", "Blue B"]
         )
     }
+
+    func testSetupOpeningCourtPolicyCoversAllQualifyingDoublesAndExcludesSinglesAndOtherSports() {
+        // 需要首局在 Setup 确认站位的双打项目
+        XCTAssertEqual(DoublesOpeningCourtPolicy.setupOpeningCourtSport(for: .badminton, isSingles: false), .badmintonDoubles)
+        XCTAssertEqual(DoublesOpeningCourtPolicy.setupOpeningCourtSport(for: .pingpong, isSingles: false), .pingpongDoubles)
+        XCTAssertEqual(DoublesOpeningCourtPolicy.setupOpeningCourtSport(for: .pickleball, isSingles: false), .pickleballDoubles)
+        XCTAssertEqual(DoublesOpeningCourtPolicy.setupOpeningCourtSport(for: .tennis, isSingles: false), .tennisDoubles)
+        XCTAssertEqual(DoublesOpeningCourtPolicy.setupOpeningCourtSport(for: .softTennis, isSingles: false), .tennisDoubles)
+        XCTAssertEqual(DoublesOpeningCourtPolicy.setupOpeningCourtSport(for: .padel, isSingles: false), .tennisDoubles)
+        XCTAssertEqual(DoublesOpeningCourtPolicy.setupOpeningCourtSport(for: .padel, isSingles: true), .tennisDoubles)
+
+        // 单打路径一律不弹
+        for sport: jifen.GameType in [.badminton, .pingpong, .pickleball, .tennis, .softTennis] {
+            XCTAssertNil(DoublesOpeningCourtPolicy.setupOpeningCourtSport(for: sport, isSingles: true), sport.rawValue)
+        }
+
+        // 无需站位确认的其余双打/团体项目保持原样
+        for sport: jifen.GameType in [.foosball, .shuttlecock, .beachVolleyball, .snooker, .eightBall, .archery, .basketball, .volleyball] {
+            XCTAssertNil(DoublesOpeningCourtPolicy.setupOpeningCourtSport(for: sport, isSingles: false), sport.rawValue)
+        }
+
+        // 小组双打路径
+        XCTAssertEqual(DoublesOpeningCourtPolicy.setupOpeningCourtSport(for: .badminton, isSingles: false, inGroup: true), .badmintonDoubles)
+        XCTAssertEqual(DoublesOpeningCourtPolicy.setupOpeningCourtSport(for: .pingpong, isSingles: false, inGroup: true), .pingpongDoubles)
+        XCTAssertEqual(DoublesOpeningCourtPolicy.setupOpeningCourtSport(for: .pickleball, isSingles: false, inGroup: true), .pickleballDoubles)
+        XCTAssertEqual(DoublesOpeningCourtPolicy.setupOpeningCourtSport(for: .tennis, isSingles: false, inGroup: true), .tennisDoubles)
+        XCTAssertNil(DoublesOpeningCourtPolicy.setupOpeningCourtSport(for: .badminton, isSingles: true, inGroup: true))
+        XCTAssertNil(DoublesOpeningCourtPolicy.setupOpeningCourtSport(for: .shuttlecock, isSingles: false, inGroup: true))
+    }
+
+    func testInBoardSetOneOpeningCourtSkipsWhenConfirmedInSetupAndKeepsFallback() {
+        let confirmed = BadmintonOpeningCourt(redSwapped: true, blueSwapped: false, endsSwapped: true)
+        for sport: ScoreCore.GameType in [.badmintonDoubles, .pingpongDoubles, .pickleballDoubles] {
+            // Setup 已确认首局站位 → 进计分板不再重复弹窗
+            XCTAssertFalse(
+                DoublesOpeningCourtPolicy.requiresInBoardSetOneOpeningCourt(
+                    gameType: sport,
+                    collaborative: false,
+                    resuming: false,
+                    watchLinked: false,
+                    confirmedOpeningCourt: confirmed
+                ),
+                sport.rawValue
+            )
+            // 未经 Setup 确认的本机新赛仍保留板内回退
+            XCTAssertTrue(
+                DoublesOpeningCourtPolicy.requiresInBoardSetOneOpeningCourt(
+                    gameType: sport,
+                    collaborative: false,
+                    resuming: false,
+                    watchLinked: false,
+                    confirmedOpeningCourt: nil
+                ),
+                sport.rawValue
+            )
+            // 协同、续局、手表联动都不在板内弹首局确认
+            XCTAssertFalse(DoublesOpeningCourtPolicy.requiresInBoardSetOneOpeningCourt(gameType: sport, collaborative: true, resuming: false, watchLinked: false, confirmedOpeningCourt: nil))
+            XCTAssertFalse(DoublesOpeningCourtPolicy.requiresInBoardSetOneOpeningCourt(gameType: sport, collaborative: false, resuming: true, watchLinked: false, confirmedOpeningCourt: nil))
+            XCTAssertFalse(DoublesOpeningCourtPolicy.requiresInBoardSetOneOpeningCourt(gameType: sport, collaborative: false, resuming: false, watchLinked: true, confirmedOpeningCourt: nil))
+        }
+        // 单打与其他双打项目不弹
+        for sport: ScoreCore.GameType in [.badminton, .pingpong, .pickleball, .foosballDoubles] {
+            XCTAssertFalse(DoublesOpeningCourtPolicy.requiresInBoardSetOneOpeningCourt(gameType: sport, collaborative: false, resuming: false, watchLinked: false, confirmedOpeningCourt: nil))
+        }
+    }
+
+    @MainActor
+    func testSetupConfirmedPingPongDoublesPreservesUndoAndTriggersSetTwoConfirmation() {
+        let confirmed = BadmintonOpeningCourt(redSwapped: true, blueSwapped: false, endsSwapped: true)
+        let store = RallySessionStore(
+            leftName: "Red",
+            rightName: "Blue",
+            gameType: .pingpongDoubles,
+            rules: .pingPong(maxSets: 5),
+            participants: [
+                .init(id: "left-top", name: names[0], role: "player"),
+                .init(id: "left-bottom", name: names[2], role: "player"),
+                .init(id: "right-top", name: names[1], role: "player"),
+                .init(id: "right-bottom", name: names[3], role: "player")
+            ],
+            openingServer: .left,
+            openingCourt: confirmed,
+            resumeRepository: temporaryRepository()
+        )
+        XCTAssertTrue(store.state.sidesSwapped)
+        XCTAssertEqual(store.state.doubles?.serverSlotIndex, 2)
+        XCTAssertEqual(store.state.doubles?.receiverSlotIndex, 1)
+        if case .pingPong(let rotation) = store.state.doubles?.rotation {
+            XCTAssertEqual(rotation.confirmedOpeningOrder, true)
+            XCTAssertNil(rotation.pendingGameOpening)
+        } else {
+            XCTFail("Missing pingpong doubles rotation")
+        }
+
+        // 首分后撤销仍保留已确认的首局站位基线
+        store.send(.pointWon(.left))
+        XCTAssertEqual(store.state.leftPoints, 1)
+        let undoExpectation = expectation(description: "undo first point")
+        store.undo { success in
+            XCTAssertTrue(success)
+            undoExpectation.fulfill()
+        }
+        wait(for: [undoExpectation], timeout: 2.0)
+        XCTAssertEqual(store.state.leftPoints, 0)
+        XCTAssertTrue(store.state.sidesSwapped)
+        XCTAssertEqual(store.state.doubles?.serverSlotIndex, 2)
+        XCTAssertEqual(store.state.doubles?.receiverSlotIndex, 1)
+
+        // 打完第一局后，第二局进入 0:0 仍触发计分板横屏局间站位确认
+        for _ in 0..<11 {
+            store.send(.pointWon(.left))
+        }
+        XCTAssertEqual(store.state.currentSet, 2)
+        if case .pingPong(let nextRotation) = store.state.doubles?.rotation {
+            XCTAssertEqual(nextRotation.confirmedOpeningOrder, true)
+            XCTAssertNotNil(nextRotation.pendingGameOpening)
+        } else {
+            XCTFail("Missing set 2 pingpong doubles rotation")
+        }
+    }
+
+    @MainActor
+    func testCoScoreS1CheckpointFactoryAppliesConfirmedOpeningCourtForDoubles() {
+        let confirmed = BadmintonOpeningCourt(redSwapped: true, blueSwapped: false, endsSwapped: true)
+        let setup = SportsSetupResult(
+            team1Name: "Red",
+            team2Name: "Blue",
+            isSingles: false,
+            team1Player1Name: names[0],
+            team1Player2Name: names[2],
+            team2Player1Name: names[1],
+            team2Player2Name: names[3],
+            servingSide: "left",
+            doublesOpeningCourt: confirmed
+        )
+        let checkpoint = CoScoreS1CheckpointFactory.rally(from: setup, gameType: .badmintonDoubles, now: 1_000)
+        guard case .rally(let state) = checkpoint?.payload else {
+            return XCTFail("Expected rally checkpoint")
+        }
+        XCTAssertTrue(state.sidesSwapped)
+        XCTAssertEqual(state.doubles?.serverSlotIndex, 0)
+        XCTAssertEqual(state.doubles?.receiverSlotIndex, 1)
+        XCTAssertEqual(state.doubles?.playerNames, names)
+    }
+
+    func testLongNameLeftServeSwapTeamAMovesLongNameToServerSlot() {
+        let playerNames = ["Alexandra Tournament Partner", "蓝A", "红B", "蓝B"]
+        let initial = BadmintonOpeningCourt.initial
+        XCTAssertEqual(playerNames[initial.openingSlot(red: true, sport: .badmintonDoubles)], "红B")
+        let swapped = initial.swappedPlayers(screenLeft: true)
+        XCTAssertEqual(
+            playerNames[swapped.openingSlot(red: true, sport: .badmintonDoubles)],
+            "Alexandra Tournament Partner"
+        )
+    }
 }

@@ -2029,6 +2029,33 @@ final class ScoreboardRecordV4Tests: XCTestCase {
         }
     }
 
+    func testPingPongServiceIntervalsSurviveLocalAndLinkedRecordSetup() throws {
+        for coreType in [ScoreCore.GameType.pingpong, .pingpongDoubles] {
+            for (points, enabled) in [(21, true), (21, false), (11, true)] {
+                var draft = SportsSetupResult(team1Name: "Red", team2Name: "Blue")
+                draft.pointsPerSet = points
+                draft.autoChangeSides = false
+                draft.pingPongServeEveryFive = enabled
+                let store = RallySessionStore(
+                    leftName: "Red", rightName: "Blue", gameType: coreType, rules: draft.pingPongRules
+                )
+                let local = ScoreboardRecordConfiguration.rally(
+                    gameType: coreType, state: store.state, voiceAnnouncement: false
+                )
+                let linked = MatchRecordProjector.project(
+                    snapshot: .rally(store.state), gameType: coreType, winnerSide: nil,
+                    participantNames: ["Red", "Blue"]
+                ).projectConfiguration.mapValues { AnyCodable($0) }
+                for configuration in [local, linked] {
+                    let record = makeConfigurationRecord(gameType: .pingpong, configuration: configuration)
+                    let restored = ScoreboardRecordConfiguration.setup(from: record)
+                    XCTAssertEqual(restored.pingPongRules.usesFivePointService, points == 21 && enabled)
+                    if points == 21 && enabled { XCTAssertEqual(restored.autoChangeSides, false) }
+                }
+            }
+        }
+    }
+
     func testAllTenSinglesAndDoublesModesRoundTripStableIdentityAndSetup() throws {
         let rallyModes: [(ScoreCore.GameType, RallyRuleSet)] = [
             (.pingpong, .pingPong(maxSets: 5, matchCompletionMode: .playAll)),
@@ -3133,5 +3160,77 @@ final class ScoreboardRecordV4Tests: XCTestCase {
 
     private func actionBody(_ raw: String) -> String {
         raw.split(separator: "|", maxSplits: 1).dropFirst().first.map(String.init) ?? raw
+    }
+
+    // MARK: - B5 提前结束判定（斗牛 endReason == "early" 且不误伤兔子）
+
+    func testDouniuLegacyEndReasonEarlyMarksRecordEndedEarlyWithoutWinner() {
+        var record = makeRecord(id: "b5-douniu-early", gameType: .douniu)
+        record.extraData = [
+            "douniu": AnyCodable(["endReason": "early", "mode": "wheel"]),
+            "players": AnyCodable([
+                ["playerId": 0, "name": "甲", "finalScore": 12] as [String: Any],
+                ["playerId": 1, "name": "乙", "finalScore": 8] as [String: Any]
+            ]),
+            "winnerPlayerIds": AnyCodable([0])
+        ]
+        XCTAssertTrue(record.endedEarly)
+        XCTAssertTrue(ScoreboardRecordSummary(from: record).endedEarly)
+        XCTAssertNil(record.resolvedWinnerIdentity)
+
+        // RecordStandings does not mark tiebreak decided when endedEarly
+        var tiedEarly = record
+        tiedEarly.extraData?["players"] = AnyCodable([
+            ["playerId": 0, "name": "甲", "finalScore": 12] as [String: Any],
+            ["playerId": 1, "name": "乙", "finalScore": 12] as [String: Any]
+        ])
+        let standings = RecordStandings.standings(for: tiedEarly)
+        XCTAssertTrue(standings.allSatisfy { !$0.decided })
+    }
+
+    func testRabbitRackEndedReasonIsNotTreatedAsWholeMatchEndedEarly() {
+        var record = makeRecord(id: "b5-rabbit-rack", gameType: .eightBall)
+        record.extraData = [
+            "rabbit": AnyCodable(["endedReason": "early", "racks": 3])
+        ]
+        XCTAssertFalse(record.endedEarly)
+        XCTAssertFalse(ScoreboardRecordSummary(from: record).endedEarly)
+    }
+
+    // MARK: - C1/C2 列表展示（麻将完赛局数与本地化 vs 分隔符）
+
+    func testMahjongFinishedListPresentationIncludesHandsMetaText() throws {
+        let hands = [
+            MahjongRecapHand(hand: 1, net: [4, -4, 0, 0], scores: [4, -4, 0, 0], lines: ["胡牌"]),
+            MahjongRecapHand(hand: 2, net: [2, -2, 0, 0], scores: [6, -6, 0, 0], lines: ["胡牌"]),
+            MahjongRecapHand(hand: 3, net: [4, -4, 0, 0], scores: [10, -10, 0, 0], lines: ["胡牌"])
+        ]
+        let encodedHands = String(decoding: try JSONEncoder().encode(hands), as: UTF8.self)
+        var record = makeRecord(id: "c1-mahjong-hands", gameType: .mahjong)
+        record.extraData = [
+            "players": AnyCodable([
+                ["name": "东", "finalScore": 10] as [String: Any],
+                ["name": "南", "finalScore": -10] as [String: Any],
+                ["name": "西", "finalScore": 0] as [String: Any],
+                ["name": "北", "finalScore": 0] as [String: Any]
+            ]),
+            "mahjongHands": AnyCodable(encodedHands)
+        ]
+        let presentation = RecordListPresentation(ScoreboardRecordSummary(from: record))
+        XCTAssertEqual(
+            presentation.mahjongHandsText,
+            String.localizedStringWithFormat(NSLocalizedString("record_mahjong_hands", value: "%1$d 局", comment: ""), 3)
+        )
+    }
+
+    func testRecordListPresentationUsesLocalizedVsSeparator() {
+        let record = makeConfigurationRecord(
+            gameType: .snooker,
+            configuration: ["matchTitle": AnyCodable("决赛")]
+        )
+        let presentation = RecordListPresentation(ScoreboardRecordSummary(from: record))
+        XCTAssertEqual(presentation.names, "红队\(RecordListPresentation.vsSeparator)蓝队")
+        XCTAssertTrue(RecordListPresentation.vsSeparator.hasPrefix(" ") && RecordListPresentation.vsSeparator.hasSuffix(" "))
+        XCTAssertFalse(RecordListPresentation.vsSeparator.contains("  "))
     }
 }

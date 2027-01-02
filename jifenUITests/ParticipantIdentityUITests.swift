@@ -7,20 +7,26 @@ final class ParticipantIdentityUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
             "-UITestSkipLegalConsent", "-UITestSkipScoreboardUsageHints", "-UITestRecordFixtures"]
+        XCUIDevice.shared.orientation = .portrait
         app.launch()
         defer { app.terminate() }
-        app.descendants(matching: .any)["main_tab_1"].firstMatch.tap()
+        let records = app.tabBars.buttons["记录"]
+        XCTAssertTrue(records.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        records.tap()
         let row = app.buttons["record_row_pingpong"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 6))
         XCTAssertTrue(row.isHittable)
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "记录条目-图标名称时长比分"; shot.lifetime = .keepAlways; add(shot)
 
-        app.descendants(matching: .any)["main_tab_0"].firstMatch.tap()
+        app.tabBars.buttons["首页"].tap()
+        XCTAssertTrue(app.buttons["home_scan_button"].waitForExistence(timeout: 5))
         let recent = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "recent_record_")).firstMatch
         for _ in 0..<10 {
-            if recent.exists && recent.isHittable { break }
-            app.scrollViews.firstMatch.swipeUp()
+            if recent.exists && recent.isHittable && recent.frame.maxY < app.frame.height * 0.75 { break }
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.66))
+            start.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.25)),
+                        withVelocity: .slow, thenHoldForDuration: 0.2)
         }
         XCTAssertTrue(recent.exists)
         XCTAssertTrue(recent.isHittable)
@@ -33,7 +39,8 @@ final class ParticipantIdentityUITests: XCTestCase {
     func testLinkedHistoryUsesSharedRowsInMyRecords() {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
-            "-UITestSkipLegalConsent", "-UITestSkipScoreboardUsageHints", "-UITestRecordFixtures"]
+            "-UITestSkipLegalConsent", "-UITestSkipScoreboardUsageHints", "-UITestRecordFixtures", "-UITestLinkRecordName"]
+        XCUIDevice.shared.orientation = .portrait
         app.launch()
         defer { app.terminate() }
         let names = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "选手")).firstMatch
@@ -45,7 +52,9 @@ final class ParticipantIdentityUITests: XCTestCase {
         app.buttons["确认关联"].tap()
         XCTAssertTrue(app.navigationBars["选手"].waitForExistence(timeout: 5))
         app.navigationBars["选手"].buttons["BackButton"].tap()
-        app.descendants(matching: .any)["main_tab_1"].firstMatch.tap()
+        let records = app.tabBars.buttons["记录"]
+        XCTAssertTrue(records.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        records.tap()
         app.buttons["personal_records_entry"].tap()
         XCTAssertTrue(app.navigationBars["我的记录"].waitForExistence(timeout: 5))
         let row = app.buttons["record_row_pingpong"].firstMatch

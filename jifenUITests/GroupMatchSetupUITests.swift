@@ -73,8 +73,12 @@ final class GroupMatchSetupUITests: XCTestCase {
         tap("group_activity_record_2", app)
         XCTAssertTrue(app.navigationBars["记赛果"].waitForExistence(timeout: 5))
         tap("group_match_rules_summary", app)
-        tap("5", app)
+        let five = app.buttons["5"].firstMatch
+        revealAboveSubmit(five, in: app)
+        five.tap()
+        XCTAssertTrue(five.isSelected)
         tap("group_match_rules_summary", app)
+        revealAboveSubmit(app.buttons["group_quick_score_3_1"], in: app)
         tap("group_quick_score_3_1", app)
         tap("group_match_submit", app)
         let toast = app.staticTexts["group_toast"]
@@ -168,6 +172,26 @@ final class GroupMatchSetupUITests: XCTestCase {
         XCTAssertEqual(point.label, "1")
     }
 
+    func testSecondActivityMatchStartsFromSessionDetail() {
+        let app = launch(sport: "badminton", singles: true, extra: ["-UITestActivityWrites"])
+        openActivity(app)
+        let second = app.buttons["group_activity_session_2"]
+        let footer = app.buttons["group_activity_quick_start"]
+        XCTAssertTrue(second.waitForExistence(timeout: 6))
+        for _ in 0..<4 where !second.isHittable || second.frame.maxY >= footer.frame.minY {
+            app.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(second.isHittable && second.frame.maxY < footer.frame.minY)
+        second.tap()
+        tap("group_activity_start_2", app)
+        tap("group_match_submit", app)
+        let point = app.staticTexts["rally_score_left"]
+        XCTAssertTrue(point.waitForExistence(timeout: 12))
+        XCTAssertEqual(point.label, "0")
+        point.tap()
+        XCTAssertTrue(point.wait(for: \.label, toEqual: "1", timeout: 4))
+    }
+
     func testActivityCanBeFinishedFromItsDetail() {
         let app = launch(sport: "badminton", singles: true, extra: ["-UITestActivityWrites", "-UITestActivityFinishReady"])
         openActivity(app)
@@ -221,12 +245,13 @@ final class GroupMatchSetupUITests: XCTestCase {
         // 13 封顶：选中态与摘要同步。
         let thirteen = app.buttons["13"].firstMatch
         XCTAssertTrue(thirteen.waitForExistence(timeout: 5))
-        if !thirteen.isHittable { app.swipeUp() }
+        revealAboveSubmit(thirteen, in: app)
         thirteen.tap()
         XCTAssertTrue(thirteen.isSelected, "13 封顶要显示为选中")
         XCTAssertTrue(line.label.contains("13"), line.label)
 
         // 切到发球方得分：摘要文案立即改写，且所选方仍是发球方选项。
+        revealAboveSubmit(serverChip, in: app)
         serverChip.tap()
         XCTAssertTrue(serverChip.isSelected)
         XCTAssertFalse(rallyChip.isSelected)
@@ -319,6 +344,17 @@ final class GroupMatchSetupUITests: XCTestCase {
                           || app.buttons["setup_custom_pickleballTarget_button"].exists,
                           "\(label) 缺少分数自定义输入")
         }
+    }
+
+    private func revealAboveSubmit(_ element: XCUIElement, in app: XCUIApplication) {
+        let footer = app.buttons["group_match_submit"]
+        XCTAssertTrue(footer.waitForExistence(timeout: 5))
+        for _ in 0..<5 {
+            if element.exists, element.isHittable, element.frame.maxY < footer.frame.minY { break }
+            app.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(element.isHittable)
+        XCTAssertLessThan(element.frame.maxY, footer.frame.minY)
     }
 
     private func tap(_ identifier: String, _ app: XCUIApplication) {

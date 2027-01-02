@@ -325,6 +325,43 @@ final class ScoreboardCatalogTests: XCTestCase {
         XCTAssertGreaterThan(nameRegion, 72)
     }
 
+    func testNineBallScoresShareAFontWithoutClippingEdgeColumns() {
+        for count in 3...4 {
+            for size in [CGSize(width: 874, height: 402), CGSize(width: 667, height: 375),
+                         CGSize(width: 402, height: 874), CGSize(width: 375, height: 667)] {
+                let columns = ScoreboardPlayerGridLayout.nineBallRows(
+                    playerCount: count, containerSize: size, forceWide: size.width > size.height
+                )[0].count
+                let width = size.width / CGFloat(columns)
+                let edge: CGFloat = size.width == 874 ? 62 : 0
+                for scores in [Array(["-10", "-10", "-10", "30"].prefix(count)),
+                               Array(["-1024", "5", "-76", "1095"].prefix(count))] {
+                    let limit = ScoreboardPlayerGridLayout.nineBallScoreWidthLimit(
+                        scores: scores, columns: columns, columnWidth: width, edgeInset: edge, font: .default
+                    )
+                    XCTAssertGreaterThan(limit, 24)
+                    let font = UIFont.monospacedDigitSystemFont(ofSize: limit, weight: .bold)
+                    for (index, text) in scores.enumerated() {
+                        let measured = (text as NSString).size(withAttributes: [.font: font]).width
+                        let outer = index % columns == 0 || index % columns == columns - 1
+                        XCTAssertLessThanOrEqual(measured + 2 * Theme.xs, width - (outer ? edge : 0))
+                    }
+                }
+            }
+        }
+    }
+
+    func testEditDoneOnlyDisplacesOverlappingRows() {
+        let done = CGRect(x: 599, y: 307, width: 48, height: 48)
+        let row = CGRect(x: 375, y: 292, width: 240, height: 50)
+        let shift = ScoreboardLayoutMetrics.editRowOffset(row: row, done: done)
+        XCTAssertEqual(shift, -20)
+        XCTAssertEqual(row.maxX + shift, done.minX - 4)
+        XCTAssertEqual(ScoreboardLayoutMetrics.editRowOffset(row: row.offsetBy(dx: -20, dy: 0), done: done), 0)
+        XCTAssertEqual(ScoreboardLayoutMetrics.editRowOffset(row: row.offsetBy(dx: 0, dy: -70), done: done), 0)
+        XCTAssertEqual(ScoreboardLayoutMetrics.editRowOffset(row: row, done: .zero), 0)
+    }
+
     func testTennisDoublesEditLayoutFitsShortAndRegularLandscapeHeights() {
         func metrics(
             panelHeight: CGFloat,
@@ -2186,6 +2223,27 @@ final class ScoreboardCatalogTests: XCTestCase {
         XCTAssertEqual(try decoder.decode(jifen.GameType.self, from: Data("\"multi_scoreboard\"".utf8)), .multiScoreboard)
     }
 
+    func testScoreGroupFitsTheTightestPeerAndReboundsAfterUndo() throws {
+        func fit(_ widths: [CGFloat]) throws -> [ScoreTier: CGFloat] {
+            var result: [ScoreTier: CGFloat] = [:]
+            for width in widths {
+                let limit = try XCTUnwrap(ScoreGroupFit.limit(points: 100,
+                    natural: CGSize(width: width, height: 100), available: CGSize(width: 120, height: 90)))
+                ScoreGroupFit.merge(&result, [.main: limit])
+            }
+            ScoreGroupFit.merge(&result, [.bench: 18])
+            return result
+        }
+        for count in 2...50 {
+            var widths = Array(repeating: CGFloat(75), count: count)
+            XCTAssertEqual(try fit(widths)[.main], 90)
+            widths[count - 1] = 400
+            XCTAssertEqual(try fit(widths), [.main: 30, .bench: 18])
+            widths[count - 1] = 80
+            XCTAssertEqual(try fit(widths)[.main], 90)
+        }
+    }
+
     func testFontSizePolicyUsesPhoneAndLargeScreenBounds() {
         XCTAssertEqual(ScoreboardFontSizePolicy.normalized(0.5, isLargeScreen: false), 0.8)
         XCTAssertEqual(ScoreboardFontSizePolicy.normalized(0.5, isLargeScreen: true), 0.7)
@@ -3000,8 +3058,8 @@ final class ScoreboardCatalogTests: XCTestCase {
         XCTAssertEqual(SetupDialogHeaderMetrics.iconArtworkSize, 30)
         XCTAssertGreaterThan(SetupDialogHeaderMetrics.iconArtworkSize, SetupDialogHeaderMetrics.iconSize)
         XCTAssertLessThanOrEqual(SetupDialogHeaderMetrics.iconArtworkSize, SetupDialogHeaderMetrics.height)
-        XCTAssertEqual(SetupDialogHeaderMetrics.contentTopPadding, Theme.xs)
-        XCTAssertLessThan(SetupDialogHeaderMetrics.contentTopPadding, Theme.md)
+        XCTAssertEqual(SetupDialogHeaderMetrics.contentVerticalPadding, 16)
+        XCTAssertEqual(SetupDialogFieldMetrics.labelGap, 8)
 
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let watchLink = PhoneWatchLinkService(
@@ -3020,6 +3078,7 @@ final class ScoreboardCatalogTests: XCTestCase {
                 dialog(maximum)
             }
             .environment(watchLink)
+            .environment(SessionStore())
             .environment(\.colorScheme, .light)
             .frame(width: size.width, height: size.height)
 
@@ -3052,7 +3111,7 @@ final class ScoreboardCatalogTests: XCTestCase {
         let phoneSize = CGSize(width: 393, height: 852)
         let compactSize = CGSize(width: 320, height: 667)
 
-        for gameType in [jifen.GameType.pickleball, .foosball, .badminton] {
+        for gameType in [jifen.GameType.pickleball, .foosball, .badminton, .pingpong, .snooker] {
             let defaults = DefaultParticipantNames.resolve(for: gameType)
             try renderSetupDialog(name: "\(gameType.rawValue)_393", size: phoneSize) { maximum in
                 SportsSetupDialogView(
@@ -3081,6 +3140,10 @@ final class ScoreboardCatalogTests: XCTestCase {
 
         try renderSetupDialog(name: "nine_ball_320", size: compactSize) { maximum in
             NineBallSetupDialogView(maxDialogHeight: maximum, onConfirm: { _ in })
+        }
+
+        try renderSetupDialog(name: "football_training_320", size: compactSize) { maximum in
+            FootballShootingSetupDialogView(maxDialogHeight: maximum)
         }
 
         try renderSetupDialog(name: "shot_training_393", size: phoneSize) { maximum in
@@ -3165,5 +3228,46 @@ final class ScoreboardCatalogTests: XCTestCase {
             XCTAssertFalse(value.isEmpty, key)
             XCTAssertNotEqual(value, key, "Missing localization for \(key)")
         }
+    }
+}
+
+final class NineBallFourPortraitLayoutTests: XCTestCase {
+    func testFourPortraitBarHeightFollowsButtonPlusInsetsFormula() {
+        // 48 按钮 + 12 上间距 + max(12, 底部安全区)：对齐鸿蒙 fourPortraitBar，替代旧 106 高实现。
+        XCTAssertEqual(Theme.NineBall.fourPortraitBarHeight(bottomSafeInset: 0), 72)
+        XCTAssertEqual(Theme.NineBall.fourPortraitBarHeight(bottomSafeInset: 12), 72)
+        XCTAssertEqual(Theme.NineBall.fourPortraitBarHeight(bottomSafeInset: 24), 84)
+        XCTAssertEqual(Theme.NineBall.fourPortraitBarHeight(bottomSafeInset: 34), 94)
+        XCTAssertEqual(Theme.NineBall.fourPortraitProgressReserve, 28)
+    }
+
+    func testStatGridTitlesUseDedicatedKeysWithoutChangingDialogTitles() {
+        XCTAssertEqual(NineBallChaseKind.bigGold.gridTitleKey, "nine_grid_big_gold")
+        XCTAssertEqual(NineBallChaseKind.smallGold.gridTitleKey, "nine_grid_small_gold")
+        XCTAssertEqual(NineBallChaseKind.goldenNine.gridTitleKey, "nine_grid_golden")
+        XCTAssertEqual(NineBallChaseKind.normalWin.gridTitleKey, "nine_grid_normal")
+        XCTAssertEqual(NineBallChaseKind.ballInHand.gridTitleKey, "nine_grid_ball_in_hand")
+        XCTAssertEqual(NineBallChaseKind.foul.gridTitleKey, "nine_ball_foul")
+        XCTAssertEqual(NineBallChaseKind.handoff.gridTitleKey, "nine_ball_handoff")
+        XCTAssertEqual(NineBallChaseKind.normalWin.chaseTitle, NSLocalizedString("nine_ball_normal_win", value: "", comment: ""))
+    }
+
+    func testFourPortraitStatMetricsScaleByPanelHeight() {
+        let ultraShort = NineBallFourPortraitStatMetrics.resolve(panelHeight: 200)
+        XCTAssertEqual(ultraShort.barHeight, 56)
+        XCTAssertEqual(ultraShort.labelFont, 10)
+        XCTAssertEqual(ultraShort.labelMinScale, 0.8)
+        XCTAssertEqual(ultraShort.valueFont, 13)
+        XCTAssertEqual(ultraShort.nameTopExtra, 2)
+
+        let compact = NineBallFourPortraitStatMetrics.resolve(panelHeight: 240)
+        XCTAssertEqual(compact.barHeight, 68)
+        XCTAssertEqual(compact.labelFont, 13)
+        XCTAssertEqual(compact.valueFont, 16)
+
+        let regular = NineBallFourPortraitStatMetrics.resolve(panelHeight: 300)
+        XCTAssertEqual(regular.barHeight, 85)
+        XCTAssertEqual(regular.labelFont, 13)
+        XCTAssertEqual(regular.valueFont, 16)
     }
 }

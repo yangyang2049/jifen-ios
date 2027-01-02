@@ -56,6 +56,72 @@ import ScoreCore
         XCTAssertEqual(cloudOnly.count, 1, "A reinstall must not leave Home empty when readable cloud history exists")
     }
 
+    func testCatalogVisibilityInBothAccountOrdersSurvivesRelaunch() throws {
+        for groupFirst in [false, true] {
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: root) }
+            let url = root.appendingPathComponent("identity.json")
+            let bodies = root.appendingPathComponent("records")
+            let store = ScoreboardRecordFileStore(rootURL: bodies)
+            let identity = ParticipantIdentityStore(fileURL: url)
+            if groupFirst {
+                try identity.beginAccount("group")
+                try identity.beginNewGuest()
+            }
+            let guest = identity.ledger.libraryId
+            let projects = GameCatalog.scoreboardItems.map(\.gameType)
+            let ids = Set(projects.map { "ui-fixture-" + $0.canonicalScoreboardIdentifier })
+            XCTAssertEqual(ids.count, 31)
+            for project in projects {
+                let key = "ui-fixture-" + project.canonicalScoreboardIdentifier
+                try store.save(ScoreboardRecord(
+                    id: key, gameType: project, startTime: Date(), team1Name: "A", team2Name: "B",
+                    team1FinalScore: 11, team2FinalScore: 8, totalScoreChanges: 19
+                ))
+                try identity.registerRecord(key)
+            }
+            func verifyAfterRestart(readable: Bool) throws -> ParticipantIdentityStore {
+                let restored = ParticipantIdentityStore(fileURL: url)
+                let disk = ScoreboardRecordFileStore(rootURL: bodies)
+                let cloud = PersonalRecordsCloudSync(fileURL: root.appendingPathComponent("cloud.json"),
+                    identity: restored, currentAccountID: { nil }, scoreRecords: { [] }, timerRecords: { [] })
+                let summaries = disk.loadSummaries()
+                XCTAssertEqual(summaries.count, 31)
+                XCTAssertEqual(Set(summaries.map(\.id)), ids)
+                XCTAssertEqual(restored.state.recordLibraries.count, 31)
+                XCTAssertEqual(Set(restored.state.recordLibraries.values), [guest])
+                XCTAssertTrue(restored.state.archivedLibraries.isEmpty)
+                let rows = RecordListSource.visibleRecords(scoreboard: summaries, timers: [], cloudRecords: [],
+                                                           identity: restored, cloud: cloud)
+                XCTAssertEqual(rows.count, readable ? 31 : 0)
+                XCTAssertEqual(Set(rows.map { $0.selectionID.recordID }), readable ? ids : [])
+                for id in ids {
+                    XCTAssertEqual(PersonalRecordAccessPolicy.allowsNativeRecord(id, identity: restored, cloud: cloud),
+                                   readable, id)
+                }
+                if readable {
+                    let detail = try XCTUnwrap(disk.loadRecord(id: "ui-fixture-basketball"))
+                    XCTAssertEqual(detail.gameType, .basketball)
+                    XCTAssertEqual(detail.team1FinalScore, 11)
+                    XCTAssertEqual(detail.team2FinalScore, 8)
+                }
+                return restored
+            }
+            // A signed-out session gets a new guest library. Only explicit adoption
+            // makes the original guest library recoverable by a returning account.
+            let restoredGuest = try verifyAfterRestart(readable: true)
+            try restoredGuest.adopt(libraryId: guest, accountId: "owner", person: .init(id: "owner", kind: .account))
+            let owner = try verifyAfterRestart(readable: true)
+            try owner.beginAccount("group")
+            let other = try verifyAfterRestart(readable: false)
+            try other.beginNewGuest()
+            let nextGuest = try verifyAfterRestart(readable: false)
+            try nextGuest.beginAccount("owner")
+            let returning = try verifyAfterRestart(readable: true)
+            XCTAssertEqual(returning.ledger.libraryId, guest)
+        }
+    }
+
     func testNativeEntryPointsRejectOtherAccountAndRetainedGuestScopes() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

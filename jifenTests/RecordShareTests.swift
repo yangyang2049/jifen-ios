@@ -499,4 +499,206 @@ final class RecordShareTests: XCTestCase {
         let features = detector?.features(in: target) ?? []
         return features.compactMap { ($0 as? CIQRCodeFeature)?.messageString }
     }
+
+    // MARK: - B1 / B2 / B3 overview summary model
+
+    func testMultiScoreboardDetailOverviewShowsFullPlayerGridWithTiedLeaders() {
+        let start = Date(timeIntervalSince1970: 1_788_321_600)
+        var record = ScoreboardRecord(
+            id: "b1-multi-detail",
+            gameType: .multiScoreboard,
+            startTime: start,
+            endTime: start.addingTimeInterval(300),
+            duration: 300,
+            team1Name: "甲",
+            team2Name: "乙",
+            team1FinalScore: 20,
+            team2FinalScore: 20,
+            totalScoreChanges: 4,
+            status: .finished
+        )
+        record.extraData = [
+            "players": AnyCodable([
+                ["playerId": 0, "name": "甲", "finalScore": 20] as [String: Any],
+                ["playerId": 1, "name": "乙", "finalScore": 20] as [String: Any],
+                ["playerId": 2, "name": "丙", "finalScore": 12] as [String: Any]
+            ])
+        ]
+
+        let model = RecordOverviewSummaryModel.build(record: record, forShare: false)
+        guard case .grid(let items, let columns, _, _) = model.style else {
+            return XCTFail("Non-share multiScoreboard must render full-player grid")
+        }
+        XCTAssertEqual(columns, 2)
+        XCTAssertEqual(items.map(\.scoreText), ["20", "20", "12"])
+        XCTAssertEqual(items.map(\.isHighlighted), [true, true, false])
+    }
+
+    func testMultiScoreboardShareHeroCoversNormalTiedDecidedAndUnfinished() {
+        let start = Date(timeIntervalSince1970: 1_788_321_600)
+        func makeMulti(
+            players: [[String: Any]],
+            winnerIds: [Int]? = nil,
+            status: ScoreboardRecordStatus = .finished,
+            endedEarly: Bool = false
+        ) -> ScoreboardRecord {
+            var extra: [String: AnyCodable] = ["players": AnyCodable(players)]
+            if let winnerIds { extra["winnerPlayerIds"] = AnyCodable(winnerIds) }
+            if endedEarly { extra[MatchEndSession.endedEarlyKey] = AnyCodable(true) }
+            return ScoreboardRecord(
+                id: "b2-multi",
+                gameType: .multiScoreboard,
+                startTime: start,
+                endTime: status == .finished ? start.addingTimeInterval(300) : nil,
+                duration: 300,
+                team1Name: "甲",
+                team2Name: "乙",
+                team1FinalScore: 20,
+                team2FinalScore: 15,
+                totalScoreChanges: 3,
+                extraData: extra,
+                status: status
+            )
+        }
+
+        // Single normal winner: no extra subtitle
+        let normal = RecordOverviewSummaryModel.build(
+            record: makeMulti(players: [
+                ["playerId": 0, "name": "甲", "finalScore": 25],
+                ["playerId": 1, "name": "乙", "finalScore": 15]
+            ]),
+            forShare: true
+        )
+        guard case .multiHero(let normalHero) = normal.style else { return XCTFail("Expected multiHero") }
+        XCTAssertEqual(normalHero.title, "甲")
+        XCTAssertEqual(normalHero.scoreText, "25")
+        XCTAssertNil(normalHero.subtitle)
+        XCTAssertNil(normalHero.subtitleKey)
+
+        // Tied leaders: record_tied_players + rabbit_tied_first
+        let tied = RecordOverviewSummaryModel.build(
+            record: makeMulti(players: [
+                ["playerId": 0, "name": "甲", "finalScore": 20],
+                ["playerId": 1, "name": "乙", "finalScore": 20],
+                ["playerId": 2, "name": "丙", "finalScore": 10]
+            ]),
+            forShare: true
+        )
+        guard case .multiHero(let tiedHero) = tied.style else { return XCTFail("Expected multiHero") }
+        XCTAssertEqual(tiedHero.scoreText, "20")
+        XCTAssertEqual(tiedHero.subtitleKey, "rabbit_tied_first")
+
+        // Tiebreak decided winner: record_decided_winner
+        let decided = RecordOverviewSummaryModel.build(
+            record: makeMulti(
+                players: [
+                    ["playerId": 0, "name": "甲", "finalScore": 20],
+                    ["playerId": 1, "name": "乙", "finalScore": 20]
+                ],
+                winnerIds: [1]
+            ),
+            forShare: true
+        )
+        guard case .multiHero(let decidedHero) = decided.style else { return XCTFail("Expected multiHero") }
+        XCTAssertEqual(decidedHero.title, "乙")
+        XCTAssertEqual(decidedHero.scoreText, "20")
+        XCTAssertEqual(decidedHero.subtitleKey, "record_decided_winner")
+
+        // Unfinished / ended early: no winner score
+        let early = RecordOverviewSummaryModel.build(
+            record: makeMulti(
+                players: [
+                    ["playerId": 0, "name": "甲", "finalScore": 20],
+                    ["playerId": 1, "name": "乙", "finalScore": 10]
+                ],
+                endedEarly: true
+            ),
+            forShare: true
+        )
+        guard case .multiHero(let earlyHero) = early.style else { return XCTFail("Expected multiHero") }
+        XCTAssertNil(earlyHero.scoreText)
+        XCTAssertEqual(earlyHero.subtitleKey, "match_end_early_label")
+    }
+
+    func testMahjongOverviewHandlesMissingRosterAllDrawTiedLeadersAndHandsFallback() throws {
+        let start = Date(timeIntervalSince1970: 1_788_321_600)
+        let handsData = try JSONEncoder().encode([
+            MahjongRecapHand(hand: 1, net: [2, -2, 0, 0], scores: [2, -2, 0, 0], lines: []),
+            MahjongRecapHand(hand: 2, net: [0, 2, -2, 0], scores: [2, 0, -2, 0], lines: [])
+        ])
+        let handsJSON = String(decoding: handsData, as: UTF8.self)
+
+        // Missing roster must stay empty instead of falling back to head-to-head primaryScore
+        let missing = ScoreboardRecord(
+            id: "b3-mj-missing",
+            gameType: .mahjong,
+            startTime: start,
+            endTime: start.addingTimeInterval(300),
+            duration: 300,
+            team1Name: "东",
+            team2Name: "南",
+            team1FinalScore: 10,
+            team2FinalScore: -10,
+            totalScoreChanges: 2,
+            extraData: ["mahjongHands": AnyCodable(handsJSON)],
+            status: .finished
+        )
+        let missingModel = RecordOverviewSummaryModel.build(record: missing, forShare: true)
+        XCTAssertEqual(missingModel.style, .empty)
+        XCTAssertNotNil(missingModel.mahjongHandsText)
+
+        // All-draw: no highlighted seats + game_over_draw
+        let allDraw = ScoreboardRecord(
+            id: "b3-mj-draw",
+            gameType: .mahjong,
+            startTime: start,
+            endTime: start.addingTimeInterval(300),
+            duration: 300,
+            team1Name: "东",
+            team2Name: "南",
+            team1FinalScore: 0,
+            team2FinalScore: 0,
+            totalScoreChanges: 2,
+            extraData: [
+                "players": AnyCodable([
+                    ["playerId": 0, "name": "东", "finalScore": 0] as [String: Any],
+                    ["playerId": 1, "name": "南", "finalScore": 0] as [String: Any],
+                    ["playerId": 2, "name": "西", "finalScore": 0] as [String: Any],
+                    ["playerId": 3, "name": "北", "finalScore": 0] as [String: Any]
+                ])
+            ],
+            status: .finished
+        )
+        let drawModel = RecordOverviewSummaryModel.build(record: allDraw, forShare: false)
+        guard case .grid(let drawItems, _, _, let drawKey) = drawModel.style else { return XCTFail("Expected grid") }
+        XCTAssertTrue(drawItems.allSatisfy { !$0.isHighlighted })
+        XCTAssertEqual(drawKey, "game_over_draw")
+
+        // Two-way tie for first (not all tied): both highlighted + record_tied_first
+        let twoTied = ScoreboardRecord(
+            id: "b3-mj-tied",
+            gameType: .mahjong,
+            startTime: start,
+            endTime: start.addingTimeInterval(300),
+            duration: 300,
+            team1Name: "东",
+            team2Name: "南",
+            team1FinalScore: 12,
+            team2FinalScore: 12,
+            totalScoreChanges: 2,
+            extraData: [
+                "players": AnyCodable([
+                    ["playerId": 0, "name": "东", "finalScore": 12] as [String: Any],
+                    ["playerId": 1, "name": "南", "finalScore": 12] as [String: Any],
+                    ["playerId": 2, "name": "西", "finalScore": -10] as [String: Any],
+                    ["playerId": 3, "name": "北", "finalScore": -14] as [String: Any]
+                ])
+            ],
+            status: .finished
+        )
+        let tiedModel = RecordOverviewSummaryModel.build(record: twoTied, forShare: true)
+        guard case .grid(let tiedItems, _, _, let tiedKey) = tiedModel.style else { return XCTFail("Expected grid") }
+        XCTAssertEqual(tiedItems.map(\.isHighlighted), [true, true, false, false])
+        XCTAssertEqual(tiedKey, "record_tied_first")
+    }
 }

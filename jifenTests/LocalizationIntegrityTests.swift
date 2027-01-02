@@ -101,6 +101,9 @@ final class LocalizationIntegrityTests: XCTestCase {
                 leftTeamName: "Alice", rightTeamName: "Bob", leftScore: 0, rightScore: 0,
                 currentSet: 1, serverSide: .left, serverName: name, pointsPerSet: 21)
             XCTAssertEqual(SportsVoiceSupport.message(payload, language: zhHans, announceServer: true),
+                           "\(name)发球，0比0，每2分换发")
+            payload.pingPongServeEveryFive = true
+            XCTAssertEqual(SportsVoiceSupport.message(payload, language: zhHans, announceServer: true),
                            "\(name)发球，0比0，每5分换发")
             XCTAssertEqual(SportsVoiceSupport.message(payload, language: zhHant, announceServer: true),
                            "\(name)發球，0比0，每5分換發")

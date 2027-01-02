@@ -31,8 +31,6 @@ def make_release_entries():
         step = acceptance.STEP_BY_ID[step_id]
         if step["kind"] == "xcodebuild-build":
             entries.append(make_entry(step_id, executed=1, passed=1))
-        elif step["kind"] == "multi-score-release":
-            entries.append(make_entry(step_id, executed=3, passed=3))
         else:
             entries.append(make_entry(step_id, executed=3, passed=3))
     return entries
@@ -121,8 +119,8 @@ class SummarizeFailClosedTests(unittest.TestCase):
         self.assertFalse(nightly["releaseGatePassed"])
         self.assertIn("scope_not_full_release:nightly_local", nightly["releaseGateReasons"])
 
-        # 缺少任一发布必测步骤（如 ui_room_external 或多人门禁）都不能算完整发版通过。
-        for required_step in ("ui_room_external", "multi_player_release"):
+        # 缺少任一发布必测步骤（如 ui_room_external 或全量 UI）都不能算完整发版通过。
+        for required_step in ("ui_room_external", "ui_full"):
             trimmed = [e for e in entries if e["id"] != required_step]
             trimmed_ids = [i for i in release_ids if i != required_step]
             summary_trimmed = acceptance.summarize(trimmed, trimmed_ids, scope="full_release")
@@ -151,7 +149,7 @@ class SummarizeFailClosedTests(unittest.TestCase):
         self.assertFalse(summary_dup["releaseGatePassed"])
         self.assertTrue(any(r.startswith("duplicate_result:") for r in summary_dup["gateReasons"]))
 
-    def test_nightly_and_full_remove_superset_duplicates_and_include_multiplayer_gate(self):
+    def test_nightly_and_full_remove_superset_duplicates_and_fold_multiplayer_into_ui_full(self):
         subset_of_unit_app = {"unit_critical", "unit_extended", "integration_local"}
         subset_of_ui_full = {"ui_smoke", "ui_language_orientation", "ui_minor_sports"}
         subset_of_visual_full = {"visual_smoke"}
@@ -159,15 +157,22 @@ class SummarizeFailClosedTests(unittest.TestCase):
         for plan_name in ("nightly", "full"):
             plan = acceptance.PLAN_STEPS[plan_name]
             self.assertFalse(set(plan) & duplicates, f"{plan_name} still has duplicate subsets: {plan}")
-            self.assertTrue({"core", "build", "unit_app", "ui_full", "visual_full", "multi_player_release"} <= set(plan))
+            self.assertTrue({"core", "build", "unit_app", "ui_full", "visual_full"} <= set(plan))
+            self.assertNotIn("multi_player_release", plan)
             self.assertEqual(len(plan), len(set(plan)), f"{plan_name} has duplicate step ids")
         self.assertNotIn("ui_room_external", acceptance.PLAN_STEPS["nightly"])
         self.assertIn("ui_room_external", acceptance.PLAN_STEPS["full"])
-        multi = acceptance.STEP_BY_ID["multi_player_release"]
-        self.assertEqual(multi["kind"], "multi-score-release")
-        self.assertEqual(multi["cases"], 3)
-        self.assertTrue(multi["required"])
-        self.assertEqual(multi["script"], "scripts/verify_multi_score_release.py")
+        self.assertNotIn("multi_player_release", acceptance.STEP_BY_ID)
+        # 多人计分 3 条用例必须在默认 jifen scheme 的 ui_full 中实际执行（不被 SkippedTests 排除）。
+        from pathlib import Path
+        import xml.etree.ElementTree as ET
+        root_dir = Path(__file__).resolve().parents[1]
+        scheme_root = ET.parse(root_dir / "jifen.xcodeproj/xcshareddata/xcschemes/jifen.xcscheme").getroot()
+        skipped = {t.attrib["Identifier"] for t in scheme_root.findall(".//SkippedTests/Test")}
+        self.assertNotIn("MultiScoreRegressionUITests", skipped)
+        source = (root_dir / "jifenUITests/MultiScoreRegressionUITests.swift").read_text()
+        for case in ("testMultiScoreFirstTouch", "testMultiScorePaging", "testMultiScoreDoubleExit"):
+            self.assertIn(f"func {case}(", source)
 
     def test_all_plans_reference_known_steps(self):
         for plan_name, steps in acceptance.PLAN_STEPS.items():

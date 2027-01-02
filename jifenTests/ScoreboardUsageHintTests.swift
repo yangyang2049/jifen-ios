@@ -452,6 +452,42 @@ extension ScoreboardUsageHintTests {
         XCTAssertFalse(flashNewServer.flashRightTop)
     }
 
+    func testPingPongGuideFollowsSetupAndRestoredRules() throws {
+        for (target, interval) in [(11, 2), (21, 2), (21, 5), (15, 2)] {
+            for doubles in [false, true] {
+                var setup = SportsSetupResult(team1Name: "A", team2Name: "B")
+                setup.isSingles = !doubles
+                setup.pointsPerSet = target
+                setup.pingPongServeEveryFive = interval == 5
+                let descriptor = try XCTUnwrap(ScoreboardUsageHintDescriptor.resolve(gameType: .pingpong, setup: setup))
+                let pages = try XCTUnwrap(UsageHintAnimatedPages.pages(for: descriptor))
+                let serve = try XCTUnwrap(pages.first { $0.titleKey == (doubles ? "hint_doubles_serve" : "hint_score") })
+                XCTAssertTrue(serve.captionText.contains(String(interval)), serve.captionText)
+                let scoring = try XCTUnwrap(pages.first { $0.titleKey == "hint_score" })
+                XCTAssertEqual(HintFrameResolver.state(for: scoring.animation, at: 1.5).serving, interval == 5 ? .right : .left)
+                XCTAssertEqual(HintFrameResolver.state(for: scoring.animation, at: 3).serving, .right)
+                if doubles {
+                    XCTAssertEqual(HintFrameResolver.state(for: serve.animation, at: 2).serving, .left)
+                    XCTAssertEqual(HintFrameResolver.state(for: serve.animation, at: 5).serving, .right)
+                }
+                let deuce = try XCTUnwrap(pages.first { $0.titleKey == "hint_deuce" })
+                let win = try XCTUnwrap(pages.first { $0.titleKey == "hint_match_point" })
+                XCTAssertTrue(deuce.titleText.contains("\(target - 1)–\(target - 1)"), deuce.titleText)
+                for page in [deuce, win] {
+                    XCTAssertEqual(page.animation.initialLeft, target - 1)
+                    XCTAssertEqual(page.animation.initialRight, target - 1)
+                    XCTAssertTrue(page.captionText.contains("\(target - 1)–\(target - 1)"), page.captionText)
+                }
+                XCTAssertEqual(HintFrameResolver.state(for: deuce.animation, at: 2).serving, .right)
+                XCTAssertEqual(HintFrameResolver.state(for: deuce.animation, at: 3).serving, .left)
+                XCTAssertEqual(HintFrameResolver.state(for: win.animation, at: 3.6).left, target + 1)
+                let resumed = ScoreboardUsageHintCoordinator(descriptor: .init(gameType: descriptor.gameType))
+                resumed.usePingPongTarget(target, everyFive: interval == 5)
+                XCTAssertEqual(resumed.descriptor, descriptor)
+            }
+        }
+    }
+
     func testDoublesGuideFramesAnimatePingpongServeRotation() throws {
         let pages = try XCTUnwrap(UsageHintAnimatedPages.pages(game: .pingpongDoubles, doubleTap: false, guardEnabled: false))
         let score = pages[0].animation

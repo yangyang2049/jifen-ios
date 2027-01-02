@@ -24,6 +24,14 @@ final class GroupRedesignUITests: XCTestCase {
 
     func testHomeScannerExistingMemberOpensGroupWithoutTabBar() {
         let app = openGroupFromHomeScanner(["-UITestGroupScanMember"])
+        let number = app.textFields["group_number"]
+        XCTAssertTrue(number.waitForExistence(timeout: 15))
+        XCTAssertEqual(number.value as? String, "12345678")
+        XCTAssertTrue(app.staticTexts["group_join_availability"].waitForExistence(timeout: 10))
+        let open = app.buttons["查看小组"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["group_join_submit"].exists)
+        open.tap()
         XCTAssertTrue(app.buttons["group_overview_addResult"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["group_join_submit"].exists)
         assertMainTabBarHidden(app)
@@ -106,10 +114,11 @@ final class GroupRedesignUITests: XCTestCase {
         app.open(try XCTUnwrap(URL(string: "https://iscoreboard.live/groups/join?groupNo=654321")))
         XCTAssertTrue(app.staticTexts["group_preview_name"].waitForExistence(timeout: 10))
         app.buttons["group_join_submit"].tap()
-        completeFixturePasswordLogin(app)
+        receiveFixtureSessionFromGuestLogin(app)
         assertJoinFixture("authenticated=true;apple=0;join=0", app: app)
         XCTAssertTrue(app.staticTexts["group_preview_name"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.textFields["group_number"].value as? String, "654321")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "654 321")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["group_join_availability"].exists)
         XCTAssertFalse(app.buttons["group_join_submit"].exists, "A group that became full while logging in must not accept a join")
         capture(app, "guest-invitation-full-after-login")
     }
@@ -144,7 +153,7 @@ final class GroupRedesignUITests: XCTestCase {
             app.buttons["group_keyboard_done"].tap()
         }
         app.buttons["group_join_submit"].tap()
-        completeFixturePasswordLogin(app)
+        receiveFixtureSessionFromGuestLogin(app)
         assertJoinFixture("authenticated=true;apple=0;join=0", app: app)
         XCTAssertTrue(app.buttons["group_join_submit"].waitForExistence(timeout: 10))
         XCTAssertEqual(app.textFields["group_number"].value as? String, "123456")
@@ -172,44 +181,22 @@ final class GroupRedesignUITests: XCTestCase {
         XCTAssertTrue(app.buttons["group_join_submit"].waitForExistence(timeout: 5))
     }
 
-    private func completeFixturePasswordLogin(_ app: XCUIApplication) {
+    private func receiveFixtureSessionFromGuestLogin(_ app: XCUIApplication) {
         XCTAssertTrue(app.buttons["account_login_password"].waitForExistence(timeout: 5))
         app.buttons["account_login_password"].tap()
         XCTAssertTrue(app.textFields["password_login_account"].waitForExistence(timeout: 5))
-        app.textFields["password_login_account"].tap()
-        app.textFields["password_login_account"].typeText("fixture@example.com")
-        app.secureTextFields["password_login_password"].tap()
-        app.secureTextFields["password_login_password"].typeText("fixture-password")
-        app.buttons["account_login_agreement"].tap()
-        app.buttons["password_login_submit"].tap()
-        dismissPasswordSavePrompt(app)
-    }
-
-    /// iOS offers to save the fixture password after the login sheet closes.
-    /// The prompt follows the device language, not the app's `-AppleLanguages`
-    /// override, and it can be hosted by either the app or SpringBoard.
-    private func dismissPasswordSavePrompt(_ app: XCUIApplication) {
-        let hosts = [app, XCUIApplication(bundleIdentifier: "com.apple.springboard")]
-        let declineLabels = ["以后", "稍后", "Not Now", "Not now"]
-        let acceptLabels = ["保存", "Save"]
-        for _ in 0..<4 {
-            var target: XCUIElement?
-            for host in hosts {
-                for label in declineLabels + acceptLabels {
-                    let button = host.buttons[label]
-                    if button.waitForExistence(timeout: 0.5), button.isHittable {
-                        target = button
-                        break
-                    }
-                }
-                if target != nil { break }
-            }
-            guard let button = target else { return }
-            button.tap()
-            let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: button)
-            if XCTWaiter.wait(for: [dismissed], timeout: 2) == .completed { return }
-        }
-        XCTFail("The system save-password prompt still covers the group action")
+        XCTAssertTrue(app.secureTextFields["password_login_password"].exists)
+        let agreement = app.buttons["account_login_agreement"]
+        XCTAssertEqual(agreement.value as? String, "0")
+        let submit = app.buttons["password_login_submit"]
+        for _ in 0..<4 where !submit.isHittable { app.swipeUp(velocity: .slow) }
+        submit.tap()
+        XCTAssertTrue(app.staticTexts["请先阅读并同意用户协议和隐私政策"].waitForExistence(timeout: 4))
+        XCTAssertEqual(agreement.value as? String, "0")
+        let receive = app.buttons["group_receive_fixture_session"]
+        XCTAssertTrue(receive.isHittable)
+        receive.tap()
+        XCTAssertTrue(receive.waitForNonExistence(timeout: 5))
     }
 
     private func assertJoinFixture(_ value: String, app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
@@ -314,6 +301,12 @@ final class GroupRedesignUITests: XCTestCase {
                 XCTAssertGreaterThan(redPixels, 8, action + " must visibly use destructive red")
             }
             capture(app, member ? "group-member-destructive-menu" : "group-owner-destructive-menu")
+            app.buttons[member ? "group_menu_leave" : "group_menu_dissolve"].tap()
+            let confirmation = app.buttons["group_management_submit"]
+            XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
+            app.buttons["取消"].firstMatch.tap()
+            XCTAssertTrue(confirmation.waitForNonExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["小组管理"].waitForExistence(timeout: 5))
             app.terminate()
         }
     }
@@ -334,7 +327,11 @@ final class GroupRedesignUITests: XCTestCase {
         XCTAssertTrue(names.waitForExistence(timeout: 5))
         names.tap(); names.typeText("Test Alpha\nTest Beta")
         let common = app.buttons["group_temporary_common_names"]
-        if !common.isHittable { app.swipeUp() }
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4))
+        for _ in 0..<4 where !common.isHittable || (app.keyboards.firstMatch.exists && common.frame.maxY >= app.keyboards.firstMatch.frame.minY) {
+            app.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(common.isHittable)
         common.tap()
         XCTAssertTrue(app.navigationBars["选择选手"].waitForExistence(timeout: 5))
         app.navigationBars["选择选手"].buttons.firstMatch.tap()
@@ -530,7 +527,13 @@ final class GroupRedesignUITests: XCTestCase {
         for _ in 0..<4 where !rules.isHittable { app.scrollViews.firstMatch.swipeUp() }
         XCTAssertTrue(rules.waitForExistence(timeout: 5)); rules.tap()
         let eleven = app.buttons["11"].firstMatch
-        XCTAssertTrue(eleven.waitForExistence(timeout: 5)); eleven.tap()
+        let footer = app.buttons["group_match_submit"]
+        for _ in 0..<5 where !eleven.isHittable || eleven.frame.maxY >= footer.frame.minY {
+            app.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(eleven.isHittable)
+        XCTAssertLessThan(eleven.frame.maxY, footer.frame.minY)
+        eleven.tap()
         XCTAssertTrue(eleven.isSelected)
         XCTAssertTrue(app.buttons["21"].firstMatch.exists)
         capture(app, "groups-rule-options")
@@ -546,7 +549,10 @@ final class GroupRedesignUITests: XCTestCase {
         XCTAssertTrue(submit.exists)
         XCTAssertFalse(submit.isEnabled, "A failed read must not become a new report with empty attachments")
         let refresh = app.buttons["刷新进度"]
-        for _ in 0..<5 where !refresh.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        for _ in 0..<5 where !refresh.isHittable || refresh.frame.maxY >= submit.frame.minY {
+            app.scrollViews.containing(.button, identifier: "刷新进度").firstMatch.swipeUp(velocity: .slow)
+        }
+        XCTAssertLessThan(refresh.frame.maxY, submit.frame.minY)
         XCTAssertTrue(refresh.isHittable)
         refresh.tap()
         let loaded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in submit.isEnabled }, object: nil)
@@ -558,6 +564,8 @@ final class GroupRedesignUITests: XCTestCase {
             capture(app, "report-read-retry-failure")
         }
         XCTAssertEqual(result, .completed)
+        XCTAssertFalse(error.exists)
+        XCTAssertTrue(app.staticTexts["existing-case"].exists)
         XCTAssertFalse(error.exists)
         XCTAssertTrue(app.staticTexts["Original report evidence"].exists, "Retry must hydrate an existing case instead of preserving an unread empty draft")
         submit.tap()
@@ -668,7 +676,7 @@ final class GroupRedesignUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["学员请假"].waitForExistence(timeout: 5))
         let notice = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "临时有事")).firstMatch
         XCTAssertTrue(notice.waitForExistence(timeout: 5), app.debugDescription)
-        let start = app.buttons["立即计分"].firstMatch
+        let start = app.buttons["开始计分"].firstMatch
         for _ in 0..<3 where !start.isHittable { app.scrollViews.firstMatch.swipeUp() }
         XCTAssertTrue(start.isHittable, app.debugDescription)
         start.tap()
@@ -714,12 +722,14 @@ final class GroupRedesignUITests: XCTestCase {
         XCTAssertFalse(primary.exists); XCTAssertFalse(secondary.exists)
     }
     func testOverviewInviteOnlyBeforeSecondMember() {
-        let app = openGroup(["-UITestGroupsInviteOnly"])
-        XCTAssertTrue(app.buttons["group_overview_invite"].waitForExistence(timeout: 5), app.debugDescription)
-        XCTAssertTrue(app.buttons["group_overview_invite"].isHittable, app.debugDescription)
-        XCTAssertFalse(app.buttons["group_overview_start"].exists)
+        let app = openGroup(["-UITestGroupsInviteOnly", "-UITestGroupsNoHistory"])
+        let invite = app.buttons["group_secondary_invite"]
+        XCTAssertTrue(invite.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(invite.isHittable)
+        XCTAssertEqual(invite.label, "邀请队友")
+        XCTAssertFalse(app.buttons["group_overview_invite"].exists)
+        XCTAssertTrue(app.buttons["group_overview_start"].isHittable)
         XCTAssertFalse(app.buttons["group_overview_addResult"].exists)
-        XCTAssertFalse(app.buttons["group_secondary_invite"].exists)
         capture(app, "groups-bottom-invite-only")
     }
     func testOverviewHasOneScoringActionBeforeAnyHistory() {
@@ -907,12 +917,23 @@ final class GroupRedesignUITests: XCTestCase {
             let player = app.buttons["group_member_pick_" + member]
             XCTAssertTrue(player.waitForExistence(timeout: 5), app.debugDescription); player.tap()
         }
+        func reveal(_ control: XCUIElement) {
+            for _ in 0..<8 {
+                if control.exists && control.isHittable && control.frame.minY > navigationBottom &&
+                    control.frame.maxY < submit.frame.minY { return }
+                let down = control.exists && control.frame.minY <= navigationBottom
+                let center = app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.5))
+                center.press(forDuration: 0.1, thenDragTo: center.withOffset(CGVector(dx: 0, dy: down ? 150 : -150)),
+                             withVelocity: .slow, thenHoldForDuration: 0.15)
+            }
+            XCTFail("Could not reveal \(control) above the fixed submit bar")
+        }
         let manual = app.buttons["group_result_manual"]
-        for _ in 0..<5 where !manual.isHittable { form.swipeUp() }
-        XCTAssertTrue(manual.isHittable, app.debugDescription); manual.tap()
+        reveal(manual)
+        manual.tap()
         for (id, score) in [("group_score_A", "2"), ("group_score_B", "0")] {
             let field = app.textFields[id]
-            for _ in 0..<5 where !field.isHittable || (app.keyboards.firstMatch.exists && field.frame.maxY >= app.keyboards.firstMatch.frame.minY) { form.swipeUp() }
+            reveal(field)
             field.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3)); field.typeText(score)
             let done = app.buttons["group_result_keyboard_done"]
             XCTAssertTrue(done.waitForExistence(timeout: 3)); done.tap()
@@ -920,21 +941,19 @@ final class GroupRedesignUITests: XCTestCase {
         for _ in 0..<3 where !submit.isHittable { app.swipeUp() }
         XCTAssertTrue(submit.isEnabled); capture(app, "groups-native-manual-valid-seats")
         let disclosure = app.buttons["group_result_sets_toggle"]
-        for _ in 0..<5 where !disclosure.isHittable { form.swipeUp() }
+        reveal(disclosure)
         disclosure.tap()
         for _ in 0..<6 where !submit.isHittable { form.swipeUp() }
         XCTAssertTrue(submit.isEnabled, "Opening blank details must keep a valid total submittable")
         for index in 0..<2 {
             for (side, value) in [("A", "21"), ("B", "0")] {
                 let field = app.textFields["group_detail_\(index)_\(side)"]
-                for _ in 0..<8 {
-                    if field.exists && field.isHittable && field.frame.minY >= navigationBottom + 4 { break }
-                    if (field.exists && field.frame.minY < navigationBottom + 4) || (!field.exists && index == 0 && side == "A") { form.swipeDown() }
-                    else { form.swipeUp() }
-                }
-                XCTAssertTrue(field.isHittable, app.debugDescription)
+                reveal(field)
+                XCTAssertTrue(field.isHittable)
                 XCTAssertNotEqual(field.value as? String, "0", "Untouched scores must be blank")
-                field.tap(); field.typeText(value)
+                field.tap()
+                XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
+                field.typeText(value)
                 let done = app.buttons["group_result_keyboard_done"]
                 XCTAssertTrue(done.waitForExistence(timeout: 3)); done.tap()
             }
@@ -974,10 +993,14 @@ final class GroupRedesignUITests: XCTestCase {
         let app = openGroup(["-UITestGroupsDissolving"])
         XCTAssertFalse(app.buttons["group_overview_start"].exists)
         XCTAssertFalse(app.buttons["group_overview_addResult"].exists)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "只读7天")).firstMatch.exists)
+        let banner = app.staticTexts["group_dissolve_banner"]
+        XCTAssertTrue(banner.waitForExistence(timeout: 5))
+        XCTAssertTrue(banner.label.contains("删除") && banner.label.contains("仅可查看"))
         app.buttons["小组管理"].tap()
-        XCTAssertTrue(app.buttons["撤销解散"].exists)
-        XCTAssertFalse(app.buttons["group_transfer"].isEnabled)
+        XCTAssertTrue(app.buttons["group_menu_report"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["撤销解散"].exists)
+        XCTAssertFalse(app.buttons["group_menu_transfer"].exists)
+        XCTAssertFalse(app.buttons["group_menu_dissolve"].exists)
         capture(app, "groups-dissolution-cooldown")
     }
 

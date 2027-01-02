@@ -14,7 +14,7 @@ final class MinorSportsFlowUITests: XCTestCase {
 
     private let projects: [Project] = [
         Project(catalogID: "douniu", title: "斗牛", needsDoublesSelection: false, boardAnchor: "douniu_menu", backAnchor: "douniu_back", openingConfirmID: nil),
-        Project(catalogID: "tennis", title: "网球", needsDoublesSelection: true, boardAnchor: "scoreboard_menu_button", backAnchor: "scoreboard_back_button", openingConfirmID: nil),
+        Project(catalogID: "tennis", title: "网球", needsDoublesSelection: true, boardAnchor: "scoreboard_menu_button", backAnchor: "scoreboard_back_button", openingConfirmID: "badminton_opening_confirm"),
         Project(catalogID: "badminton", title: "羽毛球", needsDoublesSelection: true, boardAnchor: "scoreboard_menu_button", backAnchor: "scoreboard_back_button", openingConfirmID: "badminton_opening_confirm"),
         Project(catalogID: "foosball", title: "桌上足球", needsDoublesSelection: true, boardAnchor: "scoreboard_menu_button", backAnchor: "scoreboard_back_button", openingConfirmID: nil),
     ]
@@ -36,15 +36,20 @@ final class MinorSportsFlowUITests: XCTestCase {
             scoreTab.tap()
 
             let card = app.descendants(matching: .any)["scoreboard_catalog_\(project.catalogID)"]
-            for _ in 0..<8 {
+            // The catalog keeps the scroll position when returning from a match.
+            // Tennis follows Douniu in this test but precedes it in the catalog.
+            for _ in 0..<16 {
                 if card.exists && card.isHittable { break }
-                app.swipeUp()
+                let up = card.exists ? card.frame.midY > app.frame.midY : project.catalogID != "tennis"
+                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.74 : 0.33))
+                let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.33 : 0.74))
+                from.press(forDuration: 0.08, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.2)
             }
             XCTAssertTrue(card.waitForExistence(timeout: 5), "\(project.title): 缺少目录卡片 \(project.catalogID)")
             XCTAssertTrue(card.isHittable, "\(project.title): 目录卡片不可点击")
             card.tap()
 
-            let start = app.buttons["开始"]
+            let start = app.buttons["sports_setup_start"]
             XCTAssertTrue(start.waitForExistence(timeout: 6), "\(project.title): 未进入设置页")
             XCTAssertTrue(start.isHittable, "\(project.title): 开始按钮不可点击")
             XCTAssertTrue(
@@ -68,9 +73,8 @@ final class MinorSportsFlowUITests: XCTestCase {
             start.tap()
             if let openingConfirmID = project.openingConfirmID {
                 let confirm = app.buttons[openingConfirmID]
-                if confirm.waitForExistence(timeout: 4) {
-                    confirm.tap()
-                }
+                XCTAssertTrue(confirm.waitForExistence(timeout: 8), "\(project.title): 缺少开赛站位确认")
+                confirm.tap()
             }
 
             let anchor = app.descendants(matching: .any)[project.boardAnchor]

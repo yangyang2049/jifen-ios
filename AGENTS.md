@@ -10,10 +10,10 @@
 
 - Solid green Save and Confirm action buttons must use white text. When a local button bypasses shared action components, set its white foreground explicitly; automatic contrast must not turn it black.
 
-# Multiplayer Score Release Gate
+# Release UI and Watch Simulator Policy
 
-- Run `python3 scripts/verify_multi_score_release.py --simulator <iPhone-simulator-UDID>` for every release candidate before store submission or publication, including candidates without multiplayer changes. Use the release candidate checkout and an iPhone simulator.
-- Record the candidate version, source revision, and passing result in the release checklist. A failure, skipped case, or missing result blocks submission and publication.
+- Multiplayer score regression (`MultiScoreRegressionUITests`: first touch, paging, double-tap exit) runs inside the default `jifen` scheme's full UI tests (`ui_full`). There is no separate multiplayer release gate script; release verification runs the full UI suite on an iPhone simulator.
+- Phone–watch linkage and Watch tests run on paired iOS/watchOS simulators (Watch unit tests on the Watch simulator, phone link tests on the phone simulator, paired simulator runs for cross-device checks). Never require a physical Watch or physical phone–watch pairing for release. Physical device runs, when needed, use the single iPhone SE2 on its own.
 # Test Code Context Discipline
 
 The five test targets hold roughly a third of the repository's Swift (about 57k lines), and most of it is irrelevant to any single change. Treat test code as on-demand reference, not as default reading.

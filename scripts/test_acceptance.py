@@ -33,6 +33,11 @@ DEFAULT_DERIVED_DATA = os.environ.get(
     str(Path.home() / "Library/Developer/Xcode/DerivedData/jifen-egwftqixeblfcjgeickwopmwemnl"),
 )
 SIMULATOR_LOCK_PREFIX = "sim-"
+MULTI_SCORE_CASES = (
+    "MultiScoreRegressionUITests/testMultiScoreFirstTouch()",
+    "MultiScoreRegressionUITests/testMultiScorePaging()",
+    "MultiScoreRegressionUITests/testMultiScoreDoubleExit()",
+)
 
 # Steps are ordered for readable reports. `resources` drive safe parallel locking:
 # swiftpm (Packages/JifenCore/.build) and xcode (shared DerivedData + simulator) are disjoint.
@@ -182,6 +187,7 @@ STEPS = [
         "description": "默认方案全部非跳过 UI 测试（MainFlow 等）",
         "scheme": "jifen",
         "only_testing": ["jifenUITests"],
+        "expected_tests": list(MULTI_SCORE_CASES),
         "resources": ["xcode", "sim"],
         "timeout": 7200,
         "required": True,
@@ -210,17 +216,6 @@ STEPS = [
         "timeout": 7200,
         "required": True,
         "screenshot_cache": True,
-    },
-    {
-        "id": "multi_player_release",
-        "layer": "L3/L4",
-        "kind": "multi-score-release",
-        "description": "项目多人计分发布门禁（verify_multi_score_release.py：首触/翻页/双击退出 3 例）",
-        "script": "scripts/verify_multi_score_release.py",
-        "cases": 3,
-        "resources": ["xcode", "sim"],
-        "timeout": 1800,
-        "required": True,
     },
     {
         "id": "ui_room_external",
@@ -255,11 +250,11 @@ PLAN_STEPS = {
     # - unit_app already contains unit_critical/unit_extended/integration_local
     # - ui_full already contains ui_smoke/ui_language_orientation/ui_minor_sports
     # - visual_full already contains visual_smoke
-    # Both include the mandatory project multiplayer release gate.
+    # Multiplayer score regression (MultiScoreRegressionUITests) is part of `ui_full`.
     # `nightly` is the complete local regression set; `full` is the release gate and
     # additionally requires isolated loopback backend/accounts for ui_room_external.
-    "nightly": ["core", "build", "unit_app", "ui_full", "visual_full", "multi_player_release"],
-    "full": ["core", "build", "unit_app", "ui_full", "visual_full", "multi_player_release", "ui_room_external"],
+    "nightly": ["core", "build", "unit_app", "ui_full", "visual_full"],
+    "full": ["core", "build", "unit_app", "ui_full", "visual_full", "ui_room_external"],
 }
 
 
@@ -412,12 +407,16 @@ def parse_xcresult(bundle: Path, expected: list[str] | None) -> dict:
     failed = int(summary.get("failedTests", 0))
     skipped = int(summary.get("skippedTests", 0))
     names = []
+    required_scores = {case: [] for case in MULTI_SCORE_CASES if case in (expected or [])}
     code_t, text_t = run_cmd(["xcrun", "xcresulttool", "get", "test-results", "tests", "--path", str(bundle)], timeout=120)
     if code_t == 0:
         try:
             def walk(node):
                 if node.get("nodeType") == "Test Case":
                     names.append(node.get("nodeIdentifier") or node.get("name") or "")
+                    identifier = node.get("nodeIdentifier")
+                    if identifier in required_scores:
+                        required_scores[identifier].append(node.get("result"))
                 for child in node.get("children", []) or []:
                     walk(child)
             for root in json.loads(text_t).get("testNodes", []):
@@ -426,6 +425,13 @@ def parse_xcresult(bundle: Path, expected: list[str] | None) -> dict:
             pass
     missing_expected = [name for name in (expected or []) if not any(name in seen or seen in name for seen in names)]
     reasons = []
+    for case, outcomes in required_scores.items():
+        if not outcomes and case not in missing_expected:
+            missing_expected.append(case)
+        elif any(result != "Passed" for result in outcomes):
+            reasons.append(f"required_case_not_passed:{case}:{outcomes}")
+    if required_scores and summary.get("expectedFailures", 0):
+        reasons.append(f"expected_failures:{summary['expectedFailures']}")
     if total == 0 or passed == 0:
         reasons.append("zero_tests")
     if failed:
@@ -527,41 +533,7 @@ def execute_step(step, context, batch_dir: Path):
 
     handles = context["locks"].acquire(step["resources"], context["device"])
     try:
-        if step["kind"] == "multi-score-release":
-            cmd = [
-                sys.executable, str(ROOT / step.get("script", "scripts/verify_multi_score_release.py")),
-                "--simulator", context["device"]["udid"],
-                "--derived-data", context["derived_data"],
-            ]
-            entry["command"] = cmd
-            code, text = run_cmd(cmd, timeout=step.get("timeout", 1800), log_path=log_path)
-            entry["exitCode"] = code
-            expected_cases = int(step.get("cases", 3))
-            passed_match = re.search(r"Multiplayer release gate passed \((\d+) cases\)", text)
-            evidence_match = re.search(r"^Evidence:\s*(.+)$", text, re.MULTILINE)
-            if evidence_match:
-                entry["innerBatch"] = evidence_match.group(1).strip()
-            reasons = []
-            if code != 0:
-                reasons.append(f"exit_code:{code}")
-            if not passed_match:
-                reasons.append("missing_pass_marker")
-            elif int(passed_match.group(1)) != expected_cases:
-                reasons.append(f"cases:{passed_match.group(1)}!={expected_cases}")
-            if "Incomplete multiplayer release gate" in text:
-                reasons.append("incomplete_multiplayer_gate")
-            ok = code == 0 and not reasons
-            entry["counts"] = {
-                "planned": expected_cases,
-                "passed": expected_cases if ok else 0,
-                "failed": 0 if ok else expected_cases,
-                "skipped": 0,
-                "executed": expected_cases,
-            }
-            entry["report"] = str(log_path)
-            entry["gate"] = {"ok": ok, "reasons": reasons}
-            entry["status"] = "passed" if ok else "failed"
-        elif step["kind"] == "swift-test":
+        if step["kind"] == "swift-test":
             cmd = step["command"]
             entry["command"] = cmd
             timeout = step.get("timeout", 900)

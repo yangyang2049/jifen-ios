@@ -735,10 +735,7 @@ xcodebuild test \
 ```
 
 ### 5.5 发布门禁与产物收尾
-每个送审或发布候选均须从候选 checkout 运行多人计分发布门禁，在发布清单记录版本、源码修订和通过结果。失败、跳过或缺少结果均阻止送审与发布。后台联动传输在候选上须有配对真机证据。
-```bash
-python3 scripts/verify_multi_score_release.py --simulator <IPHONE_UDID>
-```
+多人计分首触、翻页、双击退出回归（`MultiScoreRegressionUITests`）已并入默认 `jifen` scheme 的全量 UI 测试（`ui_full`），发布时运行全量 UI 测试即可，不再单独运行多人计分门禁脚本。后台联动传输在候选上使用配对 iPhone + Watch 模拟器取证，不要求配对真机或真机手表。
 
 每阶段完成测试后关闭自己的产物批次。有待解决的测试失败时加 `--failed`。
 

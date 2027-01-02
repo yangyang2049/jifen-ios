@@ -31,6 +31,7 @@
 		BC2026102500000000000006 /* PersonalRecordAccessPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC2026102500000000000005 /* PersonalRecordAccessPolicyTests.swift */; };
 		BC20261100000000000000A2 /* GroupMatchSetupRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC20261100000000000000A1 /* GroupMatchSetupRulesTests.swift */; };
 		BC20261100000000000000B2 /* GroupMatchSetupUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC20261100000000000000B1 /* GroupMatchSetupUITests.swift */; };
+		BC20270102000000000000A2 /* MultiScoreRegressionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC20270102000000000000A1 /* MultiScoreRegressionUITests.swift */; };
 		BC20261126000000000000D3 /* WeekendMembershipTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC20261126000000000000D2 /* WeekendMembershipTests.swift */; };
 		BC20261200000000000000C2 /* WatchLinkIntroLaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC20261200000000000000C1 /* WatchLinkIntroLaunchTests.swift */; };
 		C0D320261002000000000002 /* APIClientSessionIsolationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0D320261002000000000001 /* APIClientSessionIsolationTests.swift */; };
@@ -223,6 +224,7 @@
 		BC2026102500000000000005 /* PersonalRecordAccessPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalRecordAccessPolicyTests.swift; sourceTree = "<group>"; };
 		BC20261100000000000000A1 /* GroupMatchSetupRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupMatchSetupRulesTests.swift; sourceTree = "<group>"; };
 		BC20261100000000000000B1 /* GroupMatchSetupUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupMatchSetupUITests.swift; sourceTree = "<group>"; };
+		BC20270102000000000000A1 /* MultiScoreRegressionUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiScoreRegressionUITests.swift; sourceTree = "<group>"; };
 		BC20261126000000000000D1 /* Configuration/RevenueCat.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Configuration/RevenueCat.xcconfig; sourceTree = "<group>"; };
 		BC20261126000000000000D2 /* WeekendMembershipTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekendMembershipTests.swift; sourceTree = "<group>"; };
 		BC20261200000000000000C1 /* WatchLinkIntroLaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLinkIntroLaunchTests.swift; sourceTree = "<group>"; };
@@ -551,6 +553,7 @@
 				BC2026102300000000000003 /* WechatBindingUITests.swift */,
 				D67019110000000000000003 /* GroupAlignedFormsUITests.swift */,
 				BC20261100000000000000B1 /* GroupMatchSetupUITests.swift */,
+				BC20270102000000000000A1 /* MultiScoreRegressionUITests.swift */,
 				DF4CE2EEF5E63287FE52FB39 /* GroupBilliardsUITests.swift */,
 				D670D0020000000000000001 /* DuoToolsWalkthroughUITests.swift */,
 				E20000000000000000000001 /* RecordRecapUITests.swift */,
@@ -911,6 +914,7 @@
 				BC2026102300000000000004 /* WechatBindingUITests.swift in Sources */,
 				D67019110000000000000004 /* GroupAlignedFormsUITests.swift in Sources */,
 				BC20261100000000000000B2 /* GroupMatchSetupUITests.swift in Sources */,
+				BC20270102000000000000A2 /* MultiScoreRegressionUITests.swift in Sources */,
 				0F42FD18EEB118C9F7272AB9 /* GroupBilliardsUITests.swift in Sources */,
 				D670D0020000000000000002 /* DuoToolsWalkthroughUITests.swift in Sources */,
 				E20000000000000000000002 /* RecordRecapUITests.swift in Sources */,

@@ -74,7 +74,16 @@ final class ZhHantSmokeUITests: XCTestCase {
         XCTAssertTrue(scrollUntilVisible(card, in: app))
         card.tap()
 
-        let start = app.buttons["開始"]
+        let picker = app.segmentedControls["singles_doubles_picker"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        dismissServePopupIfNeeded(in: app)
+        picker.buttons.element(boundBy: 0).tap()
+        XCTAssertEqual(picker.value as? String, "單打")
+        // A previous 21-point game must not change this 10–0 badge scenario.
+        let eleven = app.buttons["11"].firstMatch
+        XCTAssertTrue(eleven.wait(for: \.isHittable, toEqual: true, timeout: 4))
+        eleven.tap()
+        let start = app.buttons["sports_setup_start"]
         XCTAssertTrue(start.waitForExistence(timeout: 4), "Setup start button not found")
         start.tap()
         XCTAssertTrue(
@@ -88,6 +97,7 @@ final class ZhHantSmokeUITests: XCTestCase {
             RunLoop.current.run(until: Date().addingTimeInterval(0.05))
         }
 
+        XCTAssertTrue(app.staticTexts["rally_score_left"].wait(for: \.label, toEqual: "10", timeout: 4))
         let badge = app.descendants(matching: .any)["scoreboard_key_point_badge"]
         XCTAssertTrue(badge.waitForExistence(timeout: 6), "Key point badge did not appear at 10-0")
         // The identifier lives on the badge container; match the copy by label.

@@ -296,24 +296,87 @@ final class QA37AGroupAUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", verdict)).firstMatch.waitForExistence(timeout: 3), "记录详情页并列第一文案应正确渲染选手名而非 %1$s 乱码")
     }
 
-    func testTrainingFinishControls() {
-        for sport in ["football_shooting_training", "basketball_training"] {
-            defer { closeApp() }
-            _ = launch()
-            let tab = app.tabBars.buttons["计分"]
-            XCTAssertTrue(tab.waitForExistence(timeout: 12))
-            tab.tap()
-            tapID("scoreboard_catalog_\(sport)", scroll: true)
-            let start = app.buttons["开始"].firstMatch
-            XCTAssertTrue(start.wait(for: \.isHittable, toEqual: true, timeout: 6))
-            start.tap()
-            let stop = app.buttons["training_quick_finish"]
-            XCTAssertTrue(stop.waitForExistence(timeout: 8))
-            shot("\(sport)_stop")
-            stop.tap()
-            XCTAssertTrue(waitID("scoreboard_match_end_dialog"))
-            shot("\(sport)_confirm")
+    private func openTrainingScoreboard(sport: String) -> XCUIElement {
+        _ = launch()
+        let tab = app.tabBars.buttons["计分"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 12))
+        tab.tap()
+        tapID("scoreboard_catalog_\(sport)", scroll: true)
+        let start = app.buttons["开始"].firstMatch
+        XCTAssertTrue(start.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        start.tap()
+
+        let transition = app.descendants(matching: .any)["scoreboard_entry_rotation_transition"].firstMatch
+        XCTAssertTrue(transition.waitForNonExistence(timeout: 5), "\(sport) 开赛全屏转场遮罩未消失")
+
+        let stop = app.buttons["training_quick_finish"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 8), "\(sport) 快速结束按钮未出现")
+        XCTAssertTrue(stop.wait(for: \.isHittable, toEqual: true, timeout: 6), "\(sport) 快速结束按钮不可点击")
+        return stop
+    }
+
+    private func tapTrainingElement(_ element: XCUIElement, name: String) {
+        XCTAssertTrue(element.waitForExistence(timeout: 6), "缺少 \(name)")
+        if element.isHittable {
+            element.tap()
+        } else {
+            element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
+    }
+
+    private func runFootballShootingTrainingFinishControls() {
+        defer { closeApp() }
+        let sport = "football_shooting_training"
+        let stop = openTrainingScoreboard(sport: sport)
+
+        let madeZone = app.staticTexts["进球"].firstMatch
+        XCTAssertTrue(madeZone.waitForExistence(timeout: 6), "射门训练进球分区未出现")
+        XCTAssertTrue(app.staticTexts["0%"].firstMatch.waitForExistence(timeout: 4), "射门训练初始进球率应为 0%")
+        XCTAssertFalse(app.staticTexts["1"].firstMatch.exists, "射门训练点命中前不应已有 1 计数")
+
+        tapTrainingElement(madeZone, name: "射门训练进球分区")
+        XCTAssertTrue(app.staticTexts["1"].firstMatch.waitForExistence(timeout: 4), "射门训练点进球后计数应变为 1")
+        XCTAssertTrue(app.staticTexts["100%"].firstMatch.waitForExistence(timeout: 4), "射门训练点进球后进球率应变为 100%")
+
+        shot("\(sport)_stop")
+        stop.tap()
+        XCTAssertTrue(waitID("scoreboard_match_end_dialog"), "射门训练结束确认弹窗未出现")
+        shot("\(sport)_confirm")
+    }
+
+    private func runBasketballTrainingFinishControls() {
+        defer { closeApp() }
+        let sport = "basketball_training"
+        let stop = openTrainingScoreboard(sport: sport)
+
+        let madeCount = app.staticTexts["shot_training_made_count"].firstMatch
+        let missCount = app.staticTexts["shot_training_miss_count"].firstMatch
+        XCTAssertTrue(madeCount.waitForExistence(timeout: 6), "投篮训练命中计数未出现")
+        XCTAssertEqual(madeCount.label, "0", "投篮训练初始命中计数应为 0")
+        XCTAssertEqual(missCount.label, "0", "投篮训练初始未中计数应为 0")
+
+        let madeZone = app.staticTexts["命中"].firstMatch
+        tapTrainingElement(madeZone, name: "投篮训练命中分区")
+        XCTAssertTrue(madeCount.wait(for: \.label, toEqual: "1", timeout: 4), "投篮训练点命中后计数应变为 1")
+        XCTAssertEqual(missCount.label, "0", "投篮训练点命中后未中计数应保持 0")
+
+        shot("\(sport)_stop")
+        stop.tap()
+        XCTAssertTrue(waitID("scoreboard_match_end_dialog"), "投篮训练结束确认弹窗未出现")
+        shot("\(sport)_confirm")
+    }
+
+    func testFootballShootingTrainingFinishControls() {
+        runFootballShootingTrainingFinishControls()
+    }
+
+    func testBasketballTrainingFinishControls() {
+        runBasketballTrainingFinishControls()
+    }
+
+    func testTrainingFinishControls() {
+        runFootballShootingTrainingFinishControls()
+        runBasketballTrainingFinishControls()
     }
 
     // MARK: - 黑八 2V2
