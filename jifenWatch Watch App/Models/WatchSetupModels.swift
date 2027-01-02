@@ -94,6 +94,7 @@ struct WatchSportsSetupDraft: Hashable {
     var playerNames: [String]
     var maxSets: Int
     var pointsPerSet: Int
+    var pingPongServeEveryFive = false
     var tennisGamesPerSet = 6
     var tennisDeuceMode: String
     var pickleballTargetScore: Int
@@ -366,6 +367,7 @@ struct WatchScoreboardLaunchConfig: Hashable {
     let playerNames: [String]
     let maxSets: Int
     let pointsPerSet: Int
+    let pingPongServeEveryFive: Bool
     let tennisGamesPerSet: Int
     let tennisDeuceMode: String
     let pickleballTargetScore: Int
@@ -386,6 +388,7 @@ struct WatchScoreboardLaunchConfig: Hashable {
         playerNames = draft.enteredPlayerNames
         maxSets = draft.maxSets
         pointsPerSet = draft.pointsPerSet
+        pingPongServeEveryFive = draft.pointsPerSet == 21 && draft.pingPongServeEveryFive
         tennisGamesPerSet = draft.tennisGamesPerSet
         tennisDeuceMode = draft.tennisDeuceMode
         pickleballTargetScore = draft.pickleballTargetScore
@@ -441,6 +444,7 @@ enum WatchSetupPayloadMapper {
         case .pingpong, .pingpongDoubles:
             gameType = config.sport.isDoubles ? .pingpongDoubles : .pingpong
             rules = .pingPong(maxSets: config.maxSets)
+            rules.pingPongServeEveryFive = config.pingPongServeEveryFive ? true : nil
             rules.pointsToWinSet = config.pointsPerSet
             rules.decidingSetSideSwitchPoint = RallyRuleSet.decidingSetSideSwitchPoint(
                 for: gameType,

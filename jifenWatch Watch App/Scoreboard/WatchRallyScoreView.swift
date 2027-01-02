@@ -287,6 +287,7 @@ struct WatchRallyScoreView: View {
                 .ignoresSafeArea()
             }
         }
+        .watchScoreGroup()
         .watchScoreboardGestures(
             suppressTapAfterLongPress: $suppressTapAfterLongPress,
             enabled: interactionsEnabled,
@@ -391,7 +392,7 @@ struct WatchRallyScoreView: View {
             .monospacedDigit()
             .foregroundStyle(.white)
             .lineLimit(1)
-            .minimumScaleFactor(0.55)
+            .watchMainScore(mainScoreFont)
         let setLabel = Text("\(sets)")
             .font(WatchScoreTypography.secondaryScore(size: isHorizontal ? 20 : 22))
             .monospacedDigit()
@@ -431,7 +432,7 @@ struct WatchRallyScoreView: View {
             }
         }
         .frame(width: size.width, height: size.height)
-        .background(isLeftTeam ? WatchTheme.teamRed : WatchTheme.teamBlue)
+        .background(isLeftTeam ? WatchTheme.panelRed : WatchTheme.panelBlue)
         .contentShape(Rectangle())
         // VoiceOver：整块面板读作「队名 比分」，双击即加分。
         // 此前面板对 VoiceOver 完全不可读（只暴露零散 Text）。

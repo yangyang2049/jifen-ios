@@ -61,6 +61,9 @@ final class WatchLinkIntentSync {
     @ObservationIgnored private var activeRecoveryRequestID: UUID?
     @ObservationIgnored private var unpersistedUnavailableHandles: [LinkedMatchHandle: AuthorityFailure] = [:]
     @ObservationIgnored private var activeAuthorityFailure: AuthorityFailure?
+    // An older replay queue cannot be reinterpreted by the current reducer.
+    // Keep it intact on disk, but do not keep scheduling it on every reconnect.
+    @ObservationIgnored private var incompatibleRetainedHandles: Set<LinkedMatchHandle> = []
     @ObservationIgnored private var sendingHandles: Set<LinkedMatchHandle> = []
     @ObservationIgnored private var rackGuardPeers: Set<LinkedMatchHandle> = []
     @ObservationIgnored private var rackGuardProbeIDs: [LinkedMatchHandle: UUID] = [:]
@@ -174,7 +177,7 @@ final class WatchLinkIntentSync {
                 || (activeMatch.coordinator.confirmedSnapshot.isFinished && update?.savedRecordID == nil) {
                 return true
             }
-            return try retainedHandles().contains { try !isAuthorityUnavailable($0) }
+            return try retainedHandles().subtracting(incompatibleRetainedHandles).contains { try !isAuthorityUnavailable($0) }
         } catch {
             report(error)
             return false
@@ -184,7 +187,7 @@ final class WatchLinkIntentSync {
     var hasUnavailableFinishRetryWork: Bool {
         if !unpersistedUnavailableHandles.isEmpty { return true }
         do {
-            var handles = try retainedHandles()
+            var handles = try retainedHandles().subtracting(incompatibleRetainedHandles)
             if let unavailableActiveHandle { handles.insert(unavailableActiveHandle) }
             return try handles.contains { handle in
                 try isAuthorityUnavailable(handle) && hasUnprojectedLocalFinish(handle)
@@ -309,7 +312,7 @@ final class WatchLinkIntentSync {
     func retryPendingAfterReconnect(probeUnavailableAuthority: Bool = false) {
         for (handle, reason) in unpersistedUnavailableHandles { persistUnavailableAuthority(handle, reason: reason) }
         do {
-            var handles = try retainedHandles()
+            var handles = try retainedHandles().subtracting(incompatibleRetainedHandles)
             if let handle = activeMatch?.metadata.handle { handles.insert(handle) }
             for handle in handles {
                 var retired = false
@@ -335,6 +338,10 @@ final class WatchLinkIntentSync {
                         try retireOrphanHandle(handle)
                         retired = true
                     }
+                } catch WatchLinkedIntentCoordinator.RecoveryError.incompatibleScoreSemantics
+                    where handle != activeMatch?.metadata.handle {
+                    incompatibleRetainedHandles.insert(handle)
+                    continue
                 } catch {
                     report(error)
                 }

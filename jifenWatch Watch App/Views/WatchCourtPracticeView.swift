@@ -161,11 +161,11 @@ struct WatchCourtPracticeView: View {
 
     private func duelBoard(_ state: DouniuState) -> some View {
         ZStack {
-            WatchFullScreenOverlay(scrim: WatchTheme.teamRed) { size, _ in
+            WatchFullScreenOverlay(scrim: WatchTheme.panelRed) { size, _ in
                 let targetTop = (size.height * 0.14).rounded()
                 let targetHeight: CGFloat = 24
                 ZStack(alignment: .top) {
-                    WatchTheme.teamBlue
+                    WatchTheme.panelBlue
                         .frame(width: size.width / 2)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                     HStack(spacing: 0) {
@@ -192,6 +192,7 @@ struct WatchCourtPracticeView: View {
                 }
                 .foregroundStyle(.white)
             }
+            .watchScoreGroup()
             .watchScoreboardGestures(
                 suppressTapAfterLongPress: $suppressTapAfterLongPress,
                 enabled: !showDuelMenu && !confirmFinish && !confirmReset,
@@ -217,7 +218,7 @@ struct WatchCourtPracticeView: View {
                     .lineLimit(1).minimumScaleFactor(0.65)
                 Text(String(player.score))
                     .font(.system(size: size.height * 0.18, weight: .bold, design: .rounded).monospacedDigit())
-                    .lineLimit(1).minimumScaleFactor(0.55)
+                    .watchMainScore(size.height * 0.18)
                     .frame(maxHeight: .infinity)
                     .accessibilityIdentifier("watch_duel_score_\(player.id)")
             }

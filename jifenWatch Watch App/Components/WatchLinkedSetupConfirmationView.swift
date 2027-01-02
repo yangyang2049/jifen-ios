@@ -107,6 +107,14 @@ struct WatchLinkedSetupConfirmationLayout: Equatable {
 /// deadline == nil 处理：圆环会停在满格、remaining == 0 永不成立，遮罩只能靠
 /// 用户手动点 ✕/✓ 才能关掉，而且超时之后仍然允许 accept。
 nonisolated enum LinkedSetupConfirmDeadline {
+    // The phone starts its timeout before transmission. A delayed setup must
+    // not get another full confirmation window when the watch finally sees it.
+    static func phoneDeadline(sentAtMilliseconds: Int64, receivedAt: Date, timeout: TimeInterval) -> Date {
+        let sentAt = Date(timeIntervalSince1970: Double(sentAtMilliseconds) / 1_000)
+        let start = sentAtMilliseconds > 0 ? min(sentAt, receivedAt) : receivedAt
+        return start.addingTimeInterval(max(1, timeout))
+    }
+
     static func resolve(deadline: Date?, startedAt: Date, timeout: TimeInterval) -> Date {
         deadline ?? startedAt.addingTimeInterval(max(1, timeout))
     }

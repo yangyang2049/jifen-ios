@@ -1,3 +1,4 @@
+import ScoreCore
 import SwiftUI
 import WatchKit
 
@@ -204,6 +205,71 @@ struct WatchScoreTypography {
     }
 }
 
+// Limit only the main scores on this board. Each layout pass starts with
+// the original font and the current slots so undo can grow all scores again.
+private struct WatchScoreLimit: EnvironmentKey, PreferenceKey {
+    static let defaultValue = CGFloat.greatestFiniteMagnitude
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = min(value, nextValue())
+    }
+}
+
+private extension EnvironmentValues {
+    var watchScoreLimit: CGFloat {
+        get { self[WatchScoreLimit.self] }
+        set { self[WatchScoreLimit.self] = newValue }
+    }
+}
+
+private struct WatchScoreGroup: ViewModifier {
+    @State private var limit = WatchScoreLimit.defaultValue
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.watchScoreLimit, limit)
+            .onPreferenceChange(WatchScoreLimit.self) { limit = $0 }
+            .transformPreference(WatchScoreLimit.self) { $0 = WatchScoreLimit.defaultValue }
+    }
+}
+
+private struct WatchMainScore: ViewModifier {
+    @Environment(\.watchScoreLimit) private var groupLimit
+    let points: CGFloat
+
+    func body(content: Content) -> some View {
+        content.lineLimit(1).minimumScaleFactor(0.001).hidden()
+            .overlay {
+                GeometryReader { slot in
+                    content.fixedSize().hidden()
+                        .overlay {
+                            GeometryReader { natural in
+                                if points > 0, natural.size.width > 0, natural.size.height > 0,
+                                   slot.size.width > 0, slot.size.height > 0 {
+                                    let limit = points * min(1, slot.size.width / natural.size.width,
+                                                             slot.size.height / natural.size.height)
+                                    content.fixedSize()
+                                        .scaleEffect(min(limit, groupLimit) / points)
+                                        .preference(key: WatchScoreLimit.self, value: limit)
+                                }
+                            }
+                        }
+                        .position(x: slot.size.width / 2, y: slot.size.height / 2)
+                }
+            }
+    }
+}
+
+extension View {
+    func watchMainScore(_ points: CGFloat) -> some View {
+        modifier(WatchMainScore(points: points))
+    }
+
+    func watchScoreGroup() -> some View {
+        modifier(WatchScoreGroup())
+    }
+}
+
 struct WatchTheme {
     static let background = Color(hex: 0x000000)
     static let card = Color(hex: 0x2C2C2E)
@@ -218,6 +284,9 @@ struct WatchTheme {
     static let dangerRed = Color(hex: 0xFF3B30)
     /// 计分板红/蓝双方主色。此前在 7 个计分板里硬编码 32 处，
     /// 改配色需逐处修改；此处统一为唯一定义。
+    static let panelRed = Color(hex: ScoreboardPanelColor.red.rawValue)
+    static let panelBlue = Color(hex: ScoreboardPanelColor.blue.rawValue)
+
     static let teamRed = Color(hex: 0xE53935)
     static let teamBlue = Color(hex: 0x1E88E5)
 

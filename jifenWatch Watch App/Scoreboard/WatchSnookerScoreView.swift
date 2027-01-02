@@ -255,6 +255,7 @@ struct WatchSnookerScoreView: View {
             if linkedSessionId == nil, state.finished { finalizeSnooker() }
             persistResumeSession()
         }
+        .watchScoreGroup()
         .watchScoreboardGestures(
             suppressTapAfterLongPress: $suppressTapAfterLongPress,
             enabled: menuGesturesEnabled,
@@ -301,7 +302,7 @@ struct WatchSnookerScoreView: View {
         let score = isLeft ? state.leftScore : state.rightScore
         let scoreText = "\(score)"
         let frames = isLeft ? state.leftFrames : state.rightFrames
-        let color = isLeft ? WatchTheme.teamRed : WatchTheme.teamBlue
+        let color = isLeft ? WatchTheme.panelRed : WatchTheme.panelBlue
         let scoreFont = WatchScoreTypography.adaptiveFontSize(
             baseSize: isHorizontal ? 56 : 62,
             scoreText: scoreText,
@@ -316,7 +317,7 @@ struct WatchSnookerScoreView: View {
             .monospacedDigit()
             .foregroundStyle(.white)
             .lineLimit(1)
-            .minimumScaleFactor(0.55)
+            .watchMainScore(scoreFont)
 
         return ZStack {
             WatchScoreboardFace(isHorizontal: isHorizontal) {

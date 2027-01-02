@@ -18,7 +18,62 @@ struct WatchNineBallPendingSelection: Equatable {
     let breakerPlayer: Int
 }
 
+struct WatchNineBallHandoffWin: Equatable {
+    let player: Int
+    let kind: NineBallChaseKind
+    let roundNumber: Int
+    let breakerPlayer: Int
+}
+
 enum WatchNineBallSelectionPolicy {
+    static func defaultTransferPayer(for kind: NineBallChaseKind, player: Int, in state: NineBallChaseState) -> Int? {
+        if kind == .smallGold, !state.config.smallGoldAllPay, player == state.breakerPlayer {
+            return (player + 1) % state.playerCount
+        }
+        return nil
+    }
+
+    /// 接杆人让杆翻倍仍有效时，终局得分不能直接静默翻倍结算，须让玩家确认「直接获胜 / 中途已换手」。
+    static func requiresHandoffWinChoice(
+        for kind: NineBallChaseKind, player: Int, in state: NineBallChaseState
+    ) -> Bool {
+        state.ruleVersion >= 2 && state.usesRackRules && !state.isTournament
+            && kind.endsRack && state.hasPendingHandoff(for: player)
+    }
+
+    static func handoffWinIntent(
+        for choice: WatchNineBallHandoffWin, in state: NineBallChaseState, interrupted: Bool
+    ) -> NineBallChaseIntent {
+        .checkedChaseTransfer(
+            player: choice.player,
+            kind: choice.kind,
+            payer: defaultTransferPayer(for: choice.kind, player: choice.player, in: state),
+            continuePlayer: nil,
+            roundNumber: choice.roundNumber,
+            breakerPlayer: choice.breakerPlayer,
+            handoffInterrupted: interrupted
+        )
+    }
+
+    static func handoffWinPoints(
+        for choice: WatchNineBallHandoffWin, in state: NineBallChaseState, interrupted: Bool
+    ) -> Int? {
+        let preview = state.previewChaseTransfer(
+            player: choice.player,
+            kind: choice.kind,
+            payer: defaultTransferPayer(for: choice.kind, player: choice.player, in: state),
+            continuePlayer: nil,
+            handoffInterrupted: interrupted
+        )
+        guard preview.accepted else { return nil }
+        for event in preview.events {
+            if case .chaseTransferred(_, _, let deltas, _, _, _, _, _, _) = event {
+                return deltas.indices.contains(choice.player) ? deltas[choice.player] : nil
+            }
+        }
+        return nil
+    }
+
     static func isEventUnavailable(
         _ kind: NineBallChaseKind,
         for player: Int,
@@ -93,6 +148,7 @@ struct WatchNineBallScoreView: View {
     @State private var scoreboardLayout: String = "horizontal"
     @State private var eventPickerPlayer: Int?
     @State private var pendingPlayerSelection: WatchNineBallPendingSelection?
+    @State private var pendingHandoffWin: WatchNineBallHandoffWin?
     @State private var showBreakerPicker = false
     @State private var confirmation: WatchScoreboardConfirmation?
     @State private var showFinishedOverlay = false
@@ -104,8 +160,8 @@ struct WatchNineBallScoreView: View {
     private static let playerColors: [Color] = [
         WatchTheme.teamRed,
         WatchTheme.teamBlue,
-        Color(hex: 0x43A047),
-        Color(hex: 0x8E24AA)
+        Color(hex: ScoreboardPanelColor.nineBallThird.rawValue),
+        Color(hex: ScoreboardPanelColor.nineBallFourth.rawValue)
     ]
 
     init(
@@ -235,6 +291,9 @@ struct WatchNineBallScoreView: View {
             if let pendingPlayerSelection {
                 nineBallSecondaryPlayerPicker(pendingPlayerSelection)
             }
+            if let pendingHandoffWin {
+                nineBallHandoffWinPicker(pendingHandoffWin)
+            }
             if showBreakerPicker {
                 nineBallBreakerPicker
             }
@@ -268,6 +327,7 @@ struct WatchNineBallScoreView: View {
             if linkedSessionId == nil, state.finished { finalizeNineBall() }
             persistResumeSession()
         }
+        .watchScoreGroup()
         .watchScoreboardGestures(
             suppressTapAfterLongPress: $suppressTapAfterLongPress,
             enabled: menuGesturesEnabled,
@@ -343,7 +403,7 @@ struct WatchNineBallScoreView: View {
             .font(WatchScoreTypography.primaryScore(size: scoreFont))
             .monospacedDigit()
             .foregroundStyle(.white)
-            .minimumScaleFactor(0.5)
+            .watchMainScore(scoreFont)
             .lineLimit(1)
         let nameRow = HStack(spacing: 4) {
             if state.usesRackRules && player == state.breakerPlayer {
@@ -361,6 +421,14 @@ struct WatchNineBallScoreView: View {
                 .foregroundStyle(.white.opacity(0.75))
                 .lineLimit(1)
                 .minimumScaleFactor(isHorizontal ? 0.65 : 1)
+            if state.hasPendingHandoff(for: player) {
+                Text("×2")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(Color(hex: 0xFFD285))
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 1)
+                    .background(Color(hex: 0xFFD285).opacity(0.16), in: Capsule())
+            }
         }
         return Group {
             if state.playerCount == 4 {
@@ -383,7 +451,7 @@ struct WatchNineBallScoreView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(playerColor(at: player))
+        .background(player == 0 ? WatchTheme.panelRed : player == 1 ? WatchTheme.panelBlue : playerColor(at: player))
         .contentShape(Rectangle())
         .onTapGesture {
             guard !suppressTapAfterLongPress else { return }
@@ -493,6 +561,13 @@ struct WatchNineBallScoreView: View {
 
     private func handleEventSelection(_ kind: NineBallChaseKind, for player: Int) {
         eventPickerPlayer = nil
+        if WatchNineBallSelectionPolicy.requiresHandoffWinChoice(for: kind, player: player, in: state) {
+            pendingHandoffWin = WatchNineBallHandoffWin(
+                player: player, kind: kind,
+                roundNumber: state.roundNumber, breakerPlayer: state.breakerPlayer
+            )
+            return
+        }
         if let mode = WatchNineBallSelectionPolicy.secondarySelectionMode(
             for: kind,
             player: player,
@@ -744,6 +819,79 @@ struct WatchNineBallScoreView: View {
     /// event"）。手表此前没有随手机端一起迁移，导致 v2 状态下所有计分按钮
     /// 静默失效（见 docs/audit/2026-11-24/watch-full-check.md P0）。这里按
     /// 状态的 ruleVersion 分派：v1 保持旧意图，v2/v3 走 `.chaseTransfer`。
+    private func nineBallHandoffWinPicker(_ pending: WatchNineBallHandoffWin) -> some View {
+        let compact = WatchLayout.isCompactScreen
+        return WatchFullScreenOverlay(
+            scrim: WatchTheme.fullScreenOverlayScrim,
+            onBackgroundTap: { pendingHandoffWin = nil }
+        ) { _, _ in
+            VStack(spacing: compact ? 6 : 8) {
+                VStack(spacing: 1) {
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(playerColor(at: pending.player))
+                            .frame(width: 7, height: 7)
+                        Text("\(displayName(at: pending.player)) · \(nineBallEventTitle(pending.kind))")
+                            .font(WatchTheme.overlayTitleSmall(compact: compact))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    Text(NSLocalizedString("nine_ball_handoff_double_enabled", value: "让杆翻倍", comment: ""))
+                        .font(.system(size: 10))
+                        .foregroundStyle(WatchTheme.secondaryText)
+                        .lineLimit(1)
+                }
+                .padding(.bottom, compact ? 2 : 4)
+
+                ForEach([false, true], id: \.self) { interrupted in
+                    Button {
+                        confirmHandoffWin(pending, interrupted: interrupted)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(interrupted
+                                ? NSLocalizedString("nine_ball_handoff_changed_hand", value: "中途已换手", comment: "")
+                                : NSLocalizedString("nine_ball_handoff_direct_win", value: "直接获胜", comment: ""))
+                                .font(.system(size: compact ? 12 : 13, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                            Spacer(minLength: 4)
+                            if let points = WatchNineBallSelectionPolicy.handoffWinPoints(
+                                for: pending, in: state, interrupted: interrupted
+                            ) {
+                                Text(points >= 0 ? "+\(points)" : "\(points)")
+                                    .font(WatchScoreTypography.secondaryScore(size: 12, weight: .semibold))
+                                    .foregroundStyle(interrupted ? Color.white.opacity(0.82) : Color(hex: 0xFFD285))
+                            }
+                        }
+                        .padding(.horizontal, 10)
+                        .frame(maxWidth: .infinity, minHeight: compact ? 40 : 46)
+                        .background(interrupted ? WatchTheme.card : WatchTheme.accent.opacity(0.16))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .stroke(interrupted ? Color.clear : WatchTheme.accent.opacity(0.55), lineWidth: 1.2)
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, compact ? 10 : 14)
+            .padding(.top, compact ? 22 : 28)
+            .padding(.bottom, compact ? 4 : 8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    private func confirmHandoffWin(_ pending: WatchNineBallHandoffWin, interrupted: Bool) {
+        pendingHandoffWin = nil
+        // 防连点/远程联动已推进该轮：挂起状态失效或局次已变时不重复提交。
+        guard state.roundNumber == pending.roundNumber,
+              state.breakerPlayer == pending.breakerPlayer,
+              state.hasPendingHandoff(for: pending.player) else { return }
+        apply(WatchNineBallSelectionPolicy.handoffWinIntent(for: pending, in: state, interrupted: interrupted))
+    }
+
     private func apply(_ kind: NineBallChaseKind, for player: Int) {
         guard state.ruleVersion != 1 else {
             apply(.chaseEvent(player: player, kind: kind))
@@ -757,14 +905,8 @@ struct WatchNineBallScoreView: View {
         // transfer 语义里 nil 交给 reducer 默认推导（普通胜=上家付分、小金=开球者付分、
         // 双人让杆=对面继续）；默认推导会被拒绝时（胜者即开球者的小金、多人让杆）
         // 手表就地解析为“下一位玩家”，避免再弹一层选择页。
-        var payer: Int?
-        var continuePlayer: Int?
-        if kind == .smallGold, !state.config.smallGoldAllPay, player == state.breakerPlayer {
-            payer = (player + 1) % state.playerCount
-        }
-        if kind == .handoff, state.playerCount > 2 {
-            continuePlayer = (player + 1) % state.playerCount
-        }
+        let payer = WatchNineBallSelectionPolicy.defaultTransferPayer(for: kind, player: player, in: state)
+        let continuePlayer = (kind == .handoff && state.playerCount > 2) ? (player + 1) % state.playerCount : nil
         apply(.checkedChaseTransfer(player: player, kind: kind, payer: payer, continuePlayer: continuePlayer,
                              roundNumber: state.roundNumber, breakerPlayer: state.breakerPlayer))
     }
@@ -841,13 +983,13 @@ struct WatchNineBallScoreView: View {
 
     private var interactionsEnabled: Bool {
         !scoringLocked && !state.finished && !showMenu && eventPickerPlayer == nil
-            && pendingPlayerSelection == nil && !showBreakerPicker
+            && pendingPlayerSelection == nil && pendingHandoffWin == nil && !showBreakerPicker
             && confirmation == nil && !showFinishedOverlay
     }
 
     private var menuGesturesEnabled: Bool {
         !store.isPendingLinkedFinish && !state.finished && !showMenu && eventPickerPlayer == nil
-            && pendingPlayerSelection == nil && !showBreakerPicker
+            && pendingPlayerSelection == nil && pendingHandoffWin == nil && !showBreakerPicker
             && confirmation == nil && !showFinishedOverlay
     }
 
@@ -873,6 +1015,7 @@ struct WatchNineBallScoreView: View {
             confirmation = nil
             eventPickerPlayer = nil
             pendingPlayerSelection = nil
+            pendingHandoffWin = nil
             showBreakerPicker = false
         }
         if store.isPendingLinkedFinish {

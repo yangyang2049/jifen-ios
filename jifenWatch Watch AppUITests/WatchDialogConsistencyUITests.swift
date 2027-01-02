@@ -78,6 +78,41 @@ final class WatchDialogConsistencyUITests: XCTestCase {
         }
     }
 
+    func testVolleyballExpandedTeamNamesClearStartButton() { checkTeamNames("排球") }
+    func testAirVolleyballExpandedTeamNamesClearStartButton() { checkTeamNames("气排球") }
+    func testFootballExpandedTeamNamesClearStartButton() { checkTeamNames("足球") }
+    func testFiveAsideExpandedTeamNamesClearStartButton() { checkTeamNames("五人制足球") }
+
+    private func checkTeamNames(_ sport: String) {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        defer { app.terminate() }
+        tapSportTile(sport, in: app)
+        let start = app.buttons["开始"]
+        XCTAssertTrue(start.waitForExistence(timeout: 6))
+        let teams = app.buttons.matching(NSPredicate(format: "label == %@", "队伍"))
+        let header = teams.firstMatch
+        for _ in 0..<12 where !header.isHittable || header.frame.maxY >= start.frame.minY {
+            smallDrag(app, dy: -45)
+        }
+        XCTAssertTrue(header.isHittable)
+        XCTAssertLessThan(header.frame.maxY, start.frame.minY)
+        header.tap()
+        let last = teams.element(boundBy: 2)
+        XCTAssertTrue(last.waitForExistence(timeout: 5))
+        for _ in 0..<8 where !last.isHittable || last.frame.maxY >= start.frame.minY {
+            smallDrag(app, dy: -40)
+        }
+        capture("expanded-" + sport)
+        XCTAssertTrue(last.isHittable)
+        XCTAssertLessThan(last.frame.maxY, start.frame.minY, "Second team must clear the floating Start action")
+        last.tap()
+        XCTAssertTrue(app.staticTexts["队伍"].firstMatch.waitForExistence(timeout: 4), "Team picker must open")
+        capture("last-row-" + sport)
+    }
+
     func testBeachVolleyballShowsJoinedNamesAfterSetup() {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]

@@ -34,6 +34,24 @@ final class WatchLinkedSetupConfirmDeadlineTests: XCTestCase {
         XCTAssertEqual(resolved, start.addingTimeInterval(1))
     }
 
+    func testDelayedSetupUsesRemainingPhoneWindowAndDuplicatesDoNotExtendIt() {
+        let sent = Date(timeIntervalSince1970: 1_800_000_000)
+        for delay in [0.0, 7, 19, 20, 33] {
+            let received = sent.addingTimeInterval(delay)
+            let deadline = LinkedSetupConfirmDeadline.phoneDeadline(
+                sentAtMilliseconds: 1_800_000_000_000, receivedAt: received, timeout: 20
+            )
+            XCTAssertEqual(deadline, sent.addingTimeInterval(20))
+            XCTAssertEqual(deadline <= received, delay >= 20)
+        }
+        XCTAssertEqual(LinkedSetupConfirmDeadline.phoneDeadline(
+            sentAtMilliseconds: 0, receivedAt: sent, timeout: 20
+        ), sent.addingTimeInterval(20))
+        XCTAssertEqual(LinkedSetupConfirmDeadline.phoneDeadline(
+            sentAtMilliseconds: 1_800_000_050_000, receivedAt: sent, timeout: 20
+        ), sent.addingTimeInterval(20))
+    }
+
     func testStalePendingRequestResolvesToAnAlreadyExpiredDeadline() {
         // 悬浮层在请求已经 pending 很久之后才被构建：兜底 deadline 必须已经过期，
         // 这样 TimelineView 的 initial 回调会立刻走 onDecline，而不是停在满格。

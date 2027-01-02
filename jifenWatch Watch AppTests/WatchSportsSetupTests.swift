@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 import UIKit
 import LinkCore
@@ -965,6 +966,102 @@ final class WatchSportsSetupTests: XCTestCase {
             state?.doubles?.playerNames,
             ["Red A", "Blue A", "Red B", "Blue B"]
         )
+    }
+
+    func testLinkedPingPongFivePointServiceRoundTripAndUndo() throws {
+        for doubles in [false, true] {
+            let game: ScoreCore.GameType = doubles ? .pingpongDoubles : .pingpong
+            var draft = WatchSportsSetupDraft(sport: doubles ? .pingpongDoubles : .pingpong, preferences: preferences)
+            draft.pointsPerSet = 21
+            draft.maxSets = 3
+            draft.servingSide = "left"
+            var state = try XCTUnwrap(WatchSetupPayloadMapper.rallyState(for: .init(draft: draft)))
+            XCTAssertNil(state.rules.sideSwitchEveryTotalPoints)
+            state.rules.autoChangeSides = true
+            state.rules.pingPongServeEveryFive = true
+            let restored = try JSONDecoder().decode(RallyMatchState.self, from: JSONEncoder().encode(state))
+            let session = ScoreSession<RallyMatchState, RallyMatchEvent>(
+                gameType: game, ruleFamily: .s1,
+                reducerType: ScoreboardKernelRegistry.descriptor(for: game).reducerType,
+                state: restored, participants: []
+            )
+            let store = WatchReducerSessionStore(
+                seedSession: session, reducer: RallyMatchReducer(), binding: WatchBoardBindings.rally(gameType: game),
+                actionLog: WatchScoreActionLog(startedAt: Date())
+            )
+            for total in 1...10 {
+                let before = store.state
+                let side: MatchSide = total.isMultiple(of: 2) ? .right : .left
+                store.dispatch(.pointWon(side))
+                XCTAssertFalse(store.state.sidesSwapped)
+                XCTAssertEqual(store.state.servingSide, (5..<10).contains(total) ? .right : .left)
+                if total.isMultiple(of: 5) {
+                    let after = store.state
+                    XCTAssertTrue(store.undo())
+                    XCTAssertEqual(store.state, before)
+                    store.dispatch(.pointWon(side))
+                    XCTAssertEqual(store.state, after)
+                }
+            }
+        }
+    }
+
+    func testWatchDefaultPanelColorsMatchPhone() {
+        XCTAssertEqual(ScoreboardPanelColor.red.hex, "C62828")
+        XCTAssertEqual(ScoreboardPanelColor.blue.hex, "007AFF")
+        XCTAssertEqual(ScoreboardPanelColor.nineBallThird.hex, "3DA447")
+        XCTAssertEqual(ScoreboardPanelColor.nineBallFourth.hex, "9B6B43")
+        XCTAssertEqual(WatchTheme.panelRed, Color(hex: 0xC62828))
+        XCTAssertEqual(WatchTheme.panelBlue, Color(hex: 0x007AFF))
+    }
+
+    func testPingPongServiceAtRegularAndDeuceBoundariesWithUndo() throws {
+        for (target, interval) in [(11, 2), (21, 2), (21, 5)] {
+            for doubles in [false, true] {
+                let game: ScoreCore.GameType = doubles ? .pingpongDoubles : .pingpong
+                var draft = WatchSportsSetupDraft(sport: doubles ? .pingpongDoubles : .pingpong, preferences: preferences)
+                draft.pointsPerSet = target
+                draft.pingPongServeEveryFive = interval == 5
+                draft.maxSets = 3
+                draft.servingSide = "left"
+                let state = try XCTUnwrap(WatchSetupPayloadMapper.rallyState(for: .init(draft: draft)))
+                let session = ScoreSession<RallyMatchState, RallyMatchEvent>(
+                    gameType: game, ruleFamily: .s1,
+                    reducerType: ScoreboardKernelRegistry.descriptor(for: game).reducerType,
+                    state: state, participants: []
+                )
+                let store = WatchReducerSessionStore(
+                    seedSession: session, reducer: RallyMatchReducer(), binding: WatchBoardBindings.rally(gameType: game),
+                    actionLog: WatchScoreActionLog(startedAt: Date())
+                )
+                let tieTotal = (target - 1) * 2
+                for total in 1...(tieTotal + 2) {
+                    let before = store.state
+                    let side: MatchSide = total.isMultiple(of: 2) ? .right : .left
+                    store.dispatch(.pointWon(side))
+                    let turns = min(total, tieTotal) / interval + max(0, total - tieTotal)
+                    XCTAssertEqual(store.state.leftPoints + store.state.rightPoints, total)
+                    XCTAssertEqual(store.state.servingSide, turns.isMultiple(of: 2) ? .left : .right)
+                    if doubles {
+                        XCTAssertEqual(store.state.doubles?.serverSlotIndex, turns % 4)
+                        XCTAssertEqual(store.state.doubles?.receiverSlotIndex, (turns + 1) % 4)
+                    }
+                    if total == interval || total >= tieTotal {
+                        let after = store.state
+                        XCTAssertTrue(store.undo())
+                        XCTAssertEqual(store.state, before)
+                        store.dispatch(.pointWon(side))
+                        XCTAssertEqual(store.state, after)
+                    }
+                }
+                XCTAssertEqual(store.state.leftPoints, target)
+                XCTAssertEqual(store.state.rightPoints, target)
+                store.dispatch(.pointWon(.left))
+                XCTAssertEqual(store.state.leftSets, 0)
+                store.dispatch(.pointWon(.left))
+                XCTAssertEqual(store.state.leftSets, 1)
+            }
+        }
     }
 
     func testPingPongDoublesServingFollowsOpeningSideAndPhoneSlotMapping() throws {

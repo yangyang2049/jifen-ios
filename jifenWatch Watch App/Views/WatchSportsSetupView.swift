@@ -162,6 +162,9 @@ struct WatchSportsSetupView: View {
                 selection: $draft.pointsPerSet,
                 customRange: WatchSportsSetupDraft.extendedPointsRange
             )
+            if draft.pointsPerSet == 21 {
+                Toggle(NSLocalizedString("ping_pong_serve_every_five", comment: ""), isOn: $draft.pingPongServeEveryFive)
+            }
         case .shuttlecock:
             stringSection(
                 title: setupModeTitle,

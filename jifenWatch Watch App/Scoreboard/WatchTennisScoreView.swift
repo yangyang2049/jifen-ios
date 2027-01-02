@@ -327,6 +327,7 @@ struct WatchTennisScoreView: View {
                 .ignoresSafeArea()
             }
         }
+        .watchScoreGroup()
         .watchScoreboardGestures(
             suppressTapAfterLongPress: $suppressTapAfterLongPress,
             enabled: interactionsEnabled,
@@ -430,7 +431,7 @@ struct WatchTennisScoreView: View {
             .monospacedDigit()
             .foregroundStyle(.white)
             .lineLimit(1)
-            .minimumScaleFactor(0.55)
+            .watchMainScore(mainScoreFont)
 
         return ZStack {
             WatchScoreboardFace(isHorizontal: isHorizontal) {
@@ -490,7 +491,7 @@ struct WatchTennisScoreView: View {
             }
         }
         .frame(width: size.width, height: size.height)
-        .background(isLeftTeam ? WatchTheme.teamRed : WatchTheme.teamBlue)
+        .background(isLeftTeam ? WatchTheme.panelRed : WatchTheme.panelBlue)
         .contentShape(Rectangle())
         // VoiceOver：与抢分板同口径，整块面板读作「队名 比分」。
         .accessibilityElement(children: .ignore)

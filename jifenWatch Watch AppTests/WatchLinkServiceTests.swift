@@ -1105,6 +1105,33 @@ final class WatchLinkServiceTests: XCTestCase {
         XCTAssertEqual(host.snapshot, .nineBall(state))
     }
 
+    func testIncompatibleRetainedMatchPreservesQueueWithoutRepeatedAlerts() throws {
+        let directory = makeResumeStoreDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = FileLinkDataStore(directoryURL: directory)
+        let setup = makeWatchLinkSetup().envelope
+        let handle = setup.handle
+        let transport = WatchLinkTestTransport()
+        transport.setReachable(false)
+        let watch = makeService(directory: directory, transport: transport)
+        try open(setup, on: watch)
+        try watch.intentSync.submit(.rally(.pointWon(.left)), handle: handle, createdAtEpochMilliseconds: 1_100)
+        try watch.intentSync.deactivate(handle: handle)
+        let key = "watch-intent-\(handle.sessionId.uuidString)-\(handle.matchId.uuidString)-\(handle.matchGeneration)"
+        let original = try XCTUnwrap(store.dataOrThrow(forKey: key))
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: original) as? [String: Any])
+        object["scoreSemanticsVersion"] = LinkProtocol.scoreSemanticsVersion - 1
+        let legacy = try JSONSerialization.data(withJSONObject: object)
+        try store.setOrThrow(legacy, forKey: key)
+        XCTAssertTrue(watch.intentSync.hasDurableRetryWork)
+        for _ in 0..<2 {
+            watch.intentSync.retryPendingAfterReconnect()
+            XCTAssertFalse(watch.intentSync.hasDurableRetryWork)
+            XCTAssertNil(watch.lastLinkErrorMessage)
+            XCTAssertEqual(try store.dataOrThrow(forKey: key), legacy)
+        }
+    }
+
     func testNewScoreSemanticsLocksActiveWatchUntilCompatibleRecovery() async throws {
         let directory = makeResumeStoreDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

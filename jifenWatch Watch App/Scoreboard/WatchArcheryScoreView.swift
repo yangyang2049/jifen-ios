@@ -199,6 +199,7 @@ struct WatchArcheryScoreView: View {
             if linkedSessionId == nil, isMatchFinished { finalizeArcheryFinish() }
             persistResumeSession()
         }
+        .watchScoreGroup()
         .watchScoreboardGestures(
             suppressTapAfterLongPress: $suppressTapAfterLongPress,
             enabled: !showScorePanel && !setEnding && !showClosestToCenter
@@ -274,7 +275,7 @@ struct WatchArcheryScoreView: View {
             .monospacedDigit()
             .foregroundStyle(.white)
             .lineLimit(1)
-            .minimumScaleFactor(0.55)
+            .watchMainScore(mainScoreFontSize)
         let setLabel = Text("\(setPts)")
             .font(WatchScoreTypography.secondaryScore(size: isHorizontal ? 24 : 18))
             .monospacedDigit()
@@ -307,7 +308,7 @@ struct WatchArcheryScoreView: View {
             serverIndicatorOverlay(isRed: isRed, at: screenSide)
         }
         .frame(width: size.width, height: size.height)
-        .background(isRed ? WatchTheme.teamRed : WatchTheme.teamBlue)
+        .background(isRed ? WatchTheme.panelRed : WatchTheme.panelBlue)
         .opacity(isMatchFinished && winner != nil && winner != (isRed ? .left : .right) ? 0.4 : 1)
         .contentShape(Rectangle())
         .onTapGesture {

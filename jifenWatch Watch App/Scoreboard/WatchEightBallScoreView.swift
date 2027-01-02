@@ -29,6 +29,15 @@ enum WatchEightBallScorePresentation {
         guard state.handicapBeneficiary == side, state.handicapRacks > 0 else { return nil }
         return "+\(state.handicapRacks)"
     }
+
+    /// 双击减局意图（对齐手机 adjustScore delta = -1 与鸿蒙手表）：终局后不减，
+    /// 下限受让局起始分约束（canAdjustRacks）；走 adminAdjust 因而同样支持联动下发。
+    static func subtractRackIntent(side: MatchSide, in state: EightBallState) -> EightBallIntent? {
+        guard !state.finished, state.canAdjustRacks(side: side, delta: -1) else { return nil }
+        let left = side == .left ? state.leftPoints - 1 : state.leftPoints
+        let right = side == .right ? state.rightPoints - 1 : state.rightPoints
+        return .adminAdjust(left: left, right: right)
+    }
 }
 
 /// Compact dual-side board for eight-ball / snooker-style rack or frame scoring on Watch.
@@ -55,6 +64,7 @@ struct WatchEightBallScoreView: View {
     @State private var finishTask: Task<Void, Never>?
     @State private var suppressTapAfterLongPress = false
     @State private var undoToastToken: UUID?
+    @State private var pendingRackAdd: (side: MatchSide, task: Task<Void, Never>)?
 
     init(
         initialState: EightBallState? = nil,
@@ -122,6 +132,24 @@ struct WatchEightBallScoreView: View {
     private var linkedMenuActions: [WatchMenuExtraAction] {
         linkedState.menuActions { showMenu = false }
     }
+
+    private var eightBallMenuExtraActions: [WatchMenuExtraAction] {
+        var actions = linkedMenuActions
+        if !scoringLocked, !state.finished {
+            actions.insert(WatchMenuExtraAction(
+                id: "eightBall_exchange_sides",
+                title: NSLocalizedString("watch_side_exchange", value: "换边", comment: ""),
+                systemImage: "arrow.left.arrow.right",
+                action: {
+                    flushPendingRackAdd()
+                    showMenu = false
+                    guard !scoringLocked, !state.finished else { return }
+                    _ = store.dispatch(.exchangeSides)
+                }
+            ), at: 0)
+        }
+        return actions
+    }
     private var isHorizontal: Bool { scoreboardLayout == "horizontal" }
     private var showsTargetBadge: Bool { !showMenu && !showFinishedOverlay && !store.isPendingLinkedFinish }
     private static let targetBadgeHeight: CGFloat = 24
@@ -160,8 +188,8 @@ struct WatchEightBallScoreView: View {
             dualBoard(
                 leftLabel: "\(eightBallPoints(onScreen: .left))",
                 rightLabel: "\(eightBallPoints(onScreen: .right))",
-                onLeft: { addRack(eightBallLogicalSide(onScreen: .left)) },
-                onRight: { addRack(eightBallLogicalSide(onScreen: .right)) }
+                onLeft: { handleHalfTap(eightBallLogicalSide(onScreen: .left)) },
+                onRight: { handleHalfTap(eightBallLogicalSide(onScreen: .right)) }
             )
             if showsTargetBadge {
                 targetBadge
@@ -178,16 +206,19 @@ struct WatchEightBallScoreView: View {
                 WatchScoreboardMenuOverlay(
                     onDismiss: { showMenu = false },
                     onUndo: {
+                        flushPendingRackAdd()
                         guard !scoringLocked else { return }
                         undo()
                         showMenu = false
                     },
                     onFinish: {
+                        flushPendingRackAdd()
                         guard !scoringLocked else { return }
                         showMenu = false
                         confirmation = .finish
                     },
                     onReset: {
+                        flushPendingRackAdd()
                         guard !scoringLocked else { return }
                         showMenu = false
                         if linkedSessionId == nil {
@@ -196,7 +227,7 @@ struct WatchEightBallScoreView: View {
                             restartMatch()
                         }
                     },
-                    extraActions: linkedMenuActions
+                    extraActions: eightBallMenuExtraActions
                 )
             }
             finishLayer
@@ -222,16 +253,24 @@ struct WatchEightBallScoreView: View {
             persistResumeSession()
         }
         .onDisappear {
+            flushPendingRackAdd()
             finishTask?.cancel()
             if linkedSessionId == nil, state.finished { finalizeEightBall() }
             persistResumeSession()
         }
+        .watchScoreGroup()
         .watchScoreboardGestures(
             suppressTapAfterLongPress: $suppressTapAfterLongPress,
             enabled: menuGesturesEnabled,
-            onMenu: { showMenu = true },
+            onMenu: {
+                flushPendingRackAdd()
+                showMenu = true
+            },
             onUndo: undo,
-            onExit: exitEightBall
+            onExit: {
+                flushPendingRackAdd()
+                exitEightBall()
+            }
         )
         .watchUndoToast(token: $undoToastToken)
     }
@@ -251,6 +290,48 @@ struct WatchEightBallScoreView: View {
     private func addRack(_ side: MatchSide) {
         guard !scoringLocked, !state.finished, case .accepted = store.dispatch(.addRack(side)) else { return }
         if linkedSessionId == nil, state.finished { beginEightBallFinish(manualEnd: false) }
+    }
+
+    private static let doubleTapWindowMilliseconds = 260
+
+    /// 与手表足球同款双击口径：单击在 260ms 窗口后加一局；窗口内同侧再点一次，
+    /// 取消挂起的加局并立即减一局（双击净效果 = -1，不会误加两局）。
+    private func handleHalfTap(_ side: MatchSide) {
+        guard interactionsEnabled, !scoringLocked else { return }
+        if let pendingRackAdd, pendingRackAdd.side == side {
+            pendingRackAdd.task.cancel()
+            self.pendingRackAdd = nil
+            subtractRack(side)
+            return
+        }
+        flushPendingRackAdd()
+        let task = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(Self.doubleTapWindowMilliseconds))
+            guard !Task.isCancelled else { return }
+            pendingRackAdd = nil
+            addRack(side)
+        }
+        pendingRackAdd = (side, task)
+    }
+
+    private func flushPendingRackAdd() {
+        guard let pendingRackAdd else { return }
+        self.pendingRackAdd = nil
+        pendingRackAdd.task.cancel()
+        addRack(pendingRackAdd.side)
+    }
+
+    private func cancelPendingRackAdd() {
+        pendingRackAdd?.task.cancel()
+        pendingRackAdd = nil
+    }
+
+    private func subtractRack(_ side: MatchSide) {
+        guard !scoringLocked, !state.finished,
+              let intent = WatchEightBallScorePresentation.subtractRackIntent(side: side, in: state),
+              case .accepted = store.dispatch(intent) else { return }
+        WatchHaptics.shared.play(.undo)
+        persistResumeSession()
     }
 
     private func finishMatch() {
@@ -324,7 +405,7 @@ struct WatchEightBallScoreView: View {
         let handicap = handicapText(for: logicalSide)
         let ball = WatchEightBallScorePresentation.ballLabel(
             state: state, side: logicalSide, left: leftName, right: rightName)
-        let color = logicalSide == .left ? WatchTheme.teamRed : WatchTheme.teamBlue
+        let color = logicalSide == .left ? WatchTheme.panelRed : WatchTheme.panelBlue
         let scoreFont = WatchScoreTypography.adaptiveFontSize(
             baseSize: isHorizontal ? 56 : 62,
             scoreText: text,
@@ -335,7 +416,7 @@ struct WatchEightBallScoreView: View {
             .monospacedDigit()
             .foregroundStyle(.white)
             .lineLimit(1)
-            .minimumScaleFactor(0.55)
+            .watchMainScore(scoreFont)
         let nameLabel = Text(name)
             .font(.system(size: WatchScoreTypography.teamNameSize, weight: .semibold))
             .lineLimit(isHorizontal ? 2 : 1)
@@ -401,11 +482,13 @@ struct WatchEightBallScoreView: View {
     }
 
     private func undo() {
+        flushPendingRackAdd()
         guard !linkedMatchUnavailable, !store.isLinkedFinishConfirmed, store.undo() else { return }
         undoToastToken = UUID()
     }
 
     private func restartMatch() {
+        cancelPendingRackAdd()
         if linkedSessionId != nil {
             if canPlayAgain {
                 store.requestLinkedNextMatch()

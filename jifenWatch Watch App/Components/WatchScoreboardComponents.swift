@@ -1082,7 +1082,7 @@ struct WatchDoublesBoard: View {
             .monospacedDigit()
             .foregroundStyle(.white)
             .lineLimit(1)
-            .minimumScaleFactor(0.55)
+            .watchMainScore(scoreFont)
     }
 
     @ViewBuilder

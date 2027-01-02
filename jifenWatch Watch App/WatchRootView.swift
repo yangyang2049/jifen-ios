@@ -16,7 +16,6 @@ struct WatchRootView: View {
     @State private var activeResumeSession: WatchResumeSession?
     @State private var linkedSetup: LinkedScoreboardSetup?
     @State private var linkedSessionId: UUID?
-    @State private var confirmDeadline: Date?
     @State private var excludedOperationsNotice: Int?
     @State private var showsUnavailableLink = false
 
@@ -106,24 +105,27 @@ struct WatchRootView: View {
         }
         .overlay {
             if let request = linkService.pendingConfirmRequest {
+                let deadline = LinkedSetupConfirmDeadline.phoneDeadline(
+                    sentAtMilliseconds: request.senderEpochMilliseconds,
+                    receivedAt: Date(), timeout: Self.confirmTimeoutSeconds
+                )
                 WatchLinkedSetupConfirmationView(
                     setup: request.setup,
-                    deadline: confirmDeadline,
+                    deadline: deadline,
                     timeout: Self.confirmTimeoutSeconds,
-                    onDecline: linkService.rejectPendingSetup,
-                    onAccept: linkService.acceptPendingSetup
+                    onDecline: {
+                        guard linkService.pendingConfirmRequest?.messageId == request.messageId else { return }
+                        linkService.rejectPendingSetup()
+                    },
+                    onAccept: {
+                        guard linkService.pendingConfirmRequest?.messageId == request.messageId else { return }
+                        linkService.acceptPendingSetup()
+                    }
                 )
                 .id(request.messageId)
-            }
-        }
-        // initial: true 覆盖「本次视图首次构建时请求就已经处于 pending」的情形
-        // （冷启动 / 悬浮层被 .id 重建），否则 confirmDeadline 会一直为 nil。
-        .onChange(of: linkService.pendingConfirmRequest, initial: true) { _, request in
-            if request != nil {
-                confirmDeadline = Date().addingTimeInterval(Self.confirmTimeoutSeconds)
-                WKInterfaceDevice.current().play(.notification)
-            } else {
-                confirmDeadline = nil
+                .onAppear {
+                    if deadline > Date() { WKInterfaceDevice.current().play(.notification) }
+                }
             }
         }
         .onChange(of: linkService.acceptedSetup) { _, request in

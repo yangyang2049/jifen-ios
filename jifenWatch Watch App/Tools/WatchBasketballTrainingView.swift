@@ -121,6 +121,7 @@ struct WatchBasketballTrainingView: View {
         }
         .background(.black)
         .ignoresSafeArea()
+        .watchScoreGroup()
         .watchScoreboardGestures(
             suppressTapAfterLongPress: $suppressTapAfterLongPress,
             enabled: !showMenu && !showsFinishOverlay && confirmation == nil,
@@ -466,7 +467,7 @@ struct WatchBasketballTrainingView: View {
                     .foregroundStyle(.white)
                     // 固定 64pt 在 40mm 小屏两位数以上会溢出，允许缩放收敛。
                     .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                    .watchMainScore(mode == .free ? 30 : 64)
             }
             .offset(y: verticalTopCell ? 8 : 0)
             .frame(

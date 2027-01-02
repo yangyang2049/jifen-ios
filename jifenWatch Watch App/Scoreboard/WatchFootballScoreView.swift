@@ -279,6 +279,7 @@ struct WatchFootballScoreView: View {
             }
             persistResumeSession()
         }
+        .watchScoreGroup()
         .watchScoreboardGestures(
             suppressTapAfterLongPress: $suppressTapAfterLongPress,
             enabled: menuGesturesEnabled,
@@ -367,7 +368,7 @@ struct WatchFootballScoreView: View {
             .monospacedDigit()
             .foregroundStyle(.white)
             .lineLimit(1)
-            .minimumScaleFactor(0.55)
+            .watchMainScore(scoreFont)
         let nameLabel = Text(name)
             .font(.system(size: nameFontSize, weight: .medium))
             .foregroundStyle(.white.opacity(0.86))
@@ -394,7 +395,7 @@ struct WatchFootballScoreView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(isLeft ? WatchTheme.teamRed : WatchTheme.teamBlue)
+        .background(isLeft ? WatchTheme.panelRed : WatchTheme.panelBlue)
         .contentShape(Rectangle())
         .onTapGesture {
             guard !suppressTapAfterLongPress else { return }
