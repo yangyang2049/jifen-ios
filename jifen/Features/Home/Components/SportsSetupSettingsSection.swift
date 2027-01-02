@@ -936,7 +936,7 @@ struct SportsSetupSettingsSection: View {
         let primaryPresets = [1, 3, 5, 7]
         let titleVip = session?.isVIP ?? false
         let titleAvailable = titleVip || snookerTitleRemaining > 0
-        VStack(alignment: .leading, spacing: draft.isSingles ? 12 : 8) {
+        VStack(alignment: .leading, spacing: Theme.md) {
             VStack(alignment: .leading, spacing: Theme.sm) {
                 Text(NSLocalizedString("snooker_frames", value: "局数", comment: "")).settingsLabelStyle()
                 customNumberChipGrid(
@@ -1048,7 +1048,7 @@ struct SportsSetupSettingsSection: View {
         minimumValue: Int = 0,
         field: CustomField
     ) -> some View {
-        SetupNumberChoicesLayout(layoutDirection: layoutDirection) {
+        SetupNumberChoicesLayout(layoutDirection: layoutDirection, fitsCustomPoints: field == .points) {
             ForEach(presets, id: \.self) { value in
                 numberChip(value, selection: selection, customField: field) {
                     text.wrappedValue = ""
@@ -1437,9 +1437,20 @@ struct SportsSetupSettingsSection: View {
 /// Wrap fixed-size choices without remounting the focused input when rows change.
 struct SetupNumberChoicesLayout: Layout {
     var layoutDirection: LayoutDirection
+    var fitsCustomPoints = false
     private let spacing: CGFloat = Theme.sm
 
+    // Five 44pt presets plus the 64pt editor fit on a phone if the gaps contract.
+    // Keep touch targets unchanged and retain wrapping on genuinely narrow screens.
+    private func horizontalSpacing(for sizes: [CGSize], width: CGFloat) -> CGFloat {
+        guard fitsCustomPoints, sizes.count > 1 else { return spacing }
+        let free = width - sizes.reduce(0) { $0 + $1.width }
+        let gap = floor(free / CGFloat(sizes.count - 1))
+        return gap >= 2 ? min(spacing, gap) : spacing
+    }
+
     private func rows(for sizes: [CGSize], width: CGFloat) -> [[Int]] {
+        let spacing = horizontalSpacing(for: sizes, width: width)
         var rows: [[Int]] = []
         var row: [Int] = []
         var rowWidth: CGFloat = 0
@@ -1472,8 +1483,9 @@ struct SetupNumberChoicesLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
         var y = bounds.minY
+        let horizontal = horizontalSpacing(for: sizes, width: bounds.width)
         for row in rows(for: sizes, width: bounds.width) {
-            let rowWidth = row.reduce(CGFloat.zero) { $0 + sizes[$1].width } + spacing * CGFloat(row.count - 1)
+            let rowWidth = row.reduce(CGFloat.zero) { $0 + sizes[$1].width } + horizontal * CGFloat(row.count - 1)
             let rowHeight = row.map { sizes[$0].height }.max() ?? 0
             var x = (bounds.width - rowWidth) / 2
             for index in row {
@@ -1486,7 +1498,7 @@ struct SetupNumberChoicesLayout: Layout {
                     anchor: .topLeading,
                     proposal: ProposedViewSize(size)
                 )
-                x += size.width + spacing
+                x += size.width + horizontal
             }
             y += rowHeight + spacing
         }

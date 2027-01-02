@@ -10,6 +10,13 @@ struct RecordListPresentation {
         let right: String
     }
 
+    static var vsSeparator: String {
+        // `vs_separator` 在各生成语言中常不带空格（如 fr="c."、ja="vs"），拼接时必须补回两侧空格。
+        let raw = NSLocalizedString("vs_separator", value: " vs ", comment: "")
+        let core = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return core.isEmpty ? " vs " : " \(core) "
+    }
+
     var gameType: GameType?
     var title: String
     var matchupPair: MatchupPair?
@@ -17,6 +24,7 @@ struct RecordListPresentation {
     var time: String
     var project: String?
     var duration: TimeInterval?
+    var mahjongHandsText: String? = nil
     var score: String?
     var participantCount = 2
     var isSyncedFromWatch = false
@@ -57,6 +65,12 @@ struct RecordListPresentation {
                     NSLocalizedString("record_mahjong_score", value: "%1$@ 分", comment: ""),
                     String(leaders[0].finalScore)
                 )
+                if let hands = RecordStandings.mahjongHandsPlayed(extraData: record.extraData), hands > 0 {
+                    mahjongHandsText = String.localizedStringWithFormat(
+                        NSLocalizedString("record_mahjong_hands", value: "%1$d 局", comment: ""),
+                        hands
+                    )
+                }
             } else {
                 title = record.competitionDisplayName
                 if let hands = RecordStandings.mahjongHandsPlayed(extraData: record.extraData) {
@@ -75,7 +89,9 @@ struct RecordListPresentation {
         title = record.displayMatchTitle
         if record.configuredMatchTitle != nil {
             let players = record.displayParticipants.map(\.name)
-            names = players.isEmpty ? "\(record.team1Name) vs \(record.team2Name)" : players.joined(separator: " vs ")
+            names = players.isEmpty
+                ? "\(record.team1Name)\(Self.vsSeparator)\(record.team2Name)"
+                : players.joined(separator: Self.vsSeparator)
         } else if record.displayParticipants.isEmpty,
                   !record.team1Name.isEmpty, !record.team2Name.isEmpty {
             matchupPair = MatchupPair(left: record.team1Name, right: record.team2Name)
@@ -139,7 +155,7 @@ struct RecordListPresentation {
             title = projectName ?? savedTitle ?? identityText("record_detail", "记录详情")
             project = nil
         } else {
-            let nameLine = playerNames.joined(separator: " vs ")
+            let nameLine = playerNames.joined(separator: Self.vsSeparator)
             title = nameLine.isEmpty ? (projectName ?? savedTitle ?? identityText("record_detail", "记录详情")) : nameLine
             if record.origin.sourceSystem == "group", let savedTitle {
                 title = savedTitle

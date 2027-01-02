@@ -122,7 +122,13 @@ enum UITestRecordFixtures {
                 extraData: extra,
                 status: .finished
             )
-            try? manager.saveScoreboardRecord(record)
+            do {
+                try manager.saveScoreboardRecord(record)
+                assert(manager.getRecordById(record.id) != nil, "Fixture missing after save: \(record.id)")
+            } catch {
+                let failure = error as NSError
+                assertionFailure("Fixture \(record.id) write failed: \(failure.domain) \(failure.code)")
+            }
         }
         ScoreboardRecordsViewModel.shared.refreshRecordsImmediately()
         #endif

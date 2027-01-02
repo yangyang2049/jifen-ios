@@ -108,18 +108,7 @@ enum BookingStartPersistence {
         switch request.gameType {
         case .pingpong:
             scoreCoreType = isDoubles ? .pingpongDoubles : .pingpong
-            var value = RallyRuleSet.pingPong(
-                maxSets: setup.maxSets ?? 5,
-                matchCompletionMode: setup.matchCompletionMode ?? .bestOf
-            )
-            let target = max(1, setup.pointsPerSet ?? 11)
-            value.pointsToWinSet = target
-            value.decidingSetSideSwitchPoint = RallyRuleSet.decidingSetSideSwitchPoint(
-                for: scoreCoreType,
-                pointsPerSet: target
-            )
-            value.autoChangeSides = setup.autoChangeSides ?? true
-            rules = value
+            rules = setup.pingPongRules
         case .badminton:
             scoreCoreType = isDoubles ? .badmintonDoubles : .badminton
             rules = setup.badmintonRules

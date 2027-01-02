@@ -1,6 +1,7 @@
 import Foundation
 import RecordCore
 import ScoreCore
+import UIKit
 
 /// 多人记录名次条目；对齐鸿蒙 `recordStandings.ts`。
 struct RecordStanding: Equatable {
@@ -306,5 +307,58 @@ enum RecordDetailLayoutHelper {
             return parts
         }
         return [name]
+    }
+
+    /// 分段比分表名称列宽度占比；对齐鸿蒙 `RecordDetailLayout.segmentNameWidth`。
+    static func segmentNameWidth(columns: Int) -> CGFloat {
+        switch columns {
+        case ...3: return 0.44
+        case 4: return 0.40
+        case 5: return 0.35
+        case 6: return 0.30
+        default: return 0.27
+        }
+    }
+
+    struct FittedRecordScoreLayout: Equatable {
+        let fontSize: CGFloat
+        let gap: CGFloat
+        let stacked: Bool
+    }
+
+    /// 顶卡比分统一字号缩放与超窄上下堆叠计算；对齐鸿蒙 `RecordDetailLayout.fitRecordScores`。
+    static func fitRecordScores(
+        availableWidth: CGFloat,
+        count: Int,
+        dash: Bool,
+        preferred: CGFloat,
+        widestMeasured: CGFloat
+    ) -> FittedRecordScoreLayout {
+        guard count > 1 else {
+            return FittedRecordScoreLayout(fontSize: preferred, gap: 0, stacked: false)
+        }
+        let initialGap: CGFloat = (dash && count == 2) ? 40 : 20
+        let minGap: CGFloat = 14
+        let safeWidth = max(0, availableWidth)
+        let safeWidest = max(1, widestMeasured)
+        let rawGap = (safeWidth - (safeWidest + 3) * CGFloat(count)) / CGFloat(count - 1)
+        let gap = max(minGap, min(initialGap, rawGap))
+        let availablePerScore = max(0, (safeWidth - gap * CGFloat(count - 1)) / CGFloat(count))
+        let scale = min(1, availablePerScore / safeWidest)
+        let fitted = max(12, floor(preferred * scale))
+        let stacked = dash && count == 2 && fitted < 20
+        return FittedRecordScoreLayout(fontSize: fitted, gap: gap, stacked: stacked)
+    }
+
+    /// 实测顶卡比分文本宽度（与 `.system(size:weight:.bold,design:.rounded)` 一致）。
+    static func measuredScoreWidth(_ text: String, fontSize: CGFloat) -> CGFloat {
+        let base = UIFont.systemFont(ofSize: fontSize, weight: .bold)
+        let font: UIFont
+        if let descriptor = base.fontDescriptor.withDesign(.rounded) {
+            font = UIFont(descriptor: descriptor, size: fontSize)
+        } else {
+            font = base
+        }
+        return ceil((text as NSString).size(withAttributes: [.font: font]).width)
     }
 }

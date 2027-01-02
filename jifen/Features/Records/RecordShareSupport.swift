@@ -75,6 +75,253 @@ private enum ScoreCenter: AlignmentID {
     static func defaultValue(in context: ViewDimensions) -> CGFloat { context[VerticalAlignment.center] }
 }
 
+private struct OverviewCardWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        let next = nextValue()
+        if next > 0 { value = next }
+    }
+}
+
+/// 顶卡比分与头名摘要纯数据模型（B1/B2/B3），供视图渲染与单测共用。
+struct RecordOverviewSummaryModel: Equatable {
+    struct ScoreItem: Equatable {
+        let seatIndex: Int
+        let nameLines: [String]
+        let scoreText: String
+        let isHighlighted: Bool
+    }
+
+    struct MultiHero: Equatable {
+        let title: String
+        let scoreText: String?
+        let subtitle: String?
+        let subtitleKey: String?
+        let isHighlighted: Bool
+    }
+
+    enum DisplayStyle: Equatable {
+        case empty
+        case multiHero(MultiHero)
+        case grid(items: [ScoreItem], columns: Int, statusText: String?, statusKey: String?)
+        case inlineParticipants(items: [ScoreItem])
+        case headToHead(left: ScoreItem, right: ScoreItem)
+    }
+
+    let style: DisplayStyle
+    let mahjongHandsText: String?
+
+    static func build(record: ScoreboardRecord, forShare: Bool) -> RecordOverviewSummaryModel {
+        let isFinishedResult = record.status == .finished && !record.endedEarly && !record.winnerSuppressed
+        let competitionFormat = record.mergedProjectConfiguration["competitionFormat"]?.value as? String
+        let nameLinesFor: (String) -> [String] = { name in
+            RecordDetailLayoutHelper.segmentNameLines(
+                gameType: record.gameType,
+                scoreCoreGameType: record.resolvedScoreCoreGameType,
+                name: name,
+                competitionFormat: competitionFormat
+            )
+        }
+
+        let mahjongHandsText: String? = {
+            guard record.gameType == .mahjong,
+                  let hands = RecordStandings.mahjongHandsPlayed(extraData: record.extraData),
+                  hands > 0 else { return nil }
+            return String.localizedStringWithFormat(
+                NSLocalizedString("record_mahjong_hands", value: "%1$d 局", comment: ""),
+                hands
+            )
+        }()
+
+        // B3: 麻将按完整有效名单与共享名次渲染；无有效名单时不回落到通用双边比分。
+        if record.gameType == .mahjong {
+            let players = RecordStandings.mahjongPlayers(
+                extraData: record.extraData,
+                fallbackParticipants: record.displayParticipants
+            )
+            guard !players.isEmpty else {
+                return RecordOverviewSummaryModel(style: .empty, mahjongHandsText: mahjongHandsText)
+            }
+            let standings = RecordStandings.rankRecordPlayers(players)
+            let leaders = standings.filter { $0.rank == 1 }
+            let highlightedSeats: Set<Int>
+            let statusText: String?
+            let statusKey: String?
+            if isFinishedResult {
+                if leaders.count == players.count {
+                    highlightedSeats = []
+                    statusText = NSLocalizedString("game_over_draw", value: "平局", comment: "")
+                    statusKey = "game_over_draw"
+                } else if leaders.count >= 2 {
+                    highlightedSeats = Set(leaders.map(\.seatIndex))
+                    statusText = String.localizedStringWithFormat(
+                        NSLocalizedString("record_tied_first", value: "%1$d 人并列第一", comment: ""),
+                        leaders.count
+                    )
+                    statusKey = "record_tied_first"
+                } else if leaders.count == 1 {
+                    highlightedSeats = [leaders[0].seatIndex]
+                    statusText = nil
+                    statusKey = nil
+                } else {
+                    highlightedSeats = []
+                    statusText = nil
+                    statusKey = nil
+                }
+            } else {
+                highlightedSeats = []
+                statusText = nil
+                statusKey = nil
+            }
+            let items = players.map { player in
+                ScoreItem(
+                    seatIndex: player.seatIndex,
+                    nameLines: nameLinesFor(player.name),
+                    scoreText: "\(player.finalScore)",
+                    isHighlighted: highlightedSeats.contains(player.seatIndex)
+                )
+            }
+            return RecordOverviewSummaryModel(
+                style: .grid(items: items, columns: players.count <= 4 ? 2 : 3, statusText: statusText, statusKey: statusKey),
+                mahjongHandsText: mahjongHandsText
+            )
+        }
+
+        let players = record.displayParticipants
+
+        // B1 / B2: 多人计分非分享详情渲染全员分数网格；分享卡渲染头名摘要。
+        if record.gameType == .multiScoreboard, !players.isEmpty {
+            let standings = RecordStandings.standings(for: record)
+            let leaders = standings.filter { $0.rank == 1 }
+            if forShare {
+                if !isFinishedResult {
+                    let statusKey = record.status == .draft ? "record_unfinished" : "match_end_early_label"
+                    let statusFallback = record.status == .draft ? "未完成" : "提前结束"
+                    return RecordOverviewSummaryModel(
+                        style: .multiHero(MultiHero(
+                            title: NSLocalizedString(statusKey, value: statusFallback, comment: ""),
+                            scoreText: nil,
+                            subtitle: nil,
+                            subtitleKey: statusKey,
+                            isHighlighted: false
+                        )),
+                        mahjongHandsText: nil
+                    )
+                }
+                if leaders.count > 1 {
+                    let title = String.localizedStringWithFormat(
+                        NSLocalizedString("record_tied_players", value: "并列 %1$d 人", comment: ""),
+                        leaders.count
+                    )
+                    let subtitle = NSLocalizedString("rabbit_tied_first", value: "并列第一", comment: "")
+                    return RecordOverviewSummaryModel(
+                        style: .multiHero(MultiHero(
+                            title: title,
+                            scoreText: "\(leaders[0].finalScore)",
+                            subtitle: subtitle,
+                            subtitleKey: "rabbit_tied_first",
+                            isHighlighted: true
+                        )),
+                        mahjongHandsText: nil
+                    )
+                }
+                if let leader = leaders.first {
+                    let subtitleKey: String? = leader.decided ? "record_decided_winner" : nil
+                    let subtitle: String? = leader.decided
+                        ? NSLocalizedString("record_decided_winner", value: "同分指定胜者", comment: "")
+                        : nil
+                    return RecordOverviewSummaryModel(
+                        style: .multiHero(MultiHero(
+                            title: leader.name,
+                            scoreText: "\(leader.finalScore)",
+                            subtitle: subtitle,
+                            subtitleKey: subtitleKey,
+                            isHighlighted: true
+                        )),
+                        mahjongHandsText: nil
+                    )
+                }
+            }
+
+            let highlightedSeats: Set<Int> = isFinishedResult ? Set(leaders.map(\.seatIndex)) : []
+            let items = players.enumerated().map { index, participant in
+                ScoreItem(
+                    seatIndex: index,
+                    nameLines: nameLinesFor(participant.name),
+                    scoreText: "\(participant.score)",
+                    isHighlighted: highlightedSeats.contains(index)
+                )
+            }
+            return RecordOverviewSummaryModel(
+                style: .grid(items: items, columns: players.count <= 4 ? 2 : 3, statusText: nil, statusKey: nil),
+                mahjongHandsText: nil
+            )
+        }
+
+        let usesGrid = !players.isEmpty && (
+            (forShare && record.gameType == .uno && players.count > 2)
+            || (!forShare && players.count >= 4)
+        )
+        if usesGrid {
+            let winner = record.resolvedWinnerIdentity
+            let items = players.enumerated().map { index, participant in
+                ScoreItem(
+                    seatIndex: index,
+                    nameLines: nameLinesFor(participant.name),
+                    scoreText: "\(participant.score)",
+                    isHighlighted: winner == .participant(index: index)
+                )
+            }
+            return RecordOverviewSummaryModel(
+                style: .grid(items: items, columns: players.count <= 4 ? 2 : 3, statusText: nil, statusKey: nil),
+                mahjongHandsText: nil
+            )
+        }
+
+        if !players.isEmpty {
+            let winner = record.resolvedWinnerIdentity
+            let items = Array(players.prefix(4)).enumerated().map { index, participant in
+                ScoreItem(
+                    seatIndex: index,
+                    nameLines: nameLinesFor(participant.name),
+                    scoreText: "\(participant.score)",
+                    isHighlighted: winner == .participant(index: index)
+                )
+            }
+            return RecordOverviewSummaryModel(style: .inlineParticipants(items: items), mahjongHandsText: nil)
+        }
+
+        let score = record.primaryScore
+        let cardLabels = CardRecordRankDisplay.summaryLabels(
+            gameType: record.gameType,
+            extraData: record.extraData,
+            status: record.status,
+            team1Score: score.left,
+            team2Score: score.right
+        )
+        let leftText = cardLabels?.left ?? "\(score.left)"
+        let rightText = cardLabels?.right ?? "\(score.right)"
+        let winnerTeam = record.resolvedWinnerRecordTeam
+        return RecordOverviewSummaryModel(
+            style: .headToHead(
+                left: ScoreItem(
+                    seatIndex: 0,
+                    nameLines: nameLinesFor(record.team1Name),
+                    scoreText: leftText,
+                    isHighlighted: winnerTeam == .team1
+                ),
+                right: ScoreItem(
+                    seatIndex: 1,
+                    nameLines: nameLinesFor(record.team2Name),
+                    scoreText: rightText,
+                    isHighlighted: winnerTeam == .team2
+                )
+            ),
+            mahjongHandsText: nil
+        )
+    }
+}
+
 struct RecordOverviewContentView: View {
     let record: ScoreboardRecord
     var forShare: Bool = false
@@ -82,6 +329,7 @@ struct RecordOverviewContentView: View {
     var suppressParticipantScores: Bool = false
     /// 分享卡底部的品牌页脚已带虚线分隔，不再重复一条实线。
     var showTimeDivider: Bool = true
+    @State private var measuredWidth: CGFloat = 0
 
     var overviewTitle: String {
         if forShare, record.gameType == .eightBall,
@@ -92,7 +340,17 @@ struct RecordOverviewContentView: View {
         return record.competitionDisplayName
     }
 
+    private var summaryModel: RecordOverviewSummaryModel {
+        RecordOverviewSummaryModel.build(record: record, forShare: forShare)
+    }
+
+    private var effectiveContentWidth: CGFloat {
+        if measuredWidth > 0 { return measuredWidth }
+        return forShare ? max(220, RecordShareExporter.cardWidth - 64) : 320
+    }
+
     var body: some View {
+        let model = summaryModel
         VStack(spacing: 16) {
             HStack(spacing: 8) {
                 AppCatalogIcon(gameType: record.gameType, size: 28)
@@ -162,7 +420,7 @@ struct RecordOverviewContentView: View {
                     .accessibilityIdentifier("record_match_title")
             }
             if !suppressParticipantScores {
-                scoreBlock
+                scoreBlock(model: model)
             }
             if let start = record.threeBasketballOvertimeStartScore {
                 Text("\(NSLocalizedString("basketball_enter_overtime", comment: "Overtime")) \(start):\(start)")
@@ -220,6 +478,12 @@ struct RecordOverviewContentView: View {
                 Label(RecordOverviewFormatText.formattedDate(record.startTime), systemImage: "calendar")
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
+                if let handsText = model.mahjongHandsText {
+                    Text("·")
+                    Text(handsText)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
                 Spacer(minLength: 0)
                 if let duration = PlaySessionTimeline.effectiveDuration(for: record) {
                     Label(formatScoreboardDuration(duration), systemImage: "clock")
@@ -229,101 +493,154 @@ struct RecordOverviewContentView: View {
             }
             .font(.caption).foregroundStyle(Theme.textPrimary.opacity(0.7))
         }
+        .background(
+            GeometryReader { proxy in
+                Color.clear.preference(key: OverviewCardWidthKey.self, value: proxy.size.width)
+            }
+        )
+        .onPreferenceChange(OverviewCardWidthKey.self) { width in
+            if width > 0, abs(width - measuredWidth) > 0.5 {
+                measuredWidth = width
+            }
+        }
     }
 
     @ViewBuilder
-    private var scoreBlock: some View {
-        let players = record.displayParticipants
-        let mahjongWinnerSeat: Int? = {
-            guard record.gameType == .mahjong,
-                  record.status == .finished,
-                  !record.endedEarly,
-                  !record.winnerSuppressed else { return nil }
-            let standings = RecordStandings.standings(for: record)
-            let leaders = standings.filter { $0.rank == 1 }
-            return leaders.count == 1 ? leaders[0].seatIndex : nil
-        }()
-        let usesGrid: Bool = !players.isEmpty && (
-            record.gameType == .mahjong
-            || (forShare && (record.gameType == .multiScoreboard || (record.gameType == .uno && players.count > 2)))
-            || (!forShare && record.gameType != .multiScoreboard && players.count >= 4)
-        )
-        if usesGrid {
-            let columns = players.count <= 4 ? 2 : 3
-            let winner = record.resolvedWinnerIdentity
-            Grid(horizontalSpacing: 8, verticalSpacing: 12) {
-                ForEach(0..<((players.count + columns - 1) / columns), id: \.self) { row in
-                    GridRow {
-                        ForEach(0..<columns, id: \.self) { column in
-                            let index = row * columns + column
-                            if players.indices.contains(index) {
-                                let isWinner = record.gameType == .mahjong
-                                    ? mahjongWinnerSeat == index
-                                    : winner == .participant(index: index)
-                                scoreSide(players[index].name, score: players[index].score,
-                                          isWinner: isWinner, compactFont: players.count >= 4)
-                            } else {
-                                Color.clear.gridCellUnsizedAxes(.vertical)
+    private func scoreBlock(model: RecordOverviewSummaryModel) -> some View {
+        switch model.style {
+        case .empty:
+            EmptyView()
+        case .multiHero(let hero):
+            VStack(spacing: 6) {
+                Text(hero.title)
+                    .font(.headline)
+                    .foregroundStyle(hero.scoreText == nil ? Theme.textSecondary : Theme.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                if let scoreText = hero.scoreText {
+                    Text(scoreText)
+                        .font(.system(size: 48, weight: .bold, design: .rounded))
+                        .foregroundStyle(hero.isHighlighted ? Theme.positiveText : Theme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                }
+                if let subtitle = hero.subtitle {
+                    Text(subtitle)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(Theme.textSecondary)
+                        .multilineTextAlignment(.center)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        case .grid(let items, let columns, let statusText, _):
+            let preferred: CGFloat = (items.count >= 4 || (forShare && items.count >= 3)) ? 34 : 42
+            let widest = items.map { RecordDetailLayoutHelper.measuredScoreWidth($0.scoreText, fontSize: preferred) }.max() ?? 1
+            let columnWidth = max(40, (effectiveContentWidth - CGFloat(max(0, columns - 1)) * 8) / CGFloat(max(1, columns)))
+            let fitted = RecordDetailLayoutHelper.fitRecordScores(
+                availableWidth: columnWidth * CGFloat(columns),
+                count: columns,
+                dash: false,
+                preferred: preferred,
+                widestMeasured: widest
+            )
+            VStack(spacing: 10) {
+                Grid(horizontalSpacing: 8, verticalSpacing: 12) {
+                    ForEach(0..<((items.count + columns - 1) / columns), id: \.self) { row in
+                        GridRow {
+                            ForEach(0..<columns, id: \.self) { column in
+                                let index = row * columns + column
+                                if items.indices.contains(index) {
+                                    scoreSide(items[index], fontSize: fitted.fontSize)
+                                } else {
+                                    Color.clear.gridCellUnsizedAxes(.vertical)
+                                }
                             }
                         }
                     }
                 }
+                if let statusText {
+                    Text(statusText)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Theme.textSecondary)
+                        .multilineTextAlignment(.center)
+                }
             }
-        } else if record.gameType != .multiScoreboard, !players.isEmpty {
-            let participants = Array(record.displayParticipants.prefix(4))
-            HStack(alignment: VerticalAlignment(ScoreCenter.self), spacing: 8) {
-                ForEach(Array(participants.enumerated()), id: \.offset) { index, participant in
+        case .inlineParticipants(let items):
+            let preferred: CGFloat = (forShare && items.count >= 4) ? 34 : 42
+            let widest = items.map { RecordDetailLayoutHelper.measuredScoreWidth($0.scoreText, fontSize: preferred) }.max() ?? 1
+            let fitted = RecordDetailLayoutHelper.fitRecordScores(
+                availableWidth: effectiveContentWidth,
+                count: items.count,
+                dash: false,
+                preferred: preferred,
+                widestMeasured: widest
+            )
+            HStack(alignment: VerticalAlignment(ScoreCenter.self), spacing: max(8, fitted.gap * 0.4)) {
+                ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                     if index > 0 {
                         Text("/").font(.title.bold()).foregroundStyle(Theme.textSecondary)
                     }
-                    scoreSide(
-                        participant.name,
-                        score: participant.score,
-                        isWinner: record.resolvedWinnerIdentity == .participant(index: index)
-                    )
+                    scoreSide(item, fontSize: fitted.fontSize)
                 }
             }
-        } else if record.gameType != .multiScoreboard || record.displayParticipants.isEmpty {
-            let score = record.primaryScore
-            let cardLabels = CardRecordRankDisplay.summaryLabels(
-                gameType: record.gameType,
-                extraData: record.extraData,
-                status: record.status,
-                team1Score: score.left,
-                team2Score: score.right
+        case .headToHead(let left, let right):
+            let preferred: CGFloat = 42
+            let widest = max(
+                RecordDetailLayoutHelper.measuredScoreWidth(left.scoreText, fontSize: preferred),
+                RecordDetailLayoutHelper.measuredScoreWidth(right.scoreText, fontSize: preferred)
             )
-            let leftText = cardLabels?.left ?? "\(score.left)"
-            let rightText = cardLabels?.right ?? "\(score.right)"
-            HStack(alignment: VerticalAlignment(ScoreCenter.self), spacing: 12) {
-                scoreSide(
-                    record.team1Name,
-                    scoreText: leftText,
-                    isWinner: record.resolvedWinnerRecordTeam == .team1
-                )
-                Text(":").font(.title.bold()).foregroundStyle(Theme.textSecondary)
-                scoreSide(
-                    record.team2Name,
-                    scoreText: rightText,
-                    isWinner: record.resolvedWinnerRecordTeam == .team2
-                )
+            let fitted = RecordDetailLayoutHelper.fitRecordScores(
+                availableWidth: effectiveContentWidth,
+                count: 2,
+                dash: true,
+                preferred: preferred,
+                widestMeasured: widest
+            )
+            if fitted.stacked {
+                VStack(spacing: 10) {
+                    stackedScoreRow(left)
+                    stackedScoreRow(right)
+                }
+                .frame(maxWidth: .infinity)
+            } else {
+                HStack(alignment: VerticalAlignment(ScoreCenter.self), spacing: max(12, fitted.gap * 0.45)) {
+                    scoreSide(left, fontSize: fitted.fontSize)
+                    Text(":").font(.title.bold()).foregroundStyle(Theme.textSecondary)
+                    scoreSide(right, fontSize: fitted.fontSize)
+                }
             }
         }
     }
 
-    private func scoreSide(_ name: String, score: Int, isWinner: Bool, compactFont: Bool = false) -> some View {
-        scoreSide(name, scoreText: "\(score)", isWinner: isWinner, compactFont: compactFont)
-    }
-
-    private func scoreSide(_ name: String, scoreText: String, isWinner: Bool, compactFont: Bool = false) -> some View {
+    private func scoreSide(_ item: RecordOverviewSummaryModel.ScoreItem, fontSize: CGFloat) -> some View {
         VStack(spacing: 6) {
-            Text(name).font(.subheadline).lineLimit(forShare ? 2 : 1)
-                .multilineTextAlignment(.center).minimumScaleFactor(0.8)
-            Text(scoreText).lineLimit(1).minimumScaleFactor(0.5)
-                .font(.system(size: (compactFont || (forShare && record.displayParticipants.count >= 4)) ? 34 : 42, weight: .bold, design: .rounded))
-                .foregroundStyle(isWinner ? Theme.positiveText : Theme.textPrimary)
+            Text(item.nameLines.joined(separator: "\n"))
+                .font(.subheadline)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.8)
+            Text(item.scoreText)
+                .lineLimit(1)
+                .font(.system(size: fontSize, weight: .bold, design: .rounded))
+                .foregroundStyle(item.isHighlighted ? Theme.positiveText : Theme.textPrimary)
                 .alignmentGuide(VerticalAlignment(ScoreCenter.self)) { $0[VerticalAlignment.center] }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private func stackedScoreRow(_ item: RecordOverviewSummaryModel.ScoreItem) -> some View {
+        HStack(spacing: 12) {
+            Text(item.nameLines.joined(separator: "\n"))
+                .font(.subheadline)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(item.scoreText)
+                .font(.system(size: 32, weight: .bold, design: .rounded))
+                .foregroundStyle(item.isHighlighted ? Theme.positiveText : Theme.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
     }
 }
 

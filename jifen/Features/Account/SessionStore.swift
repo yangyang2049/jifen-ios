@@ -132,6 +132,19 @@ final class SessionStore {
         !isWorking && (isAuthenticated || (state == .signedOut && confirmedGuest)) && !isVIP
     }
 
+    #if DEBUG
+    /// Test the guest-to-member transition independently of password autofill or legal consent.
+    func receiveGroupJoinFixtureSession() async {
+        guard GroupJoinAuthUITestFixture.enabled, !isAuthenticated else { return }
+        let stub = AppUser(uid: "ui-test-uid", id: "ui-test-user", name: "UITestUser",
+                           role: "FREE", plan: "FREE", createdAt: 1)
+        uiTestFakeSessionActive = true
+        user = stub
+        state = .authenticated
+        await postAuthenticationWarmup?(stub.id)
+    }
+    #endif
+
     func restore() async {
         guard !didRestore else { return }
         didRestore = true

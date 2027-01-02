@@ -20,6 +20,11 @@ struct SetupChoices {
         var rules = try? JSONDecoder().decode(SportsSetupResult.self, from: data)
         // A fresh match always opens with 15 reds, including after upgrading older preferences.
         rules?.snookerInitialReds = nil
+        // Align with HOS SetupMemory: a fresh 21-point match remembers the 5-serve toggle,
+        // while non-21-point setups never carry it (also scrubs dirty legacy values).
+        if rules?.pointsPerSet != 21 {
+            rules?.pingPongServeEveryFive = nil
+        }
         return rules
     }
 
@@ -49,6 +54,9 @@ struct SetupChoices {
         rules.participantSelections = nil
         rules.matchTitle = nil
         rules.snookerInitialReds = nil
+        if rules.pointsPerSet != 21 {
+            rules.pingPongServeEveryFive = nil
+        }
         rules.groupMatchRules = nil
         rules.startOnWatch = nil
         rules.linkedWatchSessionId = nil

@@ -331,6 +331,7 @@ struct UnfinishedGameSummary: Sendable {
             result.winByTwo = state.rules.winByTwo
             result.scoreCap = state.rules.pointCap
             result.autoChangeSides = state.rules.autoChangeSides
+            result.pingPongServeEveryFive = state.rules.usesFivePointService ? true : nil
             result.useRallyScoring = state.rules.useRallyScoring
             result.servingSide = state.openingServerSide.rawValue
             if let names = state.doubles?.playerNames, names.count >= 4 {

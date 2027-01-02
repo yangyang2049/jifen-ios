@@ -4,6 +4,12 @@ import ScoreCore
 
 @MainActor
 enum SportsSetupWatchSessionLauncher {
+    /// 逐杆台面（shotBallCount）与指定球得分（folkRules.enabled，本机专属）没有手表端面板；
+    /// 联动下若放行，手表只能派发普通追分事件，会与台面/奖励账混算，因此禁止发起联动。
+    static func nineBallSupportsWatchLink(_ config: NineBallChaseConfig) -> Bool {
+        config.shotBallCount == nil && !(config.folkRules?.normalized.enabled ?? false)
+    }
+
     static func start(
         gameType: GameType,
         config: SportsSetupResult,
@@ -14,18 +20,7 @@ enum SportsSetupWatchSessionLauncher {
         switch gameType {
         case .pingpong:
             coreGameType = config.isSingles == false ? .pingpongDoubles : .pingpong
-            var configured = RallyRuleSet.pingPong(
-                maxSets: config.maxSets ?? 5,
-                matchCompletionMode: config.matchCompletionMode ?? .bestOf
-            )
-            let target = max(1, config.pointsPerSet ?? 11)
-            configured.pointsToWinSet = target
-            configured.decidingSetSideSwitchPoint = RallyRuleSet.decidingSetSideSwitchPoint(
-                for: coreGameType,
-                pointsPerSet: target
-            )
-            configured.autoChangeSides = config.autoChangeSides ?? true
-            rules = configured
+            rules = config.pingPongRules
         case .badminton:
             coreGameType = config.isSingles == false ? .badmintonDoubles : .badminton
             rules = config.badmintonRules
@@ -106,7 +101,8 @@ enum SportsSetupWatchSessionLauncher {
             // 与九球设置弹层 confirm(startOnWatch:) 同口径：完整 v3 规则配置
             // （赛制 / 让杆 / 三犯 / 开球规则 / 总盘数）与开球人必须随快照下发，
             // 否则手表端会按旧 6 字段配置开局。
-            guard case let .some(.nineBall(projectedNames, nineConfig)) = config.billiardsConfiguration(for: .nineBall) else {
+            guard case let .some(.nineBall(projectedNames, nineConfig)) = config.billiardsConfiguration(for: .nineBall),
+                  nineBallSupportsWatchLink(nineConfig) else {
                 throw PhoneWatchLinkService.InteractiveStartError.watchUnavailable
             }
             let nine = NineBallChaseState.initial(

@@ -1382,7 +1382,13 @@ struct HomeTab: View {
 
     /// 邀请弹窗与其它首页弹层互斥；评价/会员群占用前台时也跳过。
     private var canPresentAppSharePrompt: Bool {
-        canPresentWeekendMembership && !showAppShareInvite && !weekendMembershipPresented
+        #if DEBUG
+        if AppSharePrompt.forcesPresentationInAutomation {
+            return rankPreview == nil && RankCardLaunch.shared.target == nil && canPresentHomeCampaign
+                && !showAppShareInvite && !weekendMembershipPresented
+        }
+        #endif
+        return canPresentWeekendMembership && !showAppShareInvite && !weekendMembershipPresented
             && !AppReviewPrompt.requestedThisLaunch
     }
 

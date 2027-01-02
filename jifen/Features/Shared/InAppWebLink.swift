@@ -134,6 +134,8 @@ struct InAppWebLinkPage: View {
             .ignoresSafeArea(.container, edges: .bottom)
             .navigationTitle(link.title ?? "")
             .navigationBarTitleDisplayMode(.inline)
+            // Keep the page identifier on the container, not its Retry button.
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("in_app_web_page")
             .appAnalyticsScreen(.legalWebPage)
     }

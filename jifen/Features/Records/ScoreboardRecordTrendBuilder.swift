@@ -192,6 +192,7 @@ enum ScoreboardRecordTrendBuilder {
 
 enum ScoreboardTrendChartGeometry {
     static let horizontalInset: CGFloat = 8
+    static let verticalInset: CGFloat = 8
 
     static func xPositions(
         pointCount: Int,
@@ -205,5 +206,32 @@ enum ScoreboardTrendChartGeometry {
         return (0..<pointCount).map { index in
             inset + usableWidth * CGFloat(index) / CGFloat(pointCount - 1)
         }
+    }
+
+    static func yPosition(
+        score: Int,
+        maxScore: Int,
+        plotHeight: CGFloat,
+        verticalInset: CGFloat = verticalInset
+    ) -> CGFloat {
+        let inset = max(0, min(verticalInset, plotHeight / 2))
+        let usableHeight = max(0, plotHeight - inset * 2)
+        guard maxScore > 0 else { return inset + usableHeight }
+        let clamped = max(0, min(score, maxScore))
+        return inset + usableHeight * (1 - CGFloat(clamped) / CGFloat(maxScore))
+    }
+
+    static func xAxisLabelIndices(pointCount: Int) -> [Int] {
+        guard pointCount > 1 else { return [] }
+        if pointCount <= 5 { return Array(0..<pointCount) }
+        let segments = 4
+        var indices: [Int] = []
+        for step in 0...segments {
+            let value = Int((Double(pointCount - 1) * Double(step) / Double(segments)).rounded())
+            if indices.last != value {
+                indices.append(value)
+            }
+        }
+        return indices
     }
 }

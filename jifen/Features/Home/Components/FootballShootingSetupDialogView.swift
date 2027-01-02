@@ -41,35 +41,35 @@ struct FootballShootingSetupDialogView: View {
                     comment: ""
                 )
             )
-        } content: { _ in
-            VStack(alignment: .leading, spacing: Theme.md) {
-                ForEach(Self.modeRows, id: \.self) { row in
-                    HStack(spacing: SetupTokens.small) {
-                        ForEach(row, id: \.self) { option in
-                            Button {
-                                mode = option
-                            } label: {
-                                Text(FootballShootingModeDisplay.label(for: option))
-                                    .setupChoiceText(selected: mode == option)
-                                    .frame(maxWidth: .infinity)
-                                    .frame(height: SetupDialogFieldMetrics.choiceHeight)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: SetupTokens.choiceRadius)
-                                            .fill(mode == option ? Theme.primary : Theme.dialogControlBackground)
-                                    )
+        } content: { maxContentHeight in
+            SetupDialogForm(maxHeight: maxContentHeight) {
+                VStack(alignment: .leading, spacing: Theme.md) {
+                    ForEach(Self.modeRows, id: \.self) { row in
+                        HStack(spacing: SetupTokens.small) {
+                            ForEach(row, id: \.self) { option in
+                                Button {
+                                    mode = option
+                                } label: {
+                                    Text(FootballShootingModeDisplay.label(for: option))
+                                        .setupChoiceText(selected: mode == option)
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: SetupDialogFieldMetrics.choiceHeight)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: SetupTokens.choiceRadius)
+                                                .fill(mode == option ? Theme.primary : Theme.dialogControlBackground)
+                                        )
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
                         }
                     }
-                }
 
-                Text(FootballShootingModeDisplay.help(for: mode))
-                    .setupFieldLabel()
-                    .multilineTextAlignment(.leading)
+                    Text(FootballShootingModeDisplay.help(for: mode))
+                        .setupFieldLabel()
+                        .multilineTextAlignment(.leading)
+                }
+                .padding(.horizontal, Theme.lg)
             }
-            .padding(.horizontal, Theme.lg)
-            .padding(.top, SetupDialogHeaderMetrics.contentTopPadding)
-            .padding(.bottom, Theme.md)
         } actions: {
             HStack(spacing: Theme.md) {
                 Button(action: { onCancel?() }) {

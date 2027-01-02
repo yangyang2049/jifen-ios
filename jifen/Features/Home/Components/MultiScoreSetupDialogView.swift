@@ -1,6 +1,11 @@
 import ScoreCore
 import SwiftUI
 
+private struct MultiSetupFieldScrollTarget: Equatable {
+    let fieldID: String?
+    let viewportHeight: CGFloat
+}
+
 /// 多人 / 卡牌 / 简单计分开局设置，对齐鸿蒙 CasualGameSetupDialog。
 struct MultiScoreSetupDialogView: View {
     enum LayoutMode {
@@ -46,6 +51,7 @@ struct MultiScoreSetupDialogView: View {
     @State private var guandanCustomFallbackExpanded: Bool
     @State private var activeCommonNameIndex: Int? = nil
     @State private var activeTeamNameTarget: TeamNameTarget? = nil
+    @State private var focusedSetupFieldID: String?
     @State private var showBulkNames = false
     /// 多人计分与 UNO 的「彩色 / 纯色」样式分开保存、分开使用。
     @State private var boardStyle: MultiScoreboardStyle
@@ -66,6 +72,16 @@ struct MultiScoreSetupDialogView: View {
         case .uno: return .uno
         case .guandan, .shengji, .simpleScore: return .twoTeam
         default: return .multiScore
+        }
+    }
+
+    private static let unoTargetScoreFieldID = "setup_uno_target_score"
+
+    private func updateFieldFocus(_ id: String, focused: Bool) {
+        if focused {
+            focusedSetupFieldID = id
+        } else if focusedSetupFieldID == id {
+            focusedSetupFieldID = nil
         }
     }
 
@@ -228,63 +244,74 @@ struct MultiScoreSetupDialogView: View {
                 title: NSLocalizedString(titleKey, value: titleFallback, comment: "")
             )
         } content: { maxContentHeight in
-            AdaptiveSetupDialogScrollView(
-                maxHeight: maxContentHeight,
-                // Multi-player forms can grow substantially; keep this independent of the shared default.
-                bottomClearance: 88
-            ) {
-                VStack(alignment: .leading, spacing: Theme.md) {
-                    switch layoutMode {
-                    case .twoTeam:
-                        twoTeamNameInputs
-                        if allowsDirectStart && (gameType == .guandan || gameType == .shengji) {
-                            RankCardLaunchToggle(game: gameType)
-                        }
-                        if gameType == .simpleScore {
-                            customAdjustToggle
-                        }
-                        if gameType == .guandan {
-                            guandanSettingsSection
-                        }
-                        if ScoreboardMatchTimePolicy.includesCasualSetupValue(for: gameType) {
-                            matchTimeToggle
-                        }
-                    case .multiScore, .uno, .doudizhu:
-                        if layoutMode == .doudizhu {
-                            doudizhuPlayerCountSegment
-                        } else if layoutMode == .multiScore {
-                            if !isRoomSetup {
-                                Picker("", selection: Binding(get: { scoringMode }, set: switchMode)) {
-                                    Text(NSLocalizedString("multi_mode_free", comment: "")).tag(MultiScoreMode.continuous)
-                                    Text(NSLocalizedString("multi_mode_round", comment: "")).tag(MultiScoreMode.rounds)
+            ScrollViewReader { scrollProxy in
+                SetupDialogForm(maxHeight: maxContentHeight) {
+                    VStack(alignment: .leading, spacing: Theme.md) {
+                        switch layoutMode {
+                        case .twoTeam:
+                            twoTeamNameInputs
+                            if allowsDirectStart && (gameType == .guandan || gameType == .shengji) {
+                                RankCardLaunchToggle(game: gameType)
+                            }
+                            if gameType == .simpleScore {
+                                customAdjustToggle
+                            }
+                            if gameType == .guandan {
+                                guandanSettingsSection
+                            }
+                            if ScoreboardMatchTimePolicy.includesCasualSetupValue(for: gameType) {
+                                matchTimeToggle
+                            }
+                        case .multiScore, .uno, .doudizhu:
+                            if layoutMode == .doudizhu {
+                                doudizhuPlayerCountSegment
+                            } else if layoutMode == .multiScore {
+                                if !isRoomSetup {
+                                    Picker("", selection: Binding(get: { scoringMode }, set: switchMode)) {
+                                        Text(NSLocalizedString("multi_mode_free", comment: "")).tag(MultiScoreMode.continuous)
+                                        Text(NSLocalizedString("multi_mode_round", comment: "")).tag(MultiScoreMode.rounds)
+                                    }
+                                    .labelsHidden()
+                                    .pickerStyle(.segmented)
+                                    .accessibilityIdentifier("multi_score_mode")
                                 }
-                                .labelsHidden()
-                                .pickerStyle(.segmented)
-                                .accessibilityIdentifier("multi_score_mode")
+                                // 3～9 快捷项 + 自定义输入（3～50），对齐安卓 MultiScoreCountSelector。
+                                MultiScoreCountSelector(playerCount: selectedPlayerCount, onValidationChange: { valid in
+                                    playerCountDraftValid = valid
+                                }) { count in
+                                    selectedPlayerCount = MultiScoreCapacity.normalized(count)
+                                }
+                                .id(scoringMode)
+                            } else {
+                                playerCountChips
                             }
-                            // 3～9 快捷项 + 自定义输入（3～50），对齐安卓 MultiScoreCountSelector。
-                            MultiScoreCountSelector(playerCount: selectedPlayerCount, onValidationChange: { valid in
-                                playerCountDraftValid = valid
-                            }) { count in
-                                selectedPlayerCount = MultiScoreCapacity.normalized(count)
+                            if layoutMode == .multiScore {
+                                bulkNamesEntry
                             }
-                            .id(scoringMode)
-                        } else {
-                            playerCountChips
-                        }
-                        if layoutMode == .multiScore {
-                            bulkNamesEntry
-                        }
-                        playerNameFields
-                        ParticipantDuplicateNamesHint(names: Array(playerNames.prefix(selectedPlayerCount)))
-                        if layoutMode == .uno {
-                            unoTargetScoreSection
+                            playerNameFields
+                            ParticipantDuplicateNamesHint(names: Array(playerNames.prefix(selectedPlayerCount)))
+                            if layoutMode == .uno {
+                                unoTargetScoreSection
+                                    .id(Self.unoTargetScoreFieldID)
+                            }
                         }
                     }
+                    .padding(.horizontal, Theme.lg)
                 }
-                .padding(.horizontal, Theme.lg)
-                .padding(.top, SetupDialogHeaderMetrics.contentTopPadding)
-                .padding(.bottom, Theme.md)
+                .task(id: MultiSetupFieldScrollTarget(fieldID: focusedSetupFieldID, viewportHeight: maxContentHeight)) {
+                    guard let fieldID = focusedSetupFieldID else { return }
+                    // A keyboard resize can finish after the initial focus request.
+                    // Restart when the viewport changes so the focused row stays fully visible.
+                    do {
+                        try await Task.sleep(for: .milliseconds(350))
+                    } catch {
+                        return
+                    }
+                    guard focusedSetupFieldID == fieldID else { return }
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        scrollProxy.scrollTo(fieldID, anchor: .center)
+                    }
+                }
             }
         } actions: {
             VStack(spacing: Theme.sm) {
@@ -470,6 +497,7 @@ struct MultiScoreSetupDialogView: View {
                             .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("setup_player_count_\(count)")
                     .contentShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
                 }
             }
@@ -493,13 +521,17 @@ struct MultiScoreSetupDialogView: View {
     private var playerNameFields: some View {
         VStack(spacing: Theme.sm) {
             ForEach(0..<selectedPlayerCount, id: \.self) { index in
+                let fieldID = "setup_multi_player_\(index)"
                 InlineCommonNameTextField(
                     placeholder: playerLabel(index),
                     text: bindingForPlayerName(index),
                     onChevronTap: { activeCommonNameIndex = index },
                     pickerTitle: NameType.player.pickerTitle(useCardPlayerLabel: gameType == .doudizhu || gameType == .uno),
-                    leadingLabel: (layoutMode == .multiScore || layoutMode == .uno) ? String(index + 1) : nil
+                    leadingLabel: (layoutMode == .multiScore || layoutMode == .uno) ? String(index + 1) : nil,
+                    onFocusChange: { focused in updateFieldFocus(fieldID, focused: focused) }
                 )
+                .accessibilityIdentifier(fieldID)
+                .id(fieldID)
             }
         }
     }
@@ -510,9 +542,11 @@ struct MultiScoreSetupDialogView: View {
                 placeholder: Self.defaultTwoTeamName(isTeam1: true, gameType: gameType),
                 text: $team1Name,
                 onChevronTap: { activeTeamNameTarget = .team1 },
-                pickerTitle: NameType.team.pickerTitle()
+                pickerTitle: NameType.team.pickerTitle(),
+                onFocusChange: { focused in updateFieldFocus("setup_multi_team1", focused: focused) }
             )
             .frame(maxWidth: .infinity)
+            .id("setup_multi_team1")
 
             Text(NSLocalizedString("vs_separator", value: " vs ", comment: ""))
                 .font(SetupTokens.selectedChoice)
@@ -522,9 +556,11 @@ struct MultiScoreSetupDialogView: View {
                 placeholder: Self.defaultTwoTeamName(isTeam1: false, gameType: gameType),
                 text: $team2Name,
                 onChevronTap: { activeTeamNameTarget = .team2 },
-                pickerTitle: NameType.team.pickerTitle()
+                pickerTitle: NameType.team.pickerTitle(),
+                onFocusChange: { focused in updateFieldFocus("setup_multi_team2", focused: focused) }
             )
             .frame(maxWidth: .infinity)
+            .id("setup_multi_team2")
         }
     }
 
@@ -722,6 +758,9 @@ struct MultiScoreSetupDialogView: View {
                         unoCustomTargetSelection = nil
                         unoTargetScore = score
                         unoCustomTargetScoreText = ""
+                        if focusedSetupFieldID == Self.unoTargetScoreFieldID {
+                            focusedSetupFieldID = nil
+                        }
                     } label: {
                         Text(String(score))
                             .setupChoiceText(selected: isSelected)
@@ -775,6 +814,7 @@ struct MultiScoreSetupDialogView: View {
                     } else {
                         unoCustomTargetRequested = false
                     }
+                    updateFieldFocus(Self.unoTargetScoreFieldID, focused: focused)
                 }
                 .multilineTextAlignment(.center)
                 .font(SetupTokens.label)

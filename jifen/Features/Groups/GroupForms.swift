@@ -33,6 +33,7 @@ struct GroupMatchEditor: View {
     @State private var sessionID = "ios-" + UUID().uuidString
     @State private var uploadKey = UUID().uuidString
     @State private var openingCourt: BadmintonOpeningCourt?
+    @State private var startedActivitySessionID: String?
     private var currentDetail: GroupDetailCache { store.cache.details[detail.group.id] ?? detail }
     private var choices: [GroupMember] { currentDetail.members.filter { $0.status == "active" && (activity == nil || activity!.registeredMemberIds.contains($0.id)) } }
     private var boundGameID: String? { activitySession?.gameID ?? trainingSession?.startedGameId.flatMap { $0.isEmpty ? nil : $0 } ?? activity.flatMap { $0.gameId.isEmpty ? nil : $0.gameId } }
@@ -94,7 +95,11 @@ struct GroupMatchEditor: View {
         store.capabilities?.sport(detail.group.sport)?.supportsCustomRules != false
     }
     private var rulesBinding: Binding<GroupMatchRules> {
-        Binding(get: { currentRules }, set: { setup = $0.setup(format: format) })
+        Binding(get: { currentRules }, set: {
+            var value = $0.setup(format: format)
+            value.pingPongServeEveryFive = setup.pingPongServeEveryFive
+            setup = value
+        })
     }
     private var canSubmit: Bool {
         ready && validManualResult && !busy && store.enabled && currentDetail.group.isActive && !frozenLoading && !frozenLoadFailed
@@ -120,7 +125,13 @@ struct GroupMatchEditor: View {
 
     var body: some View {
         Group {
-            if hostsScoreboardSetup { scoreboardSetup }
+            if let startedActivitySessionID {
+                ScoreboardLaunchView(gameType: detail.group.sport.gameType,
+                                     initialResumeSessionId: startedActivitySessionID,
+                                     analyticsEntryPoint: .bookingDetail, onBack: { dismiss() })
+                    .toolbar(.hidden, for: .tabBar)
+            }
+            else if hostsScoreboardSetup { scoreboardSetup }
             else if usesParentNavigation { editorContent }
             else { NavigationStack { editorContent } }
         }.groupAccountBoundary()
@@ -243,7 +254,11 @@ struct GroupMatchEditor: View {
         .background(Theme.backgroundColor)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             GroupAlignedFooter {
-                Button(manual ? groupText("submit_result", "Submit result") : startTitle) {
+                Button(manual
+                       ? groupText("submit_result", "Submit result")
+                       : (openingCourtSport != nil
+                          ? NSLocalizedString("doubles_setup_next", value: "Next", comment: "")
+                          : startTitle)) {
                     requestSubmit()
                 }
                 .buttonStyle(GroupAlignedActionStyle()).disabled(!canSubmit)
@@ -281,24 +296,21 @@ struct GroupMatchEditor: View {
                 let names = openingCourtNames
                 let red = [names[0], names[2]].joined(separator: " / ")
                 let blue = [names[1], names[3]].joined(separator: " / ")
-                ZStack {
-                    Color.black.ignoresSafeArea()
-                    BadmintonOpeningCourtDialog(
-                        sport: sport,
-                        rallyScoring: currentRules.useRallyScoring,
-                        nextGame: false,
-                        playerNames: names,
-                        servingTeam0: servingSide != "right",
-                        redTeamName: red,
-                        blueTeamName: blue,
-                        court: Binding(
-                            get: { openingCourt ?? court },
-                            set: { openingCourt = $0 }
-                        ),
-                        onBack: { openingCourt = nil },
-                        onConfirm: { finishOpeningCourt() }
-                    )
-                }
+                BadmintonOpeningCourtDialog(
+                    sport: sport,
+                    rallyScoring: currentRules.useRallyScoring,
+                    nextGame: false,
+                    playerNames: names,
+                    servingTeam0: servingSide != "right",
+                    redTeamName: red,
+                    blueTeamName: blue,
+                    court: Binding(
+                        get: { openingCourt ?? court },
+                        set: { openingCourt = $0 }
+                    ),
+                    onBack: { openingCourt = nil },
+                    onConfirm: { finishOpeningCourt() }
+                )
                 .presentationBackground(.clear)
             }
         }
@@ -358,6 +370,7 @@ struct GroupMatchEditor: View {
 
     private func configuredSetup() -> SportsSetupResult {
         var value = currentRules.setup(format: format); value.isSingles = format == .singles; value.competitionFormat = format == .singles ? .singles : .doubles
+        value.pingPongServeEveryFive = detail.group.sport == .tableTennis && setup.pingPongServeEveryFive == true ? true : nil
         value.servingSide = servingSide
         let a = seats.filter { $0.side == "A" }.compactMap(\.displayName), b = seats.filter { $0.side == "B" }.compactMap(\.displayName)
         value.team1Name = a.joined(separator: " / "); value.team2Name = b.joined(separator: " / ")
@@ -418,7 +431,14 @@ struct GroupMatchEditor: View {
             }
             guard store.matchesIdentity(accountID, revision: revision) else { return }
             if sharedSetup != nil { setupMemory?.save(config) }
-            dismiss(); onStart(detail.group.sport.gameType, config, resumeID)
+            // Keep the activity's current navigation entry. Dismissing the editor and
+            // pushing its sibling in the same update can leave an empty destination.
+            if usesParentNavigation, activitySession != nil {
+                startedActivitySessionID = resumeID
+            } else {
+                dismiss()
+                onStart(detail.group.sport.gameType, config, resumeID)
+            }
         } catch { if store.matchesIdentity(accountID, revision: revision) { self.error = groupErrorMessage(error) } }
     }
 }

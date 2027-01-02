@@ -150,6 +150,9 @@ struct NineBallSetupDialogView: View {
     @State private var showExitWhileSendingConfirm = false
     @State private var showWatchNotForegroundAlert = false
     @FocusState private var focusedInput: String?
+    @State private var focusedNameFieldID: String?
+
+    private var activeSetupFieldID: String? { focusedInput ?? focusedNameFieldID }
 
     private var supportsWatchProject: Bool { true }
 
@@ -157,6 +160,8 @@ struct NineBallSetupDialogView: View {
         groupSelection == nil
             // Classic (ruleVersion 1) has no Watch mirror; keep it on the phone.
             && !family.isClassic
+            // 逐杆模式与指定球得分无手表面板，且指定球规则按设计仅本机计分。
+            && (family != .folk || SportsSetupWatchSessionLauncher.nineBallSupportsWatchLink(folk))
             && AppFeatureFlags.watchLinkEntryEnabled
             && AppFeatureFlags.isWatchLinkSupportedOnCurrentDevice
             && supportsWatchProject
@@ -232,7 +237,7 @@ struct NineBallSetupDialogView: View {
             }.frame(height: SetupDialogHeaderMetrics.height)
         } content: { maxContentHeight in
             ScrollViewReader { scrollProxy in
-            AdaptiveSetupDialogScrollView(maxHeight: maxContentHeight) {
+            SetupDialogForm(maxHeight: maxContentHeight) {
                 VStack(spacing: SetupTokens.largeInset) {
                     groupSelection?.projectRow
                     HStack(spacing: 0) {
@@ -291,7 +296,13 @@ struct NineBallSetupDialogView: View {
                                 GroupSetupSeatField(selection: groupSelection, indices: Array(0..<count), index: index, label: String(index + 1))
                             } else {
                                 InlineCommonNameTextField(placeholder: playerLabel(index), text: nameBinding(index),
-                                    onChevronTap: { focusedInput = nil; activeNameIndex = index }, leadingLabel: String(index + 1))
+                                    onChevronTap: { focusedInput = nil; activeNameIndex = index }, leadingLabel: String(index + 1),
+                                    onFocusChange: { focused in
+                                        let id = "nine_ball_player_name_\(index)"
+                                        if focused { focusedNameFieldID = id }
+                                        else if focusedNameFieldID == id { focusedNameFieldID = nil }
+                                    })
+                                .id("nine_ball_player_name_\(index)")
                             }
                         }
                     }
@@ -363,14 +374,12 @@ struct NineBallSetupDialogView: View {
                 }
                 .disabled(isSendingSetupToWatch)
                 .padding(.horizontal, SetupTokens.blockGap)
-                .padding(.top, SetupDialogHeaderMetrics.contentTopPadding)
-                .padding(.bottom, Theme.padding)
             }
-            .task(id: NineBallFieldScrollTarget(fieldID: focusedInput, viewportHeight: maxContentHeight)) {
-                guard let fieldID = focusedInput else { return }
+            .task(id: NineBallFieldScrollTarget(fieldID: activeSetupFieldID, viewportHeight: maxContentHeight)) {
+                guard let fieldID = activeSetupFieldID else { return }
                 // Re-run after keyboard resizing as well as initial focus.
                 do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
-                guard focusedInput == fieldID else { return }
+                guard activeSetupFieldID == fieldID else { return }
                 withAnimation(.easeOut(duration: 0.2)) { scrollProxy.scrollTo(fieldID, anchor: .center) }
             }
             }

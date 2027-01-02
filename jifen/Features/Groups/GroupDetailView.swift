@@ -274,7 +274,7 @@ struct GroupDetailView: View {
             }
             ForEach(menuPolicy.entries.filter { $0 != .divider }, id: \.self) { entry in
                 if let key = entry.titleKey {
-                    Button(groupText(key, key)) { menuAction(entry) }
+                    Button(groupText(key, key), role: entry.isDestructive ? .destructive : nil) { menuAction(entry) }
                         .disabled(entry == .report ? !store.hasIdentity : !canManage || (entry != .leave && !store.allows("manage_group")))
                         .accessibilityIdentifier("group_menu_" + entry.rawValue)
                 }

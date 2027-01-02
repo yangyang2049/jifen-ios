@@ -54,42 +54,42 @@ struct ShotTrainingSetupDialogView: View {
                 gameType: .basketballTraining,
                 title: NSLocalizedString("shot_training_setup_title", value: "投篮训练", comment: "")
             )
-        } content: { _ in
-            VStack(alignment: .leading, spacing: Theme.md) {
-                // 鸿蒙端 ShotTrainingLaunchDialog：四个模式一行等宽胶囊。
-                HStack(spacing: SetupTokens.small) {
-                    ForEach(ShotTrainingMode.allCases) { option in
-                        Button {
-                            mode = option
-                        } label: {
-                            Text(option.title)
-                                .setupChoiceText(selected: mode == option)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: SetupDialogFieldMetrics.choiceHeight)
-                                .background(
-                                    RoundedRectangle(cornerRadius: SetupTokens.choiceRadius)
-                                        .fill(mode == option ? Theme.primary : Theme.dialogControlBackground)
-                                )
+        } content: { maxContentHeight in
+            SetupDialogForm(maxHeight: maxContentHeight) {
+                VStack(alignment: .leading, spacing: Theme.md) {
+                    // 鸿蒙端 ShotTrainingLaunchDialog：四个模式一行等宽胶囊。
+                    HStack(spacing: SetupTokens.small) {
+                        ForEach(ShotTrainingMode.allCases) { option in
+                            Button {
+                                mode = option
+                            } label: {
+                                Text(option.title)
+                                    .setupChoiceText(selected: mode == option)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: SetupDialogFieldMetrics.choiceHeight)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: SetupTokens.choiceRadius)
+                                            .fill(mode == option ? Theme.primary : Theme.dialogControlBackground)
+                                    )
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
+                    }
+                    Text(NSLocalizedString(
+                        "shot_training_mode_help",
+                        value: "自由模式，每次出手可选择 1、2 或 3 分。",
+                        comment: ""
+                    ))
+                    .setupFieldLabel()
+                    if let watchStartError {
+                        Text(watchStartError)
+                            .font(SetupTokens.systemDetail)
+                            .foregroundStyle(Theme.destructiveText)
                     }
                 }
-                Text(NSLocalizedString(
-                    "shot_training_mode_help",
-                    value: "自由模式，每次出手可选择 1、2 或 3 分。",
-                    comment: ""
-                ))
-                .setupFieldLabel()
-                if let watchStartError {
-                    Text(watchStartError)
-                        .font(SetupTokens.systemDetail)
-                        .foregroundStyle(Theme.destructiveText)
-                }
+                .disabled(watchStartTask != nil)
+                .padding(.horizontal, Theme.lg)
             }
-            .disabled(watchStartTask != nil)
-            .padding(.horizontal, Theme.lg)
-            .padding(.top, SetupDialogHeaderMetrics.contentTopPadding)
-            .padding(.bottom, Theme.md)
         } actions: {
             HStack(spacing: Theme.md) {
                 Button(action: cancel) {

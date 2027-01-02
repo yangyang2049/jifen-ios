@@ -55,9 +55,10 @@ struct RecordListRow: View {
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
             }
-            HStack(spacing: 8) {
+            RecordMetaFlowLayout(horizontalSpacing: 8, verticalSpacing: 2) {
                 Text(record.time).fixedSize()
                 if let duration = record.duration { Text(formatDuration(duration)).fixedSize() }
+                if let mahjongHands = record.mahjongHandsText { Text(mahjongHands).fixedSize() }
                 if let project = record.project { Text(project).lineLimit(1) }
             }
             .font(.system(size: Theme.fontCaption))
@@ -73,6 +74,7 @@ struct RecordListRow: View {
                 .foregroundStyle(Theme.accentForeground)
                 .lineLimit(1)
                 .minimumScaleFactor(0.65)
+                .fixedSize(horizontal: false, vertical: true)
             if record.isDraft || record.endedEarly {
                 Text(record.isDraft
                      ? NSLocalizedString("record_list_unfinished_label", value: "未完赛", comment: "Unfinished draft row label")
@@ -110,6 +112,55 @@ struct RecordListRow: View {
 
 }
 
+private struct RecordMetaFlowLayout: Layout {
+    var horizontalSpacing: CGFloat = 8
+    var verticalSpacing: CGFloat = 2
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? .greatestFiniteMagnitude
+        var currentX: CGFloat = 0
+        var currentY: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        var usedWidth: CGFloat = 0
+
+        for subview in subviews {
+            let size = subview.sizeThatFits(ProposedViewSize(width: maxWidth, height: nil))
+            if currentX > 0, currentX + horizontalSpacing + size.width > maxWidth {
+                currentX = 0
+                currentY += rowHeight + verticalSpacing
+                rowHeight = 0
+            }
+            let x = currentX == 0 ? 0 : currentX + horizontalSpacing
+            currentX = x + size.width
+            usedWidth = max(usedWidth, currentX)
+            rowHeight = max(rowHeight, size.height)
+        }
+        return CGSize(width: usedWidth, height: currentY + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var currentX = bounds.minX
+        var currentY = bounds.minY
+        var rowHeight: CGFloat = 0
+
+        for subview in subviews {
+            let size = subview.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+            if currentX > bounds.minX, currentX + horizontalSpacing + size.width > bounds.maxX {
+                currentX = bounds.minX
+                currentY += rowHeight + verticalSpacing
+                rowHeight = 0
+            }
+            let x = currentX == bounds.minX ? bounds.minX : currentX + horizontalSpacing
+            subview.place(
+                at: CGPoint(x: x, y: currentY),
+                proposal: ProposedViewSize(width: min(size.width, bounds.width), height: size.height)
+            )
+            currentX = x + size.width
+            rowHeight = max(rowHeight, size.height)
+        }
+    }
+}
+
 /// 双方对阵标题：单行能完整放下时一行显示 `A vs B`，放不下时自动折成两行并对长名智能省略。
 private struct RecordMatchupTitle: View {
     let left: String
@@ -121,7 +172,7 @@ private struct RecordMatchupTitle: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            Text("\(left) vs \(right)")
+            Text("\(left)\(RecordListPresentation.vsSeparator)\(right)")
                 .font(.system(size: Theme.fontBody2, weight: .medium))
                 .foregroundStyle(Theme.textPrimary)
                 .lineLimit(1)

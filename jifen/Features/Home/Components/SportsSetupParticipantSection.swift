@@ -9,9 +9,27 @@ struct SportsSetupParticipantSection: View {
     var groupSelection: GroupSetupSelection? = nil
     var allowsSnookerDoubles = false
     var allowsArcheryFormats = true
+    /// 焦点变化回传给 Setup 表单，长名单在键盘弹起和视口变化后仍能滚到完整可见。
+    var onNameFocusChange: ((String, Bool) -> Void)? = nil
 
     @State private var activeNameInputTarget: NameInputTarget?
     @State private var showingSnookerRules = false
+
+    private func nameField(
+        _ target: NameInputTarget,
+        placeholder: String,
+        text: Binding<String>,
+        pickerTitle: String? = nil
+    ) -> some View {
+        InlineCommonNameTextField(
+            placeholder: placeholder,
+            text: text,
+            onChevronTap: { activeNameInputTarget = target },
+            pickerTitle: pickerTitle ?? NameType.player.pickerTitle(),
+            onFocusChange: { focused in onNameFocusChange?(target.rawValue, focused) }
+        )
+        .id(target.rawValue)
+    }
 
     private enum NameInputTarget: String, Identifiable {
         case team1
@@ -39,7 +57,7 @@ struct SportsSetupParticipantSection: View {
     }
 
     var body: some View {
-        VStack(spacing: snookerDoubles ? 6 : 20) {
+        VStack(spacing: SetupTokens.blockGap) {
             if gameType == .archery, allowsArcheryFormats, groupSelection == nil {
                 archeryFormatSection
             }
@@ -181,9 +199,9 @@ struct SportsSetupParticipantSection: View {
         let defaults = DefaultParticipantNames.shuttlecockTeamMembers
         return HStack(alignment: .top, spacing: Theme.sm) {
             VStack(spacing: Theme.sm) {
-                InlineCommonNameTextField(placeholder: defaults[0], text: $draft.team1Player1Name, onChevronTap: { activeNameInputTarget = .team1Player1 })
-                InlineCommonNameTextField(placeholder: defaults[1], text: $draft.team1Player2Name, onChevronTap: { activeNameInputTarget = .team1Player2 })
-                InlineCommonNameTextField(placeholder: defaults[2], text: $draft.team1Player3Name, onChevronTap: { activeNameInputTarget = .team1Player3 })
+                nameField(.team1Player1, placeholder: defaults[0], text: $draft.team1Player1Name)
+                nameField(.team1Player2, placeholder: defaults[1], text: $draft.team1Player2Name)
+                nameField(.team1Player3, placeholder: defaults[2], text: $draft.team1Player3Name)
             }
             .frame(maxWidth: .infinity)
 
@@ -193,9 +211,9 @@ struct SportsSetupParticipantSection: View {
                 .padding(.top, Theme.spacing)
 
             VStack(spacing: Theme.sm) {
-                InlineCommonNameTextField(placeholder: defaults[3], text: $draft.team2Player1Name, onChevronTap: { activeNameInputTarget = .team2Player1 })
-                InlineCommonNameTextField(placeholder: defaults[4], text: $draft.team2Player2Name, onChevronTap: { activeNameInputTarget = .team2Player2 })
-                InlineCommonNameTextField(placeholder: defaults[5], text: $draft.team2Player3Name, onChevronTap: { activeNameInputTarget = .team2Player3 })
+                nameField(.team2Player1, placeholder: defaults[3], text: $draft.team2Player1Name)
+                nameField(.team2Player2, placeholder: defaults[4], text: $draft.team2Player2Name)
+                nameField(.team2Player3, placeholder: defaults[5], text: $draft.team2Player3Name)
             }
             .frame(maxWidth: .infinity)
         }
@@ -226,10 +244,10 @@ struct SportsSetupParticipantSection: View {
 
     private var primaryNameInput: some View {
         HStack(spacing: Theme.sm) {
-            InlineCommonNameTextField(
+            nameField(
+                .team1,
                 placeholder: defaultTeam1Name,
                 text: $draft.team1Name,
-                onChevronTap: { activeNameInputTarget = .team1 },
                 pickerTitle: nameType(for: .team1).pickerTitle()
             )
             .frame(maxWidth: .infinity)
@@ -238,10 +256,10 @@ struct SportsSetupParticipantSection: View {
                 .font(SetupTokens.selectedChoice)
                 .foregroundColor(Theme.textSecondary)
 
-            InlineCommonNameTextField(
+            nameField(
+                .team2,
                 placeholder: defaultTeam2Name,
                 text: $draft.team2Name,
-                onChevronTap: { activeNameInputTarget = .team2 },
                 pickerTitle: nameType(for: .team2).pickerTitle()
             )
             .frame(maxWidth: .infinity)
@@ -341,16 +359,8 @@ struct SportsSetupParticipantSection: View {
                                           : DefaultParticipantNames.doublesMembers
         return HStack(spacing: Theme.sm) {
             VStack(spacing: Theme.sm) {
-                InlineCommonNameTextField(
-                    placeholder: placeholders[0],
-                    text: $draft.team1Player1Name,
-                    onChevronTap: { activeNameInputTarget = .team1Player1 }
-                )
-                InlineCommonNameTextField(
-                    placeholder: placeholders[1],
-                    text: $draft.team1Player2Name,
-                    onChevronTap: { activeNameInputTarget = .team1Player2 }
-                )
+                nameField(.team1Player1, placeholder: placeholders[0], text: $draft.team1Player1Name)
+                nameField(.team1Player2, placeholder: placeholders[1], text: $draft.team1Player2Name)
             }
             .frame(maxWidth: .infinity)
 
@@ -361,16 +371,8 @@ struct SportsSetupParticipantSection: View {
             }
 
             VStack(spacing: Theme.sm) {
-                InlineCommonNameTextField(
-                    placeholder: placeholders[2],
-                    text: $draft.team2Player1Name,
-                    onChevronTap: { activeNameInputTarget = .team2Player1 }
-                )
-                InlineCommonNameTextField(
-                    placeholder: placeholders[3],
-                    text: $draft.team2Player2Name,
-                    onChevronTap: { activeNameInputTarget = .team2Player2 }
-                )
+                nameField(.team2Player1, placeholder: placeholders[2], text: $draft.team2Player1Name)
+                nameField(.team2Player2, placeholder: placeholders[3], text: $draft.team2Player2Name)
             }
             .frame(maxWidth: .infinity)
         }

@@ -28,6 +28,7 @@ struct SportsSetupDraft: Equatable {
     var customPointsText = ""
 
     var autoChangeSides = true
+    var pingPongServeEveryFive = false
     var isSingles = true
     var snookerInitialReds = 15
     var snookerByShot = false
@@ -341,6 +342,7 @@ extension SportsSetupDraft {
             matchTieBreakPoints = 7
         }
         autoChangeSides = setup?.autoChangeSides ?? true
+        pingPongServeEveryFive = gameType == .pingpong && selectedPointsPerSet == 21 && setup?.pingPongServeEveryFive == true
         basketballRuleSet = setup?.basketballRuleSet ?? preferences.basketballRuleSet
         let customPreset = setup?.basketballRuleSet == "custom"
         basketballPeriodMinutes = BasketballMatchEngine.validDuration(customPreset ? setup?.basketballPeriodSeconds : preferences.basketballPeriodSeconds, fallback: 600) / 60
@@ -897,6 +899,7 @@ extension SportsSetupDraft {
             result.maxSets = resolvedMaxSets
             result.matchCompletionMode = matchCompletionMode
             result.pointsPerSet = resolvedPointsPerSet
+            result.pingPongServeEveryFive = resolvedPointsPerSet == 21 ? pingPongServeEveryFive : nil
             result.autoChangeSides = autoChangeSides
             result.isSingles = isSingles
             result.servingSide = servingSide.rawValue

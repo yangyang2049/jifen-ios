@@ -362,6 +362,16 @@ private struct PasswordLoginView: View {
             // 登录成功后清掉历史错误，避免返回登录主页时残留。
             if authenticated { localError = nil }
         }
+        #if DEBUG
+        .toolbar {
+            if GroupJoinAuthUITestFixture.enabled {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fixture") { Task { await session.receiveGroupJoinFixtureSession() } }
+                        .accessibilityIdentifier("group_receive_fixture_session")
+                }
+            }
+        }
+        #endif
         .appAnalyticsScreen(.passwordLoginPage)
     }
 

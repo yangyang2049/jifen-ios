@@ -1,6 +1,7 @@
 import LinkCore
 import ScoreCore
 import SwiftUI
+import UIKit
 
 private struct SetupFieldScrollTarget: Equatable {
     let fieldID: String?
@@ -162,11 +163,14 @@ struct SportsSetupDialogView: View {
     @State private var setupToastMessage: String?
     @State private var setupToastDismissTask: Task<Void, Never>?
     @State private var showExitWhileSendingConfirm = false
+    private struct PendingSetupOpeningCourt {
+        var court: BadmintonOpeningCourt
+        let startOnWatch: Bool
+    }
+
     @State private var showWatchNotForegroundAlert = false
-    @State private var watchOpeningCourt: BadmintonOpeningCourt?
-    @State private var groupOpeningCourt: BadmintonOpeningCourt?
-    /// 网球家族双打（网球/板式/软式网球）开赛前的场地站位与首接发确认。
-    @State private var tennisOpeningCourt: BadmintonOpeningCourt?
+    /// 首局双打开赛站位确认：在当前 Setup 页弹出，保持当前方向，取消不建赛不触发联动。
+    @State private var pendingOpeningCourt: PendingSetupOpeningCourt?
     @State private var showEightBallRulesHelp = false
 
     // Managers
@@ -177,8 +181,8 @@ struct SportsSetupDialogView: View {
             setupHeader
         } content: { maxContentHeight in
             ScrollViewReader { scrollProxy in
-                AdaptiveSetupDialogScrollView(maxHeight: maxContentHeight) {
-                    VStack(spacing: gameType == .snooker && !draft.isSingles ? 12 : 20) {
+                SetupDialogForm(maxHeight: maxContentHeight) {
+                    VStack(spacing: SetupTokens.blockGap) {
                         groupSelection?.projectRow
                         if showParticipants {
                         if gameType == .douniu {
@@ -195,7 +199,14 @@ struct SportsSetupDialogView: View {
                                 draft: $draft,
                                 groupSelection: groupSelection,
                                 allowsSnookerDoubles: shouldShowSinglesDoublesAtTop(),
-                                allowsArcheryFormats: !isRoomSetup
+                                allowsArcheryFormats: !isRoomSetup,
+                                onNameFocusChange: { id, focused in
+                                    if focused {
+                                        focusedSetupFieldID = id
+                                    } else if focusedSetupFieldID == id {
+                                        focusedSetupFieldID = nil
+                                    }
+                                }
                             )
                         }
                         if gameType == .billiards, groupSelection == nil {
@@ -214,13 +225,15 @@ struct SportsSetupDialogView: View {
                             allowsSnookerRedSelection: groupSelection == nil && !isRoomSetup,
                             pickleballScoringControl: groupSelection == nil ? .toggle : .choices
                         ) {
-                            focusedSetupFieldID = $0
+                            if let fieldID = $0 {
+                                focusedSetupFieldID = fieldID
+                            } else if focusedSetupFieldID?.hasPrefix("setup_custom_") == true {
+                                focusedSetupFieldID = nil
+                            }
                         }
                     }
                     .disabled(isSendingSetupToWatch)
                     .padding(.horizontal, SetupTokens.blockGap)
-                    .padding(.top, SetupDialogHeaderMetrics.contentTopPadding)
-                    .padding(.bottom, Theme.md)
                 }
                 .task(id: SetupFieldScrollTarget(fieldID: focusedSetupFieldID, viewportHeight: maxContentHeight)) {
                     guard let fieldID = focusedSetupFieldID else { return }
@@ -257,80 +270,25 @@ struct SportsSetupDialogView: View {
         }
         .onDisappear(perform: cancelWatchStart)
         .fullScreenCover(isPresented: Binding(
-            get: { watchOpeningCourt != nil },
-            set: { if !$0 { watchOpeningCourt = nil } }
+            get: { pendingOpeningCourt != nil },
+            set: { if !$0 { pendingOpeningCourt = nil } }
         )) {
-            if let court = watchOpeningCourt, let sport = watchOpeningCourtSport {
-                ZStack {
-                    Theme.black.ignoresSafeArea()
-                    BadmintonOpeningCourtDialog(
-                        sport: sport,
-                        rallyScoring: gameType == .pickleball ? draft.pickleballUseRallyScoring : false,
-                        nextGame: false,
-                        playerNames: watchOpeningCourtNames,
-                        servingTeam0: draft.servingSide == .left,
-                        redTeamName: draft.team1Name.isEmpty ? defaultTeam1Name : draft.team1Name,
-                        blueTeamName: draft.team2Name.isEmpty ? defaultTeam2Name : draft.team2Name,
-                        court: Binding(
-                            get: { watchOpeningCourt ?? court },
-                            set: { watchOpeningCourt = $0 }
-                        ),
-                        onBack: { watchOpeningCourt = nil },
-                        onConfirm: { finishWatchOpeningCourt() }
-                    )
-                }
-                .presentationBackground(.clear)
-            }
-        }
-        .fullScreenCover(isPresented: Binding(
-            get: { groupOpeningCourt != nil },
-            set: { if !$0 { groupOpeningCourt = nil } }
-        )) {
-            if let court = groupOpeningCourt, let sport = groupOpeningCourtSport {
-                ZStack {
-                    Theme.black.ignoresSafeArea()
-                    BadmintonOpeningCourtDialog(
-                        sport: sport,
-                        rallyScoring: gameType == .pickleball ? draft.pickleballUseRallyScoring : false,
-                        nextGame: false,
-                        playerNames: groupOpeningCourtNames,
-                        servingTeam0: draft.servingSide != .right,
-                        redTeamName: groupOpeningCourtTeams.red,
-                        blueTeamName: groupOpeningCourtTeams.blue,
-                        court: Binding(
-                            get: { groupOpeningCourt ?? court },
-                            set: { groupOpeningCourt = $0 }
-                        ),
-                        onBack: { groupOpeningCourt = nil },
-                        onConfirm: { finishGroupOpeningCourt() }
-                    )
-                }
-                .presentationBackground(.clear)
-            }
-        }
-        .fullScreenCover(isPresented: Binding(
-            get: { tennisOpeningCourt != nil },
-            set: { if !$0 { tennisOpeningCourt = nil } }
-        )) {
-            if let court = tennisOpeningCourt {
-                ZStack {
-                    Theme.black.ignoresSafeArea()
-                    BadmintonOpeningCourtDialog(
-                        sport: .tennisDoubles,
-                        rallyScoring: false,
-                        nextGame: false,
-                        playerNames: watchOpeningCourtNames,
-                        servingTeam0: draft.servingSide == .left,
-                        redTeamName: draft.team1Name.isEmpty ? defaultTeam1Name : draft.team1Name,
-                        blueTeamName: draft.team2Name.isEmpty ? defaultTeam2Name : draft.team2Name,
-                        court: Binding(
-                            get: { tennisOpeningCourt ?? court },
-                            set: { tennisOpeningCourt = $0 }
-                        ),
-                        onBack: { tennisOpeningCourt = nil },
-                        onConfirm: { finishTennisOpeningCourt() }
-                    )
-                }
+            if let pending = pendingOpeningCourt, let sport = setupOpeningCourtSport {
+                BadmintonOpeningCourtDialog(
+                    sport: sport,
+                    rallyScoring: gameType == .pickleball ? draft.pickleballUseRallyScoring : false,
+                    nextGame: false,
+                    playerNames: openingCourtNames,
+                    servingTeam0: draft.servingSide == .left,
+                    redTeamName: openingCourtTeams.red,
+                    blueTeamName: openingCourtTeams.blue,
+                    court: Binding(
+                        get: { pendingOpeningCourt?.court ?? pending.court },
+                        set: { pendingOpeningCourt?.court = $0 }
+                    ),
+                    onBack: { pendingOpeningCourt = nil },
+                    onConfirm: { finishOpeningCourt() }
+                )
                 .presentationBackground(.clear)
             }
         }
@@ -508,72 +466,24 @@ struct SportsSetupDialogView: View {
     }
 
 
-    private var watchOpeningCourtSport: ScoreCore.GameType? {
-        switch gameType {
-        case .badminton: return .badmintonDoubles
-        case .pingpong: return .pingpongDoubles
-        case .pickleball: return .pickleballDoubles
-        // 网球家族双打共用网球场地确认面板。
-        case .tennis, .softTennis, .padel: return .tennisDoubles
-        default: return nil
-        }
-    }
-
-    private var requiresWatchOpeningCourt: Bool {
-        watchOpeningCourtSport != nil && !draft.isSingles
-    }
-
-    /// 网球家族双打（本机开赛）也先确认站位：发球方与各队首接发。
-    private var requiresTennisOpeningCourt: Bool {
-        groupSelection == nil && SportsSetupDraft.usesFourPlayerServeRotation(
-            gameType: gameType,
-            isSingles: draft.isSingles
+    /// 首局需要在 Setup 页面弹出站位确认的双打项目（本机/小组/手表共用同一判定）。
+    private var setupOpeningCourtSport: ScoreCore.GameType? {
+        DoublesOpeningCourtPolicy.setupOpeningCourtSport(
+            for: gameType,
+            isSingles: draft.isSingles,
+            inGroup: groupSelection != nil
         )
     }
 
-    /// 小组双打的羽毛球 / 乒乓球 / 匹克球与安卓一致：开赛前先确认站位。
-    private var groupOpeningCourtSport: ScoreCore.GameType? {
-        GroupDoublesOpening.sport(for: gameType, isSingles: draft.isSingles, inGroup: groupSelection != nil)
-    }
+    private var requiresSetupOpeningCourt: Bool { setupOpeningCourtSport != nil }
 
-    private var requiresGroupOpeningCourt: Bool { groupOpeningCourtSport != nil }
-
-    private var groupOpeningCourtNames: [String] {
-        GroupDoublesOpening.slotNames(
-            seats: (0..<4).map { groupSelection?.name(at: $0) ?? "" },
-            defaults: DefaultParticipantNames.doublesMembers
-        )
-    }
-
-    private var groupOpeningCourtTeams: (red: String, blue: String) {
-        let names = groupOpeningCourtNames
-        return ([names[0], names[2]].joined(separator: " / "), [names[1], names[3]].joined(separator: " / "))
-    }
-
-    private func requestStart(startOnWatch: Bool) {
-        guard !isStartBlocked else { return }
-        if !startOnWatch, requiresGroupOpeningCourt, groupSelection?.ready(groupSeatIndices) == true {
-            groupOpeningCourt = .initial
-        } else if !startOnWatch, requiresTennisOpeningCourt {
-            tennisOpeningCourt = .initial
-        } else {
-            Task { await confirmSetup(startOnWatch: startOnWatch) }
+    private var openingCourtNames: [String] {
+        if let groupSelection {
+            return GroupDoublesOpening.slotNames(
+                seats: (0..<4).map { groupSelection.name(at: $0) },
+                defaults: DefaultParticipantNames.doublesMembers
+            )
         }
-    }
-
-    private func finishTennisOpeningCourt() {
-        guard let court = tennisOpeningCourt else { return }
-        tennisOpeningCourt = nil
-        Task { await confirmSetup(openingCourt: court) }
-    }
-
-    private func finishGroupOpeningCourt() {
-        guard let court = groupOpeningCourt else { return }
-        groupOpeningCourt = nil
-        Task { await confirmSetup(openingCourt: court) }
-    }
-
-    private var watchOpeningCourtNames: [String] {
         let defaults = DefaultParticipantNames.doublesMembers
         func resolved(_ raw: String, _ index: Int) -> String {
             let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -587,27 +497,71 @@ struct SportsSetupDialogView: View {
         ]
     }
 
-    private func requestWatchStart() {
-        guard !isStartBlocked, !isSendingSetupToWatch else { return }
-        if requiresWatchOpeningCourt {
-            watchOpeningCourt = .initial
+    private var openingCourtTeams: (red: String, blue: String) {
+        if groupSelection != nil {
+            let names = openingCourtNames
+            return ([names[0], names[2]].joined(separator: " / "), [names[1], names[3]].joined(separator: " / "))
+        }
+        return (
+            draft.team1Name.isEmpty ? defaultTeam1Name : draft.team1Name,
+            draft.team2Name.isEmpty ? defaultTeam2Name : draft.team2Name
+        )
+    }
+
+    /// 弹出站位面板前先校验名单与身份，避免无效配置先进入站位确认。
+    private func validateBeforeOpeningCourt() -> Bool {
+        if let groupSelection {
+            return groupSelection.ready(groupSeatIndices)
+        }
+        let preview = draft.makeResult(
+            gameType: gameType,
+            usesDoublesPlayerInputs: shouldUseDoublesPlayerInputs()
+        )
+        if ParticipantIdentityRules.containsDuplicatePerson(Array((preview.participantSelections ?? [:]).values)) {
+            setupSendErrorText = identityText("already_playing", "你已在其他位置参赛")
+            return false
+        }
+        if !PersonalRecordAdapter.supportsPerson(gameType)
+            && preview.team1Name == preview.team2Name
+            && !preview.team1Name.isEmpty {
+            setupSendErrorText = NSLocalizedString(
+                "duplicate_names_warning",
+                value: "双方名称不能相同",
+                comment: "Duplicate names warning"
+            )
+            return false
+        }
+        setupSendErrorText = ""
+        return true
+    }
+
+    private func requestStart(startOnWatch: Bool) {
+        guard !isStartBlocked, !isSendingSetupToWatch, pendingOpeningCourt == nil else { return }
+        if requiresSetupOpeningCourt {
+            guard validateBeforeOpeningCourt() else { return }
+            focusedSetupFieldID = nil
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            pendingOpeningCourt = PendingSetupOpeningCourt(court: .initial, startOnWatch: startOnWatch)
         } else {
-            watchOpeningCourt = nil
-            Task { await confirmSetup(startOnWatch: true) }
+            Task { await confirmSetup(startOnWatch: startOnWatch) }
         }
     }
 
-    private func finishWatchOpeningCourt() {
-        guard let court = watchOpeningCourt else { return }
-        watchOpeningCourt = nil
-        Task { await confirmSetup(startOnWatch: true, openingCourt: court) }
+    private func requestWatchStart() {
+        requestStart(startOnWatch: true)
+    }
+
+    private func finishOpeningCourt() {
+        guard let pending = pendingOpeningCourt else { return }
+        pendingOpeningCourt = nil
+        Task { await confirmSetup(startOnWatch: pending.startOnWatch, openingCourt: pending.court) }
     }
 
     private func startButton(startOnWatch: Bool) -> some View {
         Button {
             requestStart(startOnWatch: startOnWatch)
         } label: {
-            Text(requiresTennisOpeningCourt
+            Text(requiresSetupOpeningCourt
                  ? NSLocalizedString("doubles_setup_next", value: "Next", comment: "")
                  : NSLocalizedString("start_game", comment: "Start Game button"))
                 .font(SetupDialogActionMetrics.confirmFont)

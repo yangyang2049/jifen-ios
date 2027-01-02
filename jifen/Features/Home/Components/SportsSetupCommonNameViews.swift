@@ -202,6 +202,9 @@ struct InlineCommonNameTextField: View {
     var height: CGFloat = SetupDialogFieldMetrics.numberSize
     var cornerRadius: CGFloat = Theme.sm
     var leadingLabel: String? = nil
+    var onFocusChange: ((Bool) -> Void)? = nil
+
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         HStack(spacing: 0) {
@@ -221,6 +224,8 @@ struct InlineCommonNameTextField: View {
                     .textFieldStyle(.plain)
                     .font(font)
                     .foregroundColor(textColor)
+                    .focused($isFocused)
+                    .onChange(of: isFocused) { _, focused in onFocusChange?(focused) }
 
                 // 对齐安卓 NameInput：尾部箭头是铺满字段高度的 44pt 热区，而不是只包住 24pt 图标。
                 // 图标向右偏移 8.4pt，补偿原图右侧透明区，让可见右距约为 12pt。

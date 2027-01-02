@@ -242,6 +242,7 @@ struct SportsSetupResult: Codable, Hashable {
     var tieBreakPoints: Int? = nil
     var gamesPerSet: Int? = nil // Tennis traditional format: 4 or 6
     var setScoringMode: String? = nil // "regular" or "tiebreak_only"
+    var pingPongServeEveryFive: Bool? = nil
     var autoChangeSides: Bool? = nil // autoChangeSides (Pingpong, Tennis, Badminton, Volleyball)
     var isSingles: Bool? = nil // 乒乓球/羽毛球/网球：true=单打，false=双打
     var team1Player1Name: String? = nil
@@ -478,7 +479,10 @@ extension SportsSetupResult {
             pointsPerSet: target
         )
         rules.autoChangeSides = autoChangeSides ?? true
-        return applyingGroupRules(to: rules, sport: .tableTennis, coreType: coreType)
+        rules = applyingGroupRules(to: rules, sport: .tableTennis, coreType: coreType)
+        // 小组规则只覆盖局数/分数，不吞掉 21 分“每 5 分换发”开关；以最终生效的目标分判定。
+        rules.pingPongServeEveryFive = rules.pointsToWinSet == 21 && pingPongServeEveryFive == true ? true : nil
+        return rules
     }
 
     var badmintonRules: RallyRuleSet {

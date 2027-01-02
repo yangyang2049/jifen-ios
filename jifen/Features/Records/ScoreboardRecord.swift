@@ -625,7 +625,25 @@ extension ScoreboardRecord {
     }
 
     static func readEndedEarly(_ extraData: [String: AnyCodable]?) -> Bool {
-        readBoolFlag(extraData, key: MatchEndSession.endedEarlyKey)
+        if readBoolFlag(extraData, key: MatchEndSession.endedEarlyKey) {
+            return true
+        }
+        return readDouniuEndedEarly(extraData)
+    }
+
+    /// 兼容仅写 `douniu.endReason == "early"` 的旧记录或外部导入记录；
+    /// 抓兔子（rabbit）的 `endedReason` 只表示单局结算方式，不算整场提前结束。
+    private static func readDouniuEndedEarly(_ extraData: [String: AnyCodable]?) -> Bool {
+        guard let rawDouniu = extraData?["douniu"]?.value else { return false }
+        let reason: String?
+        if let dict = rawDouniu as? [String: Any] {
+            reason = (dict["endReason"] as? AnyCodable)?.value as? String ?? dict["endReason"] as? String
+        } else if let dict = rawDouniu as? [String: AnyCodable] {
+            reason = dict["endReason"]?.value as? String
+        } else {
+            reason = nil
+        }
+        return reason == "early"
     }
 
     static func readBoolFlag(_ extraData: [String: AnyCodable]?, key: String) -> Bool {
@@ -1207,6 +1225,9 @@ enum ScoreboardRecordConfiguration {
             "winByTwo": AnyCodable(rules.finalSetWinByTwo ?? rules.winByTwo),
             "useRallyScoring": AnyCodable(rules.useRallyScoring)
         ]
+        if rules.usesFivePointService {
+            result["pingpongServeEvery5"] = AnyCodable(true)
+        }
         result["ruleProfileVersion"] = AnyCodable(1)
         let resolvedFormat = competitionFormat ?? {
             if gameType == .shuttlecock {
@@ -1344,6 +1365,9 @@ enum ScoreboardRecordConfiguration {
             }
         }
         setup.pointsPerSet = scoreboardInt(data["pointsPerSet"] ?? data["targetScore"])
+        if record.gameType == .pingpong, setup.pointsPerSet == 21 {
+            setup.pingPongServeEveryFive = scoreboardBool(data["pingpongServeEvery5"])
+        }
         setup.tieBreakPoints = scoreboardInt(data["tieBreakPoints"])
             ?? tennisState?.rules.tieBreakPoints
         setup.gamesPerSet = scoreboardInt(data["gamesPerSet"])

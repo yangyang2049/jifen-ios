@@ -146,7 +146,18 @@ struct AdaptiveSetupDialogLayout<Header: View, DialogContent: View, Actions: Vie
     }
 }
 
-/// 统一 Setup 弹窗标题栏尺寸与内容顶边距：保持 56pt 标题高度，放大 3D 图标并收紧顶部留白。
+/// 开赛表单按内容高度展示。超出标题和操作区之间的空间时只滚动表单。
+struct SetupDialogForm<Content: View>: View {
+    let maxHeight: CGFloat
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        AdaptiveSetupDialogScrollView(maxHeight: maxHeight, bottomClearance: 0) {
+            content().padding(.vertical, SetupDialogHeaderMetrics.contentVerticalPadding)
+        }
+    }
+}
+
 enum SetupDialogHeaderMetrics {
     /// 与 AdaptiveSetupDialogLayout 的默认标题高度保持一致，放大图标时不抬高整个弹窗。
     static let height: CGFloat = 56
@@ -156,8 +167,7 @@ enum SetupDialogHeaderMetrics {
     static let iconSize: CGFloat = Theme.lg
     static let iconArtworkSize: CGFloat = 30
     static let iconTitleSpacing: CGFloat = 7
-    /// 标题栏内部已有约 16pt 底部留白，内容区顶部收紧至 4pt，收掉多余空白并避免拉高弹窗。
-    static let contentTopPadding: CGFloat = Theme.xs
+    static let contentVerticalPadding: CGFloat = Theme.md
 }
 
 /// Setup 标题下的设置标签与选项。提示文字、校验信息和选手姓名有独立的层级。

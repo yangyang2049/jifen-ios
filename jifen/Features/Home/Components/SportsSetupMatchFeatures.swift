@@ -99,7 +99,10 @@ struct SportsSetupMatchFeaturesSection: View {
 
     var body: some View {
         if !features.isEmpty {
-            VStack(spacing: SetupTokens.controlInset) {
+            VStack(spacing: Theme.padding) {
+                if gameType == .pingpong && draft.selectedPointsPerSet == 21 {
+                    PingPongServiceChangeRow(isOn: $draft.pingPongServeEveryFive)
+                }
                 if features.count == 1 {
                     singleSwitch(features[0])
                 } else {
@@ -262,6 +265,57 @@ struct SportsSetupMatchFeaturesSection: View {
             if draft.voiceAnnouncement { draft.voiceAnnouncement = false }
             else { draft.voiceAnnouncement = ScoreVoiceAnnouncer.shared.prepareToEnable() }
         }
+    }
+}
+
+private struct PingPongServiceChangeRow: View {
+    @Binding var isOn: Bool
+    @State private var showingHelp = false
+
+    var body: some View {
+        let title = NSLocalizedString("ping_pong_serve_every_five", comment: "")
+        HStack(spacing: 0) {
+            Text(title).setupFieldLabel()
+            Button {
+                showingHelp.toggle()
+            } label: {
+                Image(systemName: "questionmark.circle")
+                    .font(SetupTokens.icon)
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(width: SetupTokens.badge, height: SetupTokens.badge)
+                    .contentShape(Rectangle().inset(by: -8))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(NSLocalizedString("rotation_help", comment: ""))
+            .accessibilityIdentifier("setup_ping_pong_service_change_help")
+            .popover(isPresented: $showingHelp, arrowEdge: .top) {
+                PingPongServiceChangeHint { showingHelp = false }
+            }
+            Spacer(minLength: Theme.xs)
+            Toggle(isOn: $isOn) {
+                Text(title).setupFieldLabel()
+            }
+            .labelsHidden()
+            .tint(Theme.primary)
+            .trailingSwitchClearance()
+            .accessibilityIdentifier("setup_feature_ping_pong_serve_every_five")
+        }
+    }
+}
+
+private struct PingPongServiceChangeHint: View {
+    let onTap: () -> Void
+
+    var body: some View {
+        Text(NSLocalizedString("ping_pong_serve_every_five_hint", comment: ""))
+            .font(SetupTokens.label)
+            .foregroundStyle(Theme.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(idealWidth: SetupTokens.helpBubbleIdealWidth, maxWidth: SetupTokens.helpBubbleMaxWidth, alignment: .leading)
+            .padding(Theme.padding)
+            .presentationCompactAdaptation(.popover)
+            .accessibilityIdentifier("setup_ping_pong_service_change_message")
+            .onTapGesture { onTap() }
     }
 }
 

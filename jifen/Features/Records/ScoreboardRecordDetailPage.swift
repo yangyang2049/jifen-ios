@@ -369,7 +369,13 @@ struct ScoreboardRecordDetailPage: View {
 
     /// 概览卡内容（与安卓 GameInfoCard 对齐），详情页与分享卡共用同一份视图。
     private func overviewContent(_ record: ScoreboardRecord, forShare: Bool = false) -> some View {
-        RecordOverviewContentView(record: record, forShare: forShare, showTimeDivider: !forShare)
+        let suppressDouniu = record.gameType == .douniu && DouniuSession.recordModel(from: record) != nil
+        return RecordOverviewContentView(
+            record: record,
+            forShare: forShare,
+            suppressParticipantScores: suppressDouniu,
+            showTimeDivider: !forShare
+        )
     }
 
     @ViewBuilder
@@ -1760,15 +1766,36 @@ private struct ScoreTrendChart: View {
             Canvas { context, size in
                 let points = tab.points
                 let maxScore = max(1, points.flatMap { [$0.left, $0.right] }.max() ?? 1)
-                draw(team: \.left, color: trendRed, maxScore: maxScore, context: &context, size: size)
-                draw(team: \.right, color: trendBlue, maxScore: maxScore, context: &context, size: size)
+                let xAxisHeight: CGFloat = 16
+                let plotHeight = max(1, size.height - xAxisHeight)
+                let plotSize = CGSize(width: size.width, height: plotHeight)
+                draw(team: \.left, color: trendRed, maxScore: maxScore, context: &context, size: plotSize)
+                draw(team: \.right, color: trendBlue, maxScore: maxScore, context: &context, size: plotSize)
+                let xPositions = ScoreboardTrendChartGeometry.xPositions(
+                    pointCount: points.count,
+                    width: size.width
+                )
+                let labelY = plotHeight + xAxisHeight / 2
+                for index in ScoreboardTrendChartGeometry.xAxisLabelIndices(pointCount: points.count)
+                where xPositions.indices.contains(index) {
+                    let label = Text("\(index)")
+                        .font(.system(size: 10).monospacedDigit())
+                        .foregroundStyle(Theme.textSecondary)
+                    context.draw(label, at: CGPoint(x: xPositions[index], y: labelY), anchor: .center)
+                }
             }
             HStack(spacing: 12) {
                 legendItem(lines: leftLines.isEmpty ? [leftName] : leftLines, color: trendRed)
                 legendItem(lines: rightLines.isEmpty ? [rightName] : rightLines, color: trendBlue)
             }
             .font(.caption)
-            .foregroundStyle(Theme.textPrimary)
+            .foregroundStyle(Theme.textSecondary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(
+                Theme.textPrimary.opacity(0.05),
+                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+            )
         }
     }
 
@@ -1801,7 +1828,11 @@ private struct ScoreTrendChart: View {
             let score = max(0, min(point[keyPath: team], maxScore))
             let plotted = CGPoint(
                 x: xPositions[index],
-                y: size.height - size.height * CGFloat(score) / CGFloat(maxScore)
+                y: ScoreboardTrendChartGeometry.yPosition(
+                    score: score,
+                    maxScore: maxScore,
+                    plotHeight: size.height
+                )
             )
             if let previous {
                 // 对齐安卓 drawSeries：逐段 drawLine + 圆头，保证直线段与斜线段粗细一致。
