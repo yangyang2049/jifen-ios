@@ -80,6 +80,10 @@ public enum MatchRecordProjector {
                 "useRallyScoring": String(state.rules.useRallyScoring),
                 "rallyScoring": String(state.rules.useRallyScoring)
             ]
+            if state.rules.usesFivePointService {
+                configuration["pingpongServeEvery5"] = "true"
+                configuration["autoChangeSides"] = String(state.rules.autoChangeSides)
+            }
             if let format = state.competitionFormat {
                 configuration["competitionFormat"] = format.rawValue
             }
@@ -206,8 +210,9 @@ public enum MatchRecordProjector {
                 team2Name: resolvedName(participantNames, 1, fallback: "八球选手 2"),
                 team1FinalScore: state.leftPoints,
                 team2FinalScore: state.rightPoints,
-                team1SetScore: isStandalone ? state.leftPoints : nil,
-                team2SetScore: isStandalone ? state.rightPoints : nil,
+                // 抢局制黑八手机 v5 不写局分，避免比分修正弹窗把比分预填为局分。
+                team1SetScore: nil,
+                team2SetScore: nil,
                 winnerIdentity: resolvedWinner(
                     fallbackLeft: state.leftPoints, fallbackRight: state.rightPoints
                 ),
@@ -251,20 +256,31 @@ public enum MatchRecordProjector {
                 team2Name: names[1],
                 team1FinalScore: points[0],
                 team2FinalScore: points[1],
-                team1SetScore: isStandalone ? points[0] : nil,
-                team2SetScore: isStandalone ? points[1] : nil,
+                team1SetScore: nil,
+                team2SetScore: nil,
                 winnerIdentity: winner,
                 participants: (0..<count).map { index in
                     RecordParticipantScore(name: names[index], score: points[index])
                 },
-                projectConfiguration: [
-                    "scoreCoreGameType": gameType.rawValue,
-                    "playerCount": String(count)
-                ]
+                projectConfiguration: nineBallConfiguration(
+                    config: state.config, ruleVersion: state.ruleVersion,
+                    playerCount: count, breakerPlayer: state.breakerPlayer, gameType: gameType
+                )
             )
         case .snooker(let state):
             let fallbackLeft = state.leftFrames != state.rightFrames ? state.leftFrames : state.leftScore
             let fallbackRight = state.leftFrames != state.rightFrames ? state.rightFrames : state.rightScore
+            var configuration: [String: String] = [
+                "scoreCoreGameType": gameType.rawValue,
+                "maxFrames": String(state.maxFrames),
+                // 与手机 ScoreboardRecordConfiguration.snooker 同口径，「再来一场」读取 maxSets / servingSide。
+                "maxSets": String(state.maxFrames),
+                "servingSide": state.firstBreaker.rawValue,
+                "isSingles": String(state.doubles == nil)
+            ]
+            if state.initialReds != 15 {
+                configuration["snookerInitialReds"] = String(state.initialReds)
+            }
             return SnapshotProjection(
                 team1Name: resolvedName(participantNames, 0, fallback: "斯诺克选手 1"),
                 team2Name: resolvedName(participantNames, 1, fallback: "斯诺克选手 2"),
@@ -276,10 +292,7 @@ public enum MatchRecordProjector {
                     fallbackLeft: fallbackLeft, fallbackRight: fallbackRight
                 ),
                 participants: nil,
-                projectConfiguration: [
-                    "scoreCoreGameType": gameType.rawValue,
-                    "maxFrames": String(state.maxFrames)
-                ]
+                projectConfiguration: configuration
             )
         case .football(let state):
             return SnapshotProjection(
@@ -327,6 +340,52 @@ public enum MatchRecordProjector {
         guard names.indices.contains(index) else { return fallback }
         let trimmed = names[index].trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? fallback : trimmed
+    }
+
+    /// 与手机 `NineBallChaseState.nineBallRecordConfiguration` 同键名的字符串字典，
+    /// 供 LinkCore 投影器在手表本地/联动九球记录中落全量规则配置（含 ruleVersion）。
+    public static func nineBallConfiguration(
+        config: NineBallChaseConfig,
+        ruleVersion: Int,
+        playerCount: Int,
+        breakerPlayer: Int,
+        gameType: ScoreCore.GameType = .nineBall
+    ) -> [String: String] {
+        var result: [String: String] = [
+            "scoreCoreGameType": gameType.rawValue,
+            "playerCount": String(playerCount),
+            "isSingles": String(playerCount == 2),
+            "nineBallBigGold": String(config.bigGold),
+            "nineBallSmallGold": String(config.smallGold),
+            "nineBallGoldenNine": String(config.goldenNine),
+            "nineBallNormalWin": String(config.normalWin),
+            "nineBallBallInHand": String(config.ballInHand),
+            "nineBallFoul": String(config.foul),
+            "nineBallRuleVersion": String(ruleVersion),
+            "nineBallBreakerPlayer": String(breakerPlayer),
+            "nineBallSmallGoldAllPay": String(config.smallGoldAllPay),
+            "nineBallGoldRetainsBreak": String(config.goldRetainsBreak),
+            "nineBallFolkBreakRule": config.effectiveFolkBreakRule.rawValue,
+            "nineBallRuleFamily": config.ruleFamily.rawValue,
+            "nineBallPointScheme": config.pointScheme.rawValue,
+            "nineBallHandoffEnabled": String(config.handoffEnabled),
+            "nineBallThirdFoul": String(config.thirdFoul),
+            "nineBallBreakRule": config.breakRule.rawValue,
+            "nineBallTotalRacks": String(config.totalRacks)
+        ]
+        if let handoffDouble = config.handoffDoubleEnabled {
+            result["nineBallHandoffDoubleEnabled"] = String(handoffDouble)
+        }
+        if let shotCount = config.shotBallCount {
+            result["nineBallShotBallCount"] = String(shotCount)
+        }
+        if let penaltyJSON = config.penaltyRules?.jsonString {
+            result["nineBallPenaltyRules"] = penaltyJSON
+        }
+        if let folkJSON = config.folkRules?.jsonString {
+            result["nineBallFolkRules"] = folkJSON
+        }
+        return result
     }
 
     /// 原子构建 CanonicalMatchRecord（完赛载荷/回传记录的唯一入口）。

@@ -119,6 +119,8 @@ enum SetupTokens {
     static let maxList: CGFloat = 260
     static let detailWidth: CGFloat = 268
     static let popoverWidth: CGFloat = 280
+    static let helpBubbleIdealWidth: CGFloat = 250
+    static let helpBubbleMaxWidth: CGFloat = 270
     static let rulesWidth: CGFloat = 284
     static let scrollLimit: CGFloat = 300
     static let extendedList: CGFloat = 420

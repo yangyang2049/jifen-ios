@@ -23,6 +23,22 @@ nonisolated enum AppTestRuntime {
     }()
     static let authService = authService(for: mode, processNamespace: processNamespace)
     static var isolatesDefaultPrivateSync: Bool { mode != .application }
+    // Stable across launches of a fixture, never shared with group sign-in.
+    // Isolate identity and cloud metadata together with the record bodies.
+    private static let recordFixtureScope: String? = {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard mode == .uiTests else { return nil }
+        if arguments.contains("-UITestFreshMatchHistory") { return "MatchHistory-" + processNamespace }
+        guard arguments.contains(where: {
+            ["-UITestRecordFixtures", "-UITestClearRecordFixtures", "-UITestRecordDetail",
+             "-UITestRecordCatalog"].contains($0)
+        }) else { return nil }
+        // The linking flow consumes the candidate name. Give each run its
+        // own ledger so an earlier link cannot remove the next candidate.
+        if arguments.contains("-UITestLinkRecordName") { return "NameLink-" + processNamespace }
+        return arguments.contains("-UITestFakeSession") ? "SignedInRecords" : "GuestRecords"
+    }()
+
     static let storageRootURL: URL? = {
         switch mode {
         case .application: return nil
@@ -30,15 +46,17 @@ nonisolated enum AppTestRuntime {
             return FileManager.default.temporaryDirectory
                 .appendingPathComponent("jifen-hosted-tests-" + processNamespace, isDirectory: true)
         case .uiTests:
-            return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("UITestFixtures-v1", isDirectory: true)
+            return recordFixtureScope.map { root.appendingPathComponent($0, isDirectory: true) } ?? root
         }
     }()
     static let defaultsSuiteName: String? = {
         switch mode {
         case .application: return nil
         case .hostedUnitTests: return "com.douhua.jifen.tests.unit." + processNamespace
-        case .uiTests: return "com.douhua.jifen.tests.ui"
+        case .uiTests:
+            return "com.douhua.jifen.tests.ui" + (recordFixtureScope.map { "." + $0 } ?? "")
         }
     }()
     static var persistenceDefaults: UserDefaults {

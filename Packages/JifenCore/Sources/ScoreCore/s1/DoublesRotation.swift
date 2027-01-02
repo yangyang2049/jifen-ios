@@ -316,7 +316,8 @@ public func advancePingPongDoublesRotation(
     nextTeam0Score: Int,
     nextTeam1Score: Int,
     pointsToWin: Int,
-    isDecidingSet: Bool
+    isDecidingSet: Bool,
+    everyFive: Bool = false
 ) -> PingPongDoublesRotationResult {
     var next = current
     let switchPoint = max(1, max(1, pointsToWin) / 2)
@@ -334,7 +335,7 @@ public func advancePingPongDoublesRotation(
     let nextTotal = nextTeam0Score + nextTeam1Score
     let serviceChanges = nextTeam0Score >= deucePoint && nextTeam1Score >= deucePoint
         ? true
-        : nextTotal.isMultiple(of: pingPongServeInterval(pointsToWin))
+        : nextTotal.isMultiple(of: pingPongServeInterval(pointsToWin, everyFive: everyFive))
     if serviceChanges {
         let previousServer = next.serverSlotIndex
         next.serverSlotIndex = next.receiverSlotIndex

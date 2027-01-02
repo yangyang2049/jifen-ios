@@ -65,7 +65,7 @@ struct M2ProjectorTests {
         #expect(projection.winnerIdentity == .team(.team1))
     }
 
-    @Test func standaloneNineBallKeepsLocalSetScoresAndPositionalWinner() {
+    @Test func standaloneNineBallOmitsSetScoresAndKeepsPositionalWinner() {
         let state = NineBallChaseState(
             playerCount: 3, playerPoints: [1, 2, 5], playerCounts: [[0], [0], [0]],
             config: NineBallChaseConfig(), finished: true
@@ -74,8 +74,9 @@ struct M2ProjectorTests {
             snapshot: .nineBall(state), gameType: .nineBall, winnerSide: nil,
             participantNames: ["Left", "Same", "Same"], source: .watchLocal
         )
-        #expect(projection.team1SetScore == 1)
-        #expect(projection.team2SetScore == 2)
+        // 九球为累计分项目，v5 无局分层；不写局分避免手机比分修正弹窗把比分预填为局分。
+        #expect(projection.team1SetScore == nil)
+        #expect(projection.team2SetScore == nil)
         #expect(projection.participants?.map(\.score) == [1, 2, 5])
         #expect(projection.winnerIdentity == .participant(index: 2))
     }
@@ -192,6 +193,56 @@ struct M2V5FidelityTests {
         #expect(nineProjection.team1SetScore == nil, "九球 v5 无局分")
         #expect(nineProjection.participants?.count == 3)
         #expect(nineProjection.participants?.allSatisfy { !$0.name.isEmpty } == true)
+
+        // 本地手表单机（.watchLocal）同样不写局分，否则手机比分修正弹窗会把比分预填成局分。
+        let localEight = MatchRecordProjector.project(
+            snapshot: .eightBall(eight), gameType: .eightBall, winnerSide: .left, participantNames: [],
+            source: .watchLocal
+        )
+        #expect(localEight.team1SetScore == nil && localEight.team2SetScore == nil)
+        let localNine = MatchRecordProjector.project(
+            snapshot: .nineBall(nine), gameType: .nineBall, winnerSide: nil, participantNames: ["甲", "乙", "丙"],
+            source: .watchLocal
+        )
+        #expect(localNine.team1SetScore == nil && localNine.team2SetScore == nil)
+    }
+
+    @Test func nineBallAndSnookerStandaloneProjectionCarryPhoneSetupKeys() throws {
+        let config = NineBallChaseConfig(
+            bigGold: 20, smallGold: 9, goldenNine: 5, normalWin: 6, ballInHand: 2, foul: 3,
+            smallGoldAllPay: true, ruleFamily: .folk, handoffEnabled: true, handoffDoubleEnabled: true,
+            totalRacks: 15, shotBallCount: nil
+        )
+        var nine = NineBallChaseState.initial(
+            config: config, playerCount: 3, playerNames: ["甲", "乙", "丙"], ruleVersion: 3
+        )
+        nine.playerPoints = [12, 4, -16]
+        let nineRecord = MatchRecordProjector.canonicalRecord(
+            id: "w_local_nine", kind: .sport(.nineBall), source: .watchLocal,
+            snapshot: .nineBall(nine), gameType: .nineBall, winnerSide: nil,
+            startEpochMilliseconds: 1_000, endEpochMilliseconds: 5_000, durationSeconds: 4,
+            participantNames: ["甲", "乙", "丙"], detailedActions: [], totalScoreChanges: 3
+        )
+        #expect(nineRecord.projectConfiguration["nineBallRuleVersion"] == "3")
+        #expect(nineRecord.projectConfiguration["nineBallBigGold"] == "20")
+        #expect(nineRecord.projectConfiguration["nineBallNormalWin"] == "6")
+        #expect(nineRecord.projectConfiguration["nineBallRuleFamily"] == "folk")
+        #expect(nineRecord.projectConfiguration["nineBallHandoffDoubleEnabled"] == "true")
+        #expect(nineRecord.projectConfiguration["nineBallSmallGoldAllPay"] == "true")
+        #expect(nineRecord.projectConfiguration["playerCount"] == "3")
+        #expect(nineRecord.team1SetScore == nil && nineRecord.team2SetScore == nil)
+
+        let snooker = SnookerState.initial(striker: .right, maxFrames: 7, initialReds: 15)
+        let snookerRecord = MatchRecordProjector.canonicalRecord(
+            id: "w_local_snooker", kind: .sport(.snooker), source: .watchLocal,
+            snapshot: .snooker(snooker), gameType: .snooker, winnerSide: nil,
+            startEpochMilliseconds: 1_000, endEpochMilliseconds: 5_000, durationSeconds: 4,
+            participantNames: ["甲", "乙"], detailedActions: [], totalScoreChanges: 0
+        )
+        #expect(snookerRecord.projectConfiguration["maxSets"] == "7")
+        #expect(snookerRecord.projectConfiguration["maxFrames"] == "7")
+        #expect(snookerRecord.projectConfiguration["servingSide"] == MatchSide.right.rawValue)
+        #expect(snookerRecord.projectConfiguration["isSingles"] == "true")
     }
 
     @Test func trainingProjectionBackfillsActionsAndTotals() {

@@ -178,4 +178,71 @@ struct EditScoreGuardTests {
         #expect(viaEdit.doubles?.serverSlotIndex == viaPoint.doubles?.serverSlotIndex)
         #expect(viaEdit.doubles?.receiverSlotIndex == viaPoint.doubles?.receiverSlotIndex)
     }
+
+    @Test
+    func pingPongMultiPointDecrementMatchesRepeatedSingleDecrements() {
+        let reducer = RallyMatchReducer()
+        for everyFive in [false, true] {
+            var rules = RallyRuleSet.pingPong(maxSets: 5)
+            rules.pointsToWinSet = 21
+            rules.pingPongServeEveryFive = everyFive
+            rules.decidingSetSideSwitchPoint = RallyRuleSet.decidingSetSideSwitchPoint(for: .pingpong, pointsPerSet: 21)
+
+            var state = RallyMatchEngine.initial(
+                leftName: "Red",
+                rightName: "Blue",
+                rules: rules,
+                openingServer: .left,
+                doubles: .pingPong(playerNames: ["Red A", "Blue A", "Red B", "Blue B"])
+            )
+            // Build up to 20-20 deuce across multiple service-turn boundaries
+            var timestamp: Int64 = 1
+            for _ in 0..<20 {
+                state = reducer.reduce(state: state, intent: .pointWon(.left), at: timestamp).state
+                timestamp += 1
+                state = reducer.reduce(state: state, intent: .pointWon(.right), at: timestamp).state
+                timestamp += 1
+            }
+            // Add one more point on left (21-20, deuce alternating serves)
+            state = reducer.reduce(state: state, intent: .pointWon(.left), at: timestamp).state
+            timestamp += 1
+
+            for steps in [2, 5, 7] {
+                var stepped = state
+                for _ in 0..<steps {
+                    let single = reducer.reduce(state: stepped, intent: .adjustPoints(side: .left, delta: -1), at: timestamp)
+                    #expect(single.accepted)
+                    stepped = single.state
+                    timestamp += 1
+                }
+                let batch = reducer.reduce(state: state, intent: .adjustPoints(side: .left, delta: -steps), at: timestamp)
+                #expect(batch.accepted)
+                #expect(batch.state.leftPoints == stepped.leftPoints)
+                #expect(batch.state.rightPoints == stepped.rightPoints)
+                #expect(batch.state.servingSide == stepped.servingSide)
+                #expect(batch.state.sidesSwapped == stepped.sidesSwapped)
+                #expect(batch.state.doubles?.serverSlotIndex == stepped.doubles?.serverSlotIndex)
+                #expect(batch.state.doubles?.receiverSlotIndex == stepped.doubles?.receiverSlotIndex)
+                #expect(batch.events == [.pointsAdjusted(
+                    side: .left,
+                    delta: -steps,
+                    leftPoints: stepped.leftPoints,
+                    rightPoints: stepped.rightPoints
+                )])
+            }
+        }
+    }
+
+    @Test
+    func rallyMultiPointDecrementRejectsOverflowWithoutMutation() {
+        let reducer = RallyMatchReducer()
+        var state = RallyMatchEngine.initial(leftName: "A", rightName: "B", rules: .pingPong())
+        state = reducer.reduce(state: state, intent: .pointWon(.left), at: 1).state
+        state = reducer.reduce(state: state, intent: .pointWon(.left), at: 2).state
+
+        let overflow = reducer.reduce(state: state, intent: .adjustPoints(side: .left, delta: -3), at: 3)
+        #expect(!overflow.accepted)
+        #expect(overflow.state == state)
+        #expect(overflow.events.isEmpty)
+    }
 }

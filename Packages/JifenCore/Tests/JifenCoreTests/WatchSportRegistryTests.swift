@@ -7,6 +7,13 @@ struct WatchSportRegistryTests {
     private let doublesNames = ["A1", "B1", "A2", "B2"]
     private let twoParticipants = ["A", "B"]
 
+    @Test func mahjongHasNoWatchEntryOrPhoneWatchLink() {
+        // 麻将仅本机/多人本端玩法，明确不支持手表入口与两端联动。
+        #expect(WatchSportRegistry.descriptor(for: .mahjong) == nil)
+        #expect(!WatchSportRegistry.supportsPhoneWatchLink(.mahjong))
+        #expect(!WatchSportRegistry.allLinkedGameTypes.contains(.mahjong))
+    }
+
     @Test func exposesExactlyTheSupportedLinkedSports() throws {
         let expected: Set<GameType> = [
             .pingpong, .pingpongDoubles, .badminton, .badmintonDoubles,

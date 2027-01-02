@@ -74,7 +74,7 @@ enum SportsVoiceSupport {
             ?? (side == .left ? effectivePayload.leftTeamName : effectivePayload.rightTeamName)
         guard !name.isEmpty else { return line }
         if payload.phase == .opening {
-            let rule = pingpongServeRule(pointsPerSet: effectivePayload.pointsPerSet, localization: language.localization)
+            let rule = pingpongServeRule(pointsPerSet: effectivePayload.pointsPerSet, everyFive: effectivePayload.pingPongServeEveryFive == true, localization: language.localization)
             if ["zh-Hans", "zh-Hant"].contains(language.localization) {
                 let base = VoiceAnnouncementMessage.phrase("%1$@发球，0比0", [.verbatim(name)]).render(
                     locale: Locale(identifier: language.speechLocale),
@@ -93,11 +93,11 @@ enum SportsVoiceSupport {
         )
     }
 
-    /// 乒乓球开局换发说明：21 分制每 5 分换发，其余每 2 分换发。
+    /// 乒乓球开局换发说明：21 分制可选每 5 分换发，其余每 2 分换发。
     /// 仅对简中/繁中/英文播报，其他语言保持原有开场白，避免新增未翻译的模板键。
-    private static func pingpongServeRule(pointsPerSet: Int?, localization: String) -> String? {
+    private static func pingpongServeRule(pointsPerSet: Int?, everyFive: Bool, localization: String) -> String? {
         guard let pointsPerSet, pointsPerSet > 0 else { return nil }
-        let interval = pointsPerSet == 21 ? 5 : 2
+        let interval = pingPongServeInterval(pointsPerSet, everyFive: everyFive)
         switch localization {
         case "zh-Hans": return "每\(interval)分换发"
         case "zh-Hant": return "每\(interval)分換發"

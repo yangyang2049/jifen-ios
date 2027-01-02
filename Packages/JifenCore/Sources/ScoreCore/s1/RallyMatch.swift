@@ -49,7 +49,17 @@ public enum MatchCompletionMode: String, Codable, CaseIterable, Hashable, Sendab
     }
 }
 
-func pingPongServeInterval(_ target: Int) -> Int { target == 21 ? 5 : 2 }
+public func pingPongServeInterval(_ target: Int, everyFive: Bool = false) -> Int { target == 21 && everyFive ? 5 : 2 }
+
+/// Number of completed service turns since the opening serve, including deuce.
+public func pingPongServiceTurns(left: Int, right: Int, target: Int, everyFive: Bool = false) -> Int {
+    let deuce = max(0, target - 1)
+    let interval = pingPongServeInterval(target, everyFive: everyFive)
+    let total = left + right
+    return left >= deuce && right >= deuce
+        ? 2 * deuce / interval + (total - 2 * deuce)
+        : total / interval
+}
 
 public enum RallyServingModel: String, Codable, Sendable {
     case scorerServes
@@ -143,6 +153,7 @@ public struct RallyRuleSet: Codable, Equatable, Sendable {
         case finalSetWinByTwo
         case finalSetPointsToWin
         case decidingSetSideSwitchPoint
+        case pingPongServeEveryFive
         case sideSwitchEveryTotalPoints
         case finalSetSideSwitchEveryTotalPoints
         case autoChangeSides
@@ -163,6 +174,7 @@ public struct RallyRuleSet: Codable, Equatable, Sendable {
         finalSetWinByTwo = try container.decodeIfPresent(Bool.self, forKey: .finalSetWinByTwo)
         finalSetPointsToWin = try container.decodeIfPresent(Int.self, forKey: .finalSetPointsToWin)
         decidingSetSideSwitchPoint = try container.decodeIfPresent(Int.self, forKey: .decidingSetSideSwitchPoint)
+        pingPongServeEveryFive = try container.decodeIfPresent(Bool.self, forKey: .pingPongServeEveryFive)
         sideSwitchEveryTotalPoints = try container.decodeIfPresent(Int.self, forKey: .sideSwitchEveryTotalPoints)
         finalSetSideSwitchEveryTotalPoints = try container.decodeIfPresent(Int.self, forKey: .finalSetSideSwitchEveryTotalPoints)
         autoChangeSides = try container.decode(Bool.self, forKey: .autoChangeSides)
@@ -176,6 +188,12 @@ public struct RallyRuleSet: Codable, Equatable, Sendable {
                 && servingModel == .scorerServes
                 ? .pickleball
                 : .generic)
+    }
+
+    public var pingPongServeEveryFive: Bool?
+
+    public var usesFivePointService: Bool {
+        servingModel == .pingPongTwoServes && pointsToWinSet == 21 && pingPongServeEveryFive == true
     }
 
     public func target(for setNumber: Int) -> Int {
@@ -1107,13 +1125,9 @@ public struct RallyMatchReducer: DomainReducer {
         case .concedingSideServes:
             return scorer.opposite
         case .pingPongTwoServes:
-            let total = state.leftPoints + state.rightPoints
-            let target = state.rules.target(for: state.currentSet)
-            let deuce = max(0, target - 1)
-            let interval = pingPongServeInterval(target)
-            let turns = state.leftPoints >= deuce && state.rightPoints >= deuce
-                ? 2 * deuce / interval + (total - 2 * deuce)
-                : total / interval
+            let turns = pingPongServiceTurns(left: state.leftPoints, right: state.rightPoints,
+                                             target: state.rules.target(for: state.currentSet),
+                                             everyFive: state.rules.usesFivePointService)
             return turns.isMultiple(of: 2) ? state.firstServerInSet : state.firstServerInSet.opposite
         }
     }
@@ -1146,7 +1160,8 @@ public struct RallyMatchReducer: DomainReducer {
         let interval = isFinalSet
             ? previous.rules.finalSetSideSwitchEveryTotalPoints ?? previous.rules.sideSwitchEveryTotalPoints
             : previous.rules.sideSwitchEveryTotalPoints
-        if let interval, interval > 0 {
+        let allowsInterval = previous.rules.servingModel != .pingPongTwoServes
+        if allowsInterval, let interval, interval > 0 {
             let previousTotal = previous.leftPoints + previous.rightPoints
             let nextTotal = next.leftPoints + next.rightPoints
             if previousTotal / interval < nextTotal / interval {
@@ -1173,7 +1188,8 @@ public struct RallyMatchReducer: DomainReducer {
                 nextTeam0Score: next.leftPoints,
                 nextTeam1Score: next.rightPoints,
                 pointsToWin: previous.rules.target(for: previous.currentSet),
-                isDecidingSet: previous.currentSet == previous.rules.maxSets
+                isDecidingSet: previous.currentSet == previous.rules.maxSets,
+                everyFive: previous.rules.usesFivePointService
             )
             doubles.rotation = .pingPong(result.state)
         case .badminton(let rotation):
@@ -1315,25 +1331,37 @@ public struct RallyMatchReducer: DomainReducer {
             )])
         }
 
-        guard delta == -1 else {
-            return .rejected(state: state, reason: "Only single-point decrements are supported")
-        }
-        let availableReplay = state.currentSetReplay ?? legacyPingPongReplay(from: state)
-        guard var replay = availableReplay,
-              let removalIndex = replay.actions.lastIndex(where: {
-                  if case .pointWon(let scorer) = $0 { return scorer == side }
-                  return false
-              }) else {
+        let steps = -delta
+        let currentPoints = side == .left ? state.leftPoints : state.rightPoints
+        guard steps > 0, currentPoints >= steps else {
             return .rejected(state: state, reason: "Rotation correction required")
         }
-        replay.actions.remove(at: removalIndex)
+        let availableReplay = state.currentSetReplay ?? legacyPingPongReplay(from: state)
+        guard var replay = availableReplay else {
+            return .rejected(state: state, reason: "Rotation correction required")
+        }
+        let scoredCount = replay.actions.reduce(into: 0) { count, action in
+            if case .pointWon(let scorer) = action, scorer == side { count += 1 }
+        }
+        guard scoredCount >= steps else {
+            return .rejected(state: state, reason: "Rotation correction required")
+        }
+        for _ in 0..<steps {
+            guard let removalIndex = replay.actions.lastIndex(where: {
+                if case .pointWon(let scorer) = $0 { return scorer == side }
+                return false
+            }) else {
+                return .rejected(state: state, reason: "Rotation correction required")
+            }
+            replay.actions.remove(at: removalIndex)
+        }
         let corrected = replayCurrentSet(state: state, replay: replay)
         guard corrected.accepted else { return corrected }
         return .init(
             state: corrected.state,
             events: [.pointsAdjusted(
                 side: side,
-                delta: -1,
+                delta: delta,
                 leftPoints: corrected.state.leftPoints,
                 rightPoints: corrected.state.rightPoints
             )]

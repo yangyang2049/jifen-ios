@@ -133,24 +133,30 @@ enum CoScoringRoomRecord {
             extraData: extras, projectConfiguration: configuration)
     }
 
-    private static func detailedAction(_ row: CoScoreJSON) -> DetailedScoreAction? {
+    static func detailedAction(_ row: CoScoreJSON) -> DetailedScoreAction? {
         guard let raw = row["actionType"]?.stringValue else { return nil }
         let type: DetailedScoreActionType = switch raw {
         case "GAME_START": .matchStarted
         case "GAME_END": .matchFinished
         case "SET_END": .setFinished
         case "ROUND_END": .roundFinished
-        case "SCORE_ADD", "SCORE_SUBTRACT", "SCORE_CHANGE": .scoreChanged
+        case "SCORE_ADD", "SCORE_SUBTRACT", "SCORE_CHANGE", "EDIT_SCORE": .scoreChanged
         case "SIDE_CHANGE", "SWAP_SIDES": .sideChanged
         default: .stateChanged
         }
         let scores = (1...4).compactMap { row["team\($0)Score"]?.intValue }
         let sets = (1...4).compactMap { row["team\($0)SetScore"]?.intValue }
+        let rawDelta = row["scoreChange"]?.intValue
+        let normalizedScoreChange: Int? = if raw == "SCORE_SUBTRACT", let rawDelta, rawDelta > 0 {
+            -rawDelta
+        } else {
+            rawDelta
+        }
         func team(_ value: CoScoreJSON?) -> RecordTeam? {
             value?.stringValue.flatMap { RecordTeam(rawValue: $0.lowercased()) }
         }
         return .init(type: type, epochMilliseconds: row["timestamp"]?.intValue.map(Int64.init), team: team(row["team"]),
-            scores: scores, setScores: sets, scoreChange: row["scoreChange"]?.intValue,
+            scores: scores, setScores: sets, scoreChange: normalizedScoreChange,
             winner: team(row["winner"]), loser: team(row["loser"]), landlord: team(row["landlord"]),
             winners: row["winners"]?.arrayValue?.compactMap { team($0) },
             losers: row["losers"]?.arrayValue?.compactMap { team($0) },

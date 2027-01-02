@@ -1,3 +1,4 @@
+import ScoreCore
 import SwiftUI
 
 /// Fixed scoreboard colors are shared by the phone, projection and record views.
@@ -26,11 +27,19 @@ extension Theme {
     }
 
     enum NineBall {
-        static let thirdPlayer = Color(hex: "3DA447")
-        static let fourthPlayer = Color(hex: "9B6B43")
+        static let thirdPlayer = Color(hex: ScoreboardPanelColor.nineBallThird.hex)
+        static let fourthPlayer = Color(hex: ScoreboardPanelColor.nineBallFourth.hex)
         static let navigationInset = Theme.sm
+        static let portraitBarHeight: CGFloat = 72
+        static let portraitBarPadding: CGFloat = 12
+        static let fourPortraitProgressReserve: CGFloat = 28
+        /// 四人竖屏底栏总高：48 按钮 + 12 上间距 + max(12, 底部安全区)，对齐鸿蒙 fourPortraitBar（inset=34 时为 94）。
+        static func fourPortraitBarHeight(bottomSafeInset: CGFloat) -> CGFloat {
+            ScoreboardConstants.buttonSize + portraitBarPadding + max(portraitBarPadding, bottomSafeInset)
+        }
         static let statsClearance = navigationInset + ScoreboardConstants.buttonSize + Theme.xs
         static let rackTitleInset: CGFloat = 56
+        static let rackHeight: CGFloat = 32
         static let statsSideInset: CGFloat = 74
         static let rackBackground = Theme.black.opacity(0.63)
         static let active = Color(hex: "133B29")

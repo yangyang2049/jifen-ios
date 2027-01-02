@@ -335,6 +335,7 @@ nonisolated enum CoScoreS1WireCodec {
             if let value = rules.decidingSetSideSwitchPoint {
                 object["decidingSetSideSwitchPoint"] = .number(Double(value))
             }
+            if rules.usesFivePointService { object["pingpongServeEvery5"] = .bool(true) }
             if let value = rules.sideSwitchEveryTotalPoints {
                 object["totalPointsSideSwitchInterval"] = .number(Double(value))
             }
@@ -698,6 +699,7 @@ nonisolated enum CoScoreS1WireCodec {
         rules.finalSetPointsToWin = spec["finalSetPointsToWin"]?.intValue ?? rules.finalSetPointsToWin
         rules.decidingSetSideSwitchPoint = spec["decidingSetSideSwitchPoint"]?.intValue
             ?? rules.decidingSetSideSwitchPoint
+        rules.pingPongServeEveryFive = spec["pingpongServeEvery5"]?.boolValue
         rules.sideSwitchEveryTotalPoints = spec["totalPointsSideSwitchInterval"]?.intValue
             ?? rules.sideSwitchEveryTotalPoints
         rules.finalSetSideSwitchEveryTotalPoints = spec["finalSetTotalPointsSideSwitchInterval"]?.intValue
@@ -1209,7 +1211,7 @@ nonisolated enum CoScoreS1WireCodec {
             if gameType == .shuttlecock, setup.competitionFormat == .team { return setup.playerNames }
             return nil
         }()
-        let state = RallyMatchEngine.initial(
+        let initial = RallyMatchEngine.initial(
             leftName: names.left,
             rightName: names.right,
             rules: rules,
@@ -1218,6 +1220,7 @@ nonisolated enum CoScoreS1WireCodec {
             competitionFormat: setup.competitionFormat,
             competitionPlayerNames: competitionPlayers
         )
+        let state = setup.doublesOpeningCourt.map { $0.applying(to: initial) } ?? initial
         let settings = CoScoreS1Settings(
             doublesNames: doublesNames(from: players),
             badmintonMode: gameType == .badmintonDoubles ? "doubles" : nil,

@@ -199,7 +199,6 @@ enum WatchCanonicalRecordAdapter {
                 ["name": $0.name, "finalScore": $0.score] as [String: Any]
             })
         }
-
         var actions = isLinked ? ["watch_link_finish"] : record.detailedActions.compactMap { $0.summary ?? $0.operationCode }
         if actions.isEmpty { actions = ["watch_auto_sync"] }
         var details = recordActions(
@@ -243,6 +242,15 @@ enum WatchCanonicalRecordAdapter {
                 configuration[ScoreboardRecordConfiguration.Key.isSingles] = AnyCodable(!gameType.isDoublesScoreboard)
             }
             stateSnapshot = nil
+        }
+
+        if appType == .nineBall {
+            if case .nineBall(let nineState)? = linkedSnapshot {
+                extra.merge(concreteConfiguration(nineState.nineBallRecordExtras)) { _, latest in latest }
+            } else {
+                if let version = configuration["nineBallRuleVersion"] { extra["chaseRuleVersion"] = version }
+                if let family = configuration["nineBallRuleFamily"] { extra["chaseRuleFamily"] = family }
+            }
         }
 
         let winner = appType == .nineBall
@@ -340,8 +348,10 @@ enum WatchCanonicalRecordAdapter {
                 uniquingKeysWith: { _, latest in latest }
             )
         case .nineBall(let state):
+            configuration.merge(concreteConfiguration(state.nineBallRecordConfiguration)) { _, latest in latest }
             configuration["playerCount"] = AnyCodable(state.playerCount)
         case .snooker(let state):
+            configuration.merge(concreteConfiguration(ScoreboardRecordConfiguration.snooker(state: state))) { _, latest in latest }
             configuration["maxFrames"] = AnyCodable(state.maxFrames)
         case .football(let state):
             configuration["footballHalfLengthSeconds"] = AnyCodable(state.timer.halfLengthSeconds)
@@ -385,6 +395,24 @@ enum WatchCanonicalRecordAdapter {
             break
         }
         return configuration
+    }
+
+    /// 从 `[String: Any]`（含 `as Any` 包裹的 Optional）提取具体标量/数组，
+    /// 跳过 nil / NSNull，避免 Optional 盒子或空值污染 JSON 与比分/规则读取。
+    private static func concreteConfiguration(_ raw: [String: Any]) -> [String: AnyCodable] {
+        var result: [String: AnyCodable] = [:]
+        for (key, value) in raw {
+            if let value = value as? Int {
+                result[key] = AnyCodable(value)
+            } else if let value = value as? Bool {
+                result[key] = AnyCodable(value)
+            } else if let value = value as? String {
+                result[key] = AnyCodable(value)
+            } else if let value = value as? [Int] {
+                result[key] = AnyCodable(value.map { AnyCodable($0) })
+            }
+        }
+        return result
     }
 
 }
