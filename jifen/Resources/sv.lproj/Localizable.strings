@@ -228,6 +228,8 @@
 
 /* Settings Labels */
 "auto_change_sides" = "Automatiskt byte av sidor";
+"ping_pong_serve_every_five" = "Serven växlar efter 5 poäng";
+"ping_pong_serve_every_five_hint" = "Av – serven växlar efter 2 poäng. På – efter 5 poäng. Från 20–20 växlar serven efter varje poäng.";
 "start_game" = "Starta";
 
 /* Table Tennis Settings */
@@ -2660,6 +2662,11 @@
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";
 "nine_ball_handoff" = "Handoff";
+"nine_grid_big_gold" = "Stort guld";
+"nine_grid_small_gold" = "Litet guld";
+"nine_grid_golden" = "Gyllene nio";
+"nine_grid_normal" = "Vanlig vinst";
+"nine_grid_ball_in_hand" = "Bollen i handen";
 "nine_ball_foul_transfer_opponent_format" = "Self −%1$d  Opponent +%1$d";
 "nine_ball_foul_transfer_next_format" = "Self −%1$d  Next player +%1$d";
 "nine_ball_payer" = "Paying player";
@@ -3434,7 +3441,7 @@
 /* Scoreboard walkthroughs */
 "hint_score" = "Tryck på poängsidan för att lägga till en poäng";
 "hint_score_badminton" = "Tryck på vänster eller höger poängyta för att lägga till 1 åt det hållet; den gröna triangeln markerar servaren";
-"hint_score_pingpong" = "Tryck på vänster/höger poängyta för att lägga till · Serve (2)";
+"hint_score_pingpong" = "Tryck på vänster/höger poängyta för att lägga till · Serve (%@)";
 "hint_goal" = "Tryck på vänster/höger poängyta för att lägga till 1 mål";
 "hint_score_goal" = "Tryck på vänster/höger poängyta för att lägga till 1 mål";
 "hint_score_billiards" = "Tryck på vänster/höger poängyta för att lägga till · Använd redigera eller menyn för att korrigera, ta skärmdump eller avsluta";
@@ -3447,11 +3454,11 @@
 "hint_double" = "Dubbeltryck för att minska";
 "hint_double_rack" = "Dubbeltryck på samma sida för att dra av ett rack";
 "hint_guard" = "Skydd mot feltryck";
-"hint_deuce" = "10–10 · Serve";
-"hint_deuce_body" = "10–10 · Serve · 1 + 1";
+"hint_deuce" = "%@ · Serve";
+"hint_deuce_body" = "%@ · Serve · 1 + 1";
 "hint_match_point" = "Matchboll";
 "hint_badminton_win" = "Badmintonreglerna avgör set, matchboll och matchslut automatiskt, utan manuell poänghantering";
-"hint_pingpong_win" = "Set, matchboll och matchavgörande följer bordtennisreglerna · 10–10, 11–10, 12–10";
+"hint_pingpong_win" = "Set, matchboll och matchavgörande följer bordtennisreglerna · %@";
 "hint_football_clock" = "Stopptid";
 "hint_football_clock_body" = "Tryck på klockan för att pausa eller återuppta tidtagningen · Öppna skadetid från menyn längst ned till höger, välj en tid och ångra eller bekräfta sedan";
 "hint_race" = "Kapp till 3";
@@ -3621,7 +3628,7 @@
 
 "hint_doubles_serve" = "Serveordning";
 
-"hint_doubles_serve_body" = "Serven växlar varannan poäng.\nDen tidigare mottagaren servar nästa gång.";
+"hint_doubles_serve_body" = "Serven växlar efter %@ poäng.\nDen tidigare mottagaren servar nästa gång.";
 
 "hint_badminton_flash" = "Gult blinkar och visar serve";
 
@@ -4932,3 +4939,7 @@
 "record_pool_places" = "Placeringar";
 "record_pool_technique" = "Stötstatistik";
 "record_pool_opponent_breaks" = "Motståndaren spränger";
+"record_tied_players" = "%1$d spelare på lika poäng";
+"record_decided_winner" = "Vinnare via tiebreak";
+"rabbit_tied_first" = "Delad 1:a plats";
+"mahjong_total_fan_hint" = "Räkna med handbonusar i totala antalet fan.";

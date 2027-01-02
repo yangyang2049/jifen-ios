@@ -228,6 +228,8 @@
 
 /* Settings Labels */
 "auto_change_sides" = "Đổi bên tự động";
+"ping_pong_serve_every_five" = "Quyền giao bóng đổi sau mỗi 5 điểm";
+"ping_pong_serve_every_five_hint" = "Khi tắt, đổi giao bóng sau mỗi 2 điểm. Khi bật, đổi sau mỗi 5 điểm. Từ 20–20, đổi sau mỗi điểm.";
 "start_game" = "Bắt đầu";
 
 /* Table Tennis Settings */
@@ -2660,6 +2662,11 @@
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";
 "nine_ball_handoff" = "Handoff";
+"nine_grid_big_gold" = "Vàng lớn";
+"nine_grid_small_gold" = "Vàng Nhỏ";
+"nine_grid_golden" = "Chín Vàng";
+"nine_grid_normal" = "Thắng thường";
+"nine_grid_ball_in_hand" = "Bóng trong tay";
 "nine_ball_foul_transfer_opponent_format" = "Self −%1$d  Opponent +%1$d";
 "nine_ball_foul_transfer_next_format" = "Self −%1$d  Next player +%1$d";
 "nine_ball_payer" = "Paying player";
@@ -3434,7 +3441,7 @@
 /* Scoreboard walkthroughs */
 "hint_score" = "Chạm vào phần điểm của một bên để cộng điểm";
 "hint_score_badminton" = "Chạm vào khu vực điểm bên trái hoặc bên phải để cộng 1 cho bên đó; tam giác màu xanh lá đánh dấu bên giao bóng";
-"hint_score_pingpong" = "Nhấn vào vùng điểm trái/phải để thêm · Giao bóng (2)";
+"hint_score_pingpong" = "Nhấn vào vùng điểm trái/phải để thêm · Giao bóng (%@)";
 "hint_goal" = "Nhấn vào khu vực ghi điểm trái/phải để thêm 1 bàn thắng";
 "hint_score_goal" = "Nhấn vào khu vực ghi điểm trái/phải để thêm 1 bàn thắng";
 "hint_score_billiards" = "Nhấn vào vùng điểm trái/phải để thêm · Sử dụng chỉnh sửa hoặc menu để sửa, chụp màn hình hoặc hoàn tất";
@@ -3447,11 +3454,11 @@
 "hint_double" = "Nhấn đúp để trừ điểm";
 "hint_double_rack" = "Nhấn đúp cùng bên để trừ 1 ván";
 "hint_guard" = "Chống chạm nhầm";
-"hint_deuce" = "10–10 · Giao bóng";
-"hint_deuce_body" = "10–10 · Giao bóng · 1 + 1";
+"hint_deuce" = "%@ · Giao bóng";
+"hint_deuce_body" = "%@ · Giao bóng · 1 + 1";
 "hint_match_point" = "Điểm kết thúc set";
 "hint_badminton_win" = "Luật cầu lông tự động quyết định các hiệp, điểm kết thúc set và kết quả trận đấu — không cần tính điểm thủ công";
-"hint_pingpong_win" = "Set, điểm thi đấu và kết thúc tuân theo luật bóng bàn · 10–10, 11–10, 12–10";
+"hint_pingpong_win" = "Set, điểm thi đấu và kết thúc tuân theo luật bóng bàn · %@";
 "hint_football_clock" = "Bù giờ";
 "hint_football_clock_body" = "Nhấn vào đồng hồ để tạm dừng hoặc tiếp tục tính thời gian · Mở Bù giờ từ menu dưới cùng bên phải, chọn thời lượng, sau đó hoàn tác hoặc xác nhận";
 "hint_race" = "Đua đến 3";
@@ -3621,7 +3628,7 @@
 
 "hint_doubles_serve" = "Thứ tự giao bóng";
 
-"hint_doubles_serve_body" = "Quyền giao bóng đổi sau mỗi hai điểm.\nBên nhận bóng trước đó sẽ giao bóng tiếp theo.";
+"hint_doubles_serve_body" = "Quyền giao bóng đổi sau mỗi %@ điểm.\nBên nhận bóng trước đó sẽ giao bóng tiếp theo.";
 
 "hint_badminton_flash" = "Màu vàng nhấp nháy báo hiệu bên giao bóng";
 
@@ -4932,3 +4939,7 @@
 "record_pool_places" = "Thứ hạng";
 "record_pool_technique" = "Thống kê cú đánh";
 "record_pool_opponent_breaks" = "Đối thủ phá bi";
+"record_tied_players" = "%1$d người chơi đồng hạng";
+"record_decided_winner" = "Thắng nhờ phân định hòa";
+"rabbit_tied_first" = "Đồng hạng nhất";
+"mahjong_total_fan_hint" = "Tính cả điểm thưởng bộ bài vào tổng số phiên.";

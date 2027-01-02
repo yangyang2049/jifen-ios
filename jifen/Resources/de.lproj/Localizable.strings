@@ -228,6 +228,8 @@
 
 /* Settings Labels */
 "auto_change_sides" = "Automatischer Seitenwechsel";
+"ping_pong_serve_every_five" = "Der Aufschlag wechselt alle 5 Punkte";
+"ping_pong_serve_every_five_hint" = "Aus – Aufschlagwechsel alle 2 Punkte. Ein – alle 5 Punkte. Ab 20–20 wechselt der Aufschlag nach jedem Punkt.";
 "start_game" = "Starten";
 
 /* Table Tennis Settings */
@@ -2660,6 +2662,11 @@
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";
 "nine_ball_handoff" = "Handoff";
+"nine_grid_big_gold" = "Großes Gold";
+"nine_grid_small_gold" = "Kleines Gold";
+"nine_grid_golden" = "Goldene Neun";
+"nine_grid_normal" = "Normaler Sieg";
+"nine_grid_ball_in_hand" = "Ball in der Hand";
 "nine_ball_foul_transfer_opponent_format" = "Self −%1$d  Opponent +%1$d";
 "nine_ball_foul_transfer_next_format" = "Self −%1$d  Next player +%1$d";
 "nine_ball_payer" = "Paying player";
@@ -3434,7 +3441,7 @@
 /* Scoreboard walkthroughs */
 "hint_score" = "Tippen, um zu punkten";
 "hint_score_badminton" = "Links/rechts tippen bringt der Seite 1 Punkt; das grüne Dreieck markiert den Aufschläger";
-"hint_score_pingpong" = "Zum Hinzufügen in den linken oder rechten Punktebereich tippen · Aufschlag (2)";
+"hint_score_pingpong" = "Zum Hinzufügen in den linken oder rechten Punktebereich tippen · Aufschlag (%@)";
 "hint_goal" = "Zum Hinzufügen eines Tors in den linken oder rechten Punktebereich tippen";
 "hint_score_goal" = "Zum Hinzufügen eines Tors in den linken oder rechten Punktebereich tippen";
 "hint_score_billiards" = "Zum Hinzufügen in den linken oder rechten Punktebereich tippen · Zum Korrigieren, Erstellen eines Screenshots oder Beenden „Bearbeiten“ oder das Menü verwenden";
@@ -3447,11 +3454,11 @@
 "hint_double" = "Doppeltippen zum Verringern";
 "hint_double_rack" = "Tippen Sie zweimal auf dieselbe Seite, um 1 Rack abzuziehen";
 "hint_guard" = "Tipschutz";
-"hint_deuce" = "10–10 · Aufschlag";
-"hint_deuce_body" = "10–10 · Aufschlag · 1 + 1";
+"hint_deuce" = "%@ · Aufschlag";
+"hint_deuce_body" = "%@ · Aufschlag · 1 + 1";
 "hint_match_point" = "Matchball";
 "hint_badminton_win" = "Badminton-Regeln entscheiden Sätze, Matchball und Ende automatisch — kein manuelles Buchführen";
-"hint_pingpong_win" = "Sätze, Satzball und Spielende folgen den Tischtennisregeln · 10–10, 11–10, 12–10";
+"hint_pingpong_win" = "Sätze, Satzball und Spielende folgen den Tischtennisregeln · %@";
 "hint_football_clock" = "Nachspielzeit";
 "hint_football_clock_body" = "Zum Pausieren oder Fortsetzen der Zeitmessung auf die Uhr tippen · Unten rechts im Menü „Nachspielzeit“ öffnen, Dauer wählen und anschließend rückgängig machen oder bestätigen";
 "hint_race" = "Rennen bis 3";
@@ -3621,7 +3628,7 @@
 
 "hint_doubles_serve" = "Aufschlagreihenfolge";
 
-"hint_doubles_serve_body" = "Der Aufschlag wechselt alle zwei Punkte.\nDer vorherige Rückschläger schlägt als Nächstes auf.";
+"hint_doubles_serve_body" = "Der Aufschlag wechselt alle %@ Punkte.\nDer vorherige Rückschläger schlägt als Nächstes auf.";
 
 "hint_badminton_flash" = "Gold-Blinken und Aufschlag";
 
@@ -4932,3 +4939,7 @@
 "record_pool_places" = "Platzierungen";
 "record_pool_technique" = "Stoßstatistik";
 "record_pool_opponent_breaks" = "Gegner stößt an";
+"record_tied_players" = "%1$d Spieler punktgleich";
+"record_decided_winner" = "Sieger durch Tiebreak";
+"rabbit_tied_first" = "Geteilter 1. Platz";
+"mahjong_total_fan_hint" = "Hand-Boni in die Gesamt-Fan einbeziehen.";

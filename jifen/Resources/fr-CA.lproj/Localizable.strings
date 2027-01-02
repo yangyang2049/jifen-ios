@@ -228,6 +228,8 @@
 
 /* Settings Labels */
 "auto_change_sides" = "Changement automatique de côté";
+"ping_pong_serve_every_five" = "Le service change tous les 5 points";
+"ping_pong_serve_every_five_hint" = "Le service change tous les 2 points si l’option est désactivée et tous les 5 points si elle est activée. À partir de 20–20, il change à chaque point.";
 "start_game" = "Démarrer";
 
 /* Table Tennis Settings */
@@ -2660,6 +2662,11 @@
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";
 "nine_ball_handoff" = "Handoff";
+"nine_grid_big_gold" = "Gros or";
+"nine_grid_small_gold" = "Petit or";
+"nine_grid_golden" = "Neuf d’or";
+"nine_grid_normal" = "Victoire normale";
+"nine_grid_ball_in_hand" = "Balle en main";
 "nine_ball_foul_transfer_opponent_format" = "Self −%1$d  Opponent +%1$d";
 "nine_ball_foul_transfer_next_format" = "Self −%1$d  Next player +%1$d";
 "nine_ball_payer" = "Paying player";
@@ -3434,7 +3441,7 @@
 /* Scoreboard walkthroughs */
 "hint_score" = "Touchez le score pour ajouter";
 "hint_score_badminton" = "Touchez le score gauche ou droit pour ajouter 1 point ; le triangle vert indique le serveur";
-"hint_score_pingpong" = "Touchez la zone de score de gauche ou de droite pour ajouter · Service (2)";
+"hint_score_pingpong" = "Touchez la zone de score de gauche ou de droite pour ajouter · Service (%@)";
 "hint_goal" = "Touchez la zone de score de gauche ou de droite pour ajouter 1 but";
 "hint_score_goal" = "Touchez la zone de score de gauche ou de droite pour ajouter 1 but";
 "hint_score_billiards" = "Appuyez sur la zone de score gauche/droite pour ajouter · Utilisez la modification ou le menu pour corriger, capturer ou terminer";
@@ -3447,11 +3454,11 @@
 "hint_double" = "Double toucher pour retirer";
 "hint_double_rack" = "Appuyez deux fois sur le même côté pour soustraire 1 rack";
 "hint_guard" = "Protection contre les touches erronées";
-"hint_deuce" = "10–10 · Service";
-"hint_deuce_body" = "10–10 · Service · 1 + 1";
+"hint_deuce" = "%@ · Service";
+"hint_deuce_body" = "%@ · Service · 1 + 1";
 "hint_match_point" = "Balle de match";
 "hint_badminton_win" = "Les règles du badminton gèrent automatiquement manches, balle de match et fin de partie";
-"hint_pingpong_win" = "Les sets, les balles de jeu et la fin du match suivent les règles du tennis de table · 10–10, 11–10, 12–10";
+"hint_pingpong_win" = "Les sets, les balles de jeu et la fin du match suivent les règles du tennis de table · %@";
 "hint_football_clock" = "Temps additionnel";
 "hint_football_clock_body" = "Touchez le chronomètre pour le mettre en pause ou le reprendre · Ouvrez Temps additionnel dans le menu en bas à droite, choisissez une durée, puis annulez ou confirmez";
 "hint_race" = "Course à 3";
@@ -3621,7 +3628,7 @@
 
 "hint_doubles_serve" = "Ordre de service";
 
-"hint_doubles_serve_body" = "Le service change tous les deux points.\nLe receveur précédent sert ensuite.";
+"hint_doubles_serve_body" = "Le service change tous les %@ points.\nLe receveur précédent sert ensuite.";
 
 "hint_badminton_flash" = "Clignotements dorés et service";
 
@@ -4932,3 +4939,7 @@
 "record_pool_places" = "Classements";
 "record_pool_technique" = "Stats de coups";
 "record_pool_opponent_breaks" = "Casse de l’adversaire";
+"record_tied_players" = "%1$d joueurs à égalité";
+"record_decided_winner" = "Gagnant au bris d'égalité";
+"rabbit_tied_first" = "1re place ex æquo";
+"mahjong_total_fan_hint" = "Incluez les bonus de main dans le total des fans.";

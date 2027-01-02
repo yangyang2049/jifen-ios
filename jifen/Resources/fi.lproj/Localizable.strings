@@ -228,6 +228,8 @@
 
 /* Settings Labels */
 "auto_change_sides" = "Vaihda puolia automaattisesti";
+"ping_pong_serve_every_five" = "Syöttö vaihtuu 5 pisteen välein";
+"ping_pong_serve_every_five_hint" = "Syöttö vaihtuu normaalisti 2 pisteen välein ja toiminnon ollessa käytössä 5 pisteen välein. Tilanteesta 20–20 alkaen syöttö vaihtuu joka pisteellä.";
 "start_game" = "Aloita";
 
 /* Table Tennis Settings */
@@ -2660,6 +2662,11 @@
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";
 "nine_ball_handoff" = "Handoff";
+"nine_grid_big_gold" = "Iso kulta";
+"nine_grid_small_gold" = "Pieni kulta";
+"nine_grid_golden" = "Kultainen yhdeksän";
+"nine_grid_normal" = "Tavallinen voitto";
+"nine_grid_ball_in_hand" = "Pallo kädessä";
 "nine_ball_foul_transfer_opponent_format" = "Self −%1$d  Opponent +%1$d";
 "nine_ball_foul_transfer_next_format" = "Self −%1$d  Next player +%1$d";
 "nine_ball_payer" = "Paying player";
@@ -3434,7 +3441,7 @@
 /* Scoreboard walkthroughs */
 "hint_score" = "Lisää piste koskettamalla pistealuetta";
 "hint_score_badminton" = "Lisää 1 piste koskettamalla vasenta tai oikeaa pistealuetta; vihreä kolmio merkitsee syöttäjää";
-"hint_score_pingpong" = "Lisää napauttamalla vasenta/oikeaa tulosaluetta · Syöttö (2)";
+"hint_score_pingpong" = "Lisää napauttamalla vasenta/oikeaa tulosaluetta · Syöttö (%@)";
 "hint_goal" = "Napauta vasenta/oikeaa tulosaluetta lisätäksesi 1 maalin";
 "hint_score_goal" = "Napauta vasenta/oikeaa tulosaluetta lisätäksesi 1 maalin";
 "hint_score_billiards" = "Lisää napauttamalla vasenta/oikeaa tulosaluetta · Korjaa, ota kuvakaappaus tai viimeistele muokkaa tai valikkoa";
@@ -3447,11 +3454,11 @@
 "hint_double" = "Vähennä kaksoisnapauttamalla";
 "hint_double_rack" = "Kaksoisnapauta samaa puolta vähentääksesi 1 freimin";
 "hint_guard" = "Kosketussuoja";
-"hint_deuce" = "10–10 · Syöttö";
-"hint_deuce_body" = "10–10 · Syöttö · 1 + 1";
+"hint_deuce" = "%@ · Syöttö";
+"hint_deuce_body" = "%@ · Syöttö · 1 + 1";
 "hint_match_point" = "Eräpallo";
 "hint_badminton_win" = "Sulkapallon säännöt ratkaisevat erät, eräpallon ja ottelun lopun automaattisesti, ilman manuaalista laskentaa";
-"hint_pingpong_win" = "Erät, eräpallot ja ottelun päättyminen noudattavat pöytätennissääntöjä · 10–10, 11–10, 12–10";
+"hint_pingpong_win" = "Erät, eräpallot ja ottelun päättyminen noudattavat pöytätennissääntöjä · %@";
 "hint_football_clock" = "Lisäaika";
 "hint_football_clock_body" = "Napauta kelloa keskeyttääksesi tai jatkaaksesi ajoitusta · Avaa Lisäaika oikeasta alakulmasta, valitse kesto ja kumoa tai vahvista";
 "hint_race" = "Voittoja 3";
@@ -3621,7 +3628,7 @@
 
 "hint_doubles_serve" = "Syöttöjärjestys";
 
-"hint_doubles_serve_body" = "Syöttö vaihtuu kahden pisteen välein.\nEdellinen vastaanottaja syöttää seuraavaksi.";
+"hint_doubles_serve_body" = "Syöttö vaihtuu %@ pisteen välein.\nEdellinen vastaanottaja syöttää seuraavaksi.";
 
 "hint_badminton_flash" = "Kultaiset välähdykset ja syöttö";
 
@@ -4932,3 +4939,7 @@
 "record_pool_places" = "Sijoitukset";
 "record_pool_technique" = "Lyöntitilastot";
 "record_pool_opponent_breaks" = "Vastustajan aloitus";
+"record_tied_players" = "%1$d pelaajaa tasapisteissä";
+"record_decided_winner" = "Voittaja ratkaisulla";
+"rabbit_tied_first" = "Jaettu 1. sija";
+"mahjong_total_fan_hint" = "Sisällytä käsien bonukset kokonais-fan-määrään.";

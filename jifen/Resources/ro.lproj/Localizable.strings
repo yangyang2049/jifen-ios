@@ -228,6 +228,8 @@
 
 /* Settings Labels */
 "auto_change_sides" = "Schimbarea automată a terenurilor";
+"ping_pong_serve_every_five" = "Serviciul se schimbă la fiecare 5 puncte";
+"ping_pong_serve_every_five_hint" = "Cu opțiunea dezactivată, serviciul se schimbă la 2 puncte, iar cu ea activată, la 5 puncte. De la 20–20 se schimbă la fiecare punct.";
 "start_game" = "Începe";
 
 /* Table Tennis Settings */
@@ -2660,6 +2662,11 @@
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";
 "nine_ball_handoff" = "Handoff";
+"nine_grid_big_gold" = "Aur mare";
+"nine_grid_small_gold" = "Aur Mic";
+"nine_grid_golden" = "Nouă de Aur";
+"nine_grid_normal" = "Victorie normală";
+"nine_grid_ball_in_hand" = "Bilă în mână";
 "nine_ball_foul_transfer_opponent_format" = "Self −%1$d  Opponent +%1$d";
 "nine_ball_foul_transfer_next_format" = "Self −%1$d  Next player +%1$d";
 "nine_ball_payer" = "Paying player";
@@ -3434,7 +3441,7 @@
 /* Scoreboard walkthroughs */
 "hint_score" = "Atinge partea de scor pentru a adăuga un punct";
 "hint_score_badminton" = "Atinge zona de scor din stânga sau din dreapta pentru a adăuga 1 punct acelei părți; triunghiul verde marchează pe cel care servește";
-"hint_score_pingpong" = "Atinge zona de scor stânga/dreapta pentru a adăuga un punct · Serviciu (2)";
+"hint_score_pingpong" = "Atinge zona de scor stânga/dreapta pentru a adăuga un punct · Serviciu (%@)";
 "hint_goal" = "Atinge zona de scor stânga/dreapta pentru a adăuga 1 gol";
 "hint_score_goal" = "Atinge zona de scor stânga/dreapta pentru a adăuga 1 gol";
 "hint_score_billiards" = "Atingeți zona de scor stânga/dreapta pentru a adăuga · Utilizați editarea sau meniul pentru a corecta, a face captură de ecran sau a finaliza";
@@ -3447,11 +3454,11 @@
 "hint_double" = "Atinge de două ori pentru a scădea";
 "hint_double_rack" = "Atinge de două ori aceeași parte pentru a scădea 1 joc";
 "hint_guard" = "Protecție la atingeri greșite";
-"hint_deuce" = "10–10 · Serviciu";
-"hint_deuce_body" = "10–10 · Serviciu · 1 + 1";
+"hint_deuce" = "%@ · Serviciu";
+"hint_deuce_body" = "%@ · Serviciu · 1 + 1";
 "hint_match_point" = "Minge de set";
 "hint_badminton_win" = "Regulile de badminton decid automat seturile, mingea de set și finalul meciului, fără numărare manuală";
-"hint_pingpong_win" = "Seturile, mingea de set și finalul urmează regulile de tenis de masă · 10–10, 11–10, 12–10";
+"hint_pingpong_win" = "Seturile, mingea de set și finalul urmează regulile de tenis de masă · %@";
 "hint_football_clock" = "Timp suplimentar";
 "hint_football_clock_body" = "Atingeți ceasul pentru a întrerupe sau a relua cronometrarea · Deschide Timp suplimentar în meniul din dreapta jos, alege durata și anulează sau confirmă";
 "hint_race" = "Cursă la 3";
@@ -3621,7 +3628,7 @@
 
 "hint_doubles_serve" = "Ordinea serviciului";
 
-"hint_doubles_serve_body" = "Serviciul se schimbă la fiecare două puncte.\nApoi servește cel care a primit înainte.";
+"hint_doubles_serve_body" = "Serviciul se schimbă la fiecare %@ puncte.\nApoi servește cel care a primit înainte.";
 
 "hint_badminton_flash" = "Sclipire aurie și serviciu";
 
@@ -4932,3 +4939,7 @@
 "record_pool_places" = "Clasări";
 "record_pool_technique" = "Statistici lovituri";
 "record_pool_opponent_breaks" = "Spargerea adversarului";
+"record_tied_players" = "%1$d jucători la egalitate";
+"record_decided_winner" = "Câștigător la departajare";
+"rabbit_tied_first" = "La egalitate pe locul 1";
+"mahjong_total_fan_hint" = "Include bonusurile mâinii în totalul de fan.";

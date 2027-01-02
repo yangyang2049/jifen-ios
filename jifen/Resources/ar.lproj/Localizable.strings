@@ -228,6 +228,8 @@
 
 /* Settings Labels */
 "auto_change_sides" = "تبديل الجانبين تلقائيًا";
+"ping_pong_serve_every_five" = "يتغيّر الإرسال كل 5 نقاط";
+"ping_pong_serve_every_five_hint" = "عند الإيقاف يتغيّر الإرسال كل نقطتين، وعند التشغيل كل 5 نقاط. بعد التعادل 20–20 يتغيّر بعد كل نقطة.";
 "start_game" = "ابدأ";
 
 /* Table Tennis Settings */
@@ -2660,6 +2662,11 @@
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";
 "nine_ball_handoff" = "Handoff";
+"nine_grid_big_gold" = "الذهب الكبير";
+"nine_grid_small_gold" = "ذهب صغير";
+"nine_grid_golden" = "التسعة الذهبية";
+"nine_grid_normal" = "فوز عادي";
+"nine_grid_ball_in_hand" = "كرة في اليد";
 "nine_ball_foul_transfer_opponent_format" = "Self −%1$d  Opponent +%1$d";
 "nine_ball_foul_transfer_next_format" = "Self −%1$d  Next player +%1$d";
 "nine_ball_payer" = "Paying player";
@@ -3434,7 +3441,7 @@
 /* Scoreboard walkthroughs */
 "hint_score" = "اضغط على منطقة النقاط للإضافة";
 "hint_score_badminton" = "اضغط على منطقة النقاط يمينًا أو يسارًا لإضافة نقطة؛ المثلث الأخضر يحدد المرسل";
-"hint_score_pingpong" = "اضغط على منطقة النتيجة اليسرى / اليمنى للإضافة · الإرسال (2)";
+"hint_score_pingpong" = "اضغط على منطقة النتيجة اليسرى / اليمنى للإضافة · الإرسال (%@)";
 "hint_goal" = "اضغط على منطقة النتيجة اليسرى أو اليمنى لإضافة هدف";
 "hint_score_goal" = "اضغط على منطقة النتيجة اليسرى أو اليمنى لإضافة هدف";
 "hint_score_billiards" = "اضغط على منطقة النتيجة اليسرى / اليمنى للإضافة · استخدم التعديل أو القائمة للتصحيح أو لقطة الشاشة أو الإنهاء";
@@ -3447,11 +3454,11 @@
 "hint_double" = "نقر مزدوج للطرح";
 "hint_double_rack" = "انقر مرتين على الجانب نفسه لطرح شوط واحد";
 "hint_guard" = "حماية من اللمسات الخاطئة";
-"hint_deuce" = "10–10 · الإرسال";
-"hint_deuce_body" = "10–10 · الإرسال · 1 + 1";
+"hint_deuce" = "%@ · الإرسال";
+"hint_deuce_body" = "%@ · الإرسال · 1 + 1";
 "hint_match_point" = "نقطة المباراة";
 "hint_badminton_win" = "قواعد كرة الريشة تُدير الأشواط ونقطة المباراة والنهاية تلقائيًا دون تسجيل يدوي";
-"hint_pingpong_win" = "المجموعات ونقطة اللعب والنهاية تتبع قواعد تنس الطاولة · 10–10, 11–10, 12–10";
+"hint_pingpong_win" = "المجموعات ونقطة اللعب والنهاية تتبع قواعد تنس الطاولة · %@";
 "hint_football_clock" = "الوقت بدل الضائع";
 "hint_football_clock_body" = "اضغط على الساعة لإيقاف التوقيت مؤقتًا أو استئنافه · افتح الوقت بدل الضائع من القائمة السفلية اليمنى، واختر المدة، ثم ألغِ أو أكّد";
 "hint_race" = "السباق إلى 3";
@@ -3621,7 +3628,7 @@
 
 "hint_doubles_serve" = "ترتيب الإرسال";
 
-"hint_doubles_serve_body" = "يتغيّر الإرسال كل نقطتين.\nيرسل المستقبل السابق بعد ذلك.";
+"hint_doubles_serve_body" = "يتغيّر الإرسال كل %@ نقاط.\nيرسل المستقبل السابق بعد ذلك.";
 
 "hint_badminton_flash" = "الوميض الذهبي والإرسال";
 
@@ -4932,3 +4939,7 @@
 "record_pool_places" = "المراكز";
 "record_pool_technique" = "إحصاءات الضربات";
 "record_pool_opponent_breaks" = "المنافس يبدأ الكسر";
+"record_tied_players" = "تعادل %1$d لاعبين";
+"record_decided_winner" = "الفائز بكسر التعادل";
+"rabbit_tied_first" = "تعادل على المركز الأول";
+"mahjong_total_fan_hint" = "أضف مكافآت اليد إلى إجمالي الفان.";

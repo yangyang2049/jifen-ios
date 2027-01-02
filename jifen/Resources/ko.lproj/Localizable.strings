@@ -228,6 +228,8 @@
 
 /* Settings Labels */
 "auto_change_sides" = "자동 진영 교대";
+"ping_pong_serve_every_five" = "5 점마다 서브가 바뀝니다";
+"ping_pong_serve_every_five_hint" = "끄면 2점마다, 켜면 5점마다 서브가 바뀝니다. 20–20부터는 매 점마다 바뀝니다.";
 "start_game" = "시작";
 
 /* Table Tennis Settings */
@@ -2660,6 +2662,11 @@
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";
 "nine_ball_handoff" = "Handoff";
+"nine_grid_big_gold" = "빅 골드";
+"nine_grid_small_gold" = "스몰 골드";
+"nine_grid_golden" = "골든 나인";
+"nine_grid_normal" = "일반 승리";
+"nine_grid_ball_in_hand" = "볼 인 핸드";
 "nine_ball_foul_transfer_opponent_format" = "Self −%1$d  Opponent +%1$d";
 "nine_ball_foul_transfer_next_format" = "Self −%1$d  Next player +%1$d";
 "nine_ball_payer" = "Paying player";
@@ -3434,7 +3441,7 @@
 /* Scoreboard walkthroughs */
 "hint_score" = "점수 영역을 탭하여 추가";
 "hint_score_badminton" = "좌우 점수 영역을 탭하면 해당 쪽이 1점 추가. 초록 삼각형이 서브 쪽";
-"hint_score_pingpong" = "왼쪽/오른쪽 점수 영역을 탭하여 득점 · 서브 (2)";
+"hint_score_pingpong" = "왼쪽/오른쪽 점수 영역을 탭하여 득점 · 서브 (%@)";
 "hint_goal" = "왼쪽/오른쪽 점수 영역을 탭하여 1골 추가";
 "hint_score_goal" = "왼쪽/오른쪽 점수 영역을 탭하여 1골 추가";
 "hint_score_billiards" = "왼쪽/오른쪽 점수 영역을 탭하여 득점 · 편집 또는 메뉴에서 점수 수정, 스크린샷 저장 또는 경기 종료";
@@ -3447,11 +3454,11 @@
 "hint_double" = "더블 탭으로 감소";
 "hint_double_rack" = "같은 쪽을 두 번 탭하여 1프레임 차감";
 "hint_guard" = "오탭 방지";
-"hint_deuce" = "10–10 · 서브";
-"hint_deuce_body" = "10–10 · 서브 · 1 + 1";
+"hint_deuce" = "%@ · 서브";
+"hint_deuce_body" = "%@ · 서브 · 1 + 1";
 "hint_match_point" = "매치 포인트";
 "hint_badminton_win" = "배드민턴 규칙으로 세트 점수·매치 포인트·경기 종료 자동 처리, 수동 세트 조정 불필요";
-"hint_pingpong_win" = "탁구 규칙에 따라 게임 점수, 게임 포인트 및 경기 종료를 자동 처리 · 10–10, 11–10, 12–10";
+"hint_pingpong_win" = "탁구 규칙에 따라 게임 점수, 게임 포인트 및 경기 종료를 자동 처리 · %@";
 "hint_football_clock" = "추가 시간";
 "hint_football_clock_body" = "경기 시간을 탭하여 타이머 일시 정지 또는 재개 · 오른쪽 아래 메뉴에서 ‘추가 시간’을 열고 시간을 선택한 후 취소하거나 확정";
 "hint_race" = "선취 3";
@@ -3621,7 +3628,7 @@
 
 "hint_doubles_serve" = "서브 순서";
 
-"hint_doubles_serve_body" = "두 점마다 서브가 바뀝니다.\n이전 리시버가 다음에 서브합니다.";
+"hint_doubles_serve_body" = "%@ 점마다 서브가 바뀝니다.\n이전 리시버가 다음에 서브합니다.";
 
 "hint_badminton_flash" = "금색 점멸과 서브";
 
@@ -4932,3 +4939,7 @@
 "record_pool_places" = "순위 통계";
 "record_pool_technique" = "샷 통계";
 "record_pool_opponent_breaks" = "상대 브레이크";
+"record_tied_players" = "%1$d명 공동";
+"record_decided_winner" = "동점 지정 승자";
+"rabbit_tied_first" = "공동 1위";
+"mahjong_total_fan_hint" = "역 보너스를 포함한 총 판수를 입력하세요.";

@@ -228,6 +228,8 @@
 
 /* Settings Labels */
 "auto_change_sides" = "Automatska promjena strana";
+"ping_pong_serve_every_five" = "Promjena servisa svakih 5 poena";
+"ping_pong_serve_every_five_hint" = "Kad je opcija isključena, servis se mijenja nakon 2 poena, a kad je uključena, nakon 5. Od 20–20 mijenja se nakon svakog poena.";
 "start_game" = "Početak";
 
 /* Table Tennis Settings */
@@ -2660,6 +2662,11 @@
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";
 "nine_ball_handoff" = "Handoff";
+"nine_grid_big_gold" = "Veliko zlato";
+"nine_grid_small_gold" = "Malo zlato";
+"nine_grid_golden" = "Zlatna devetka";
+"nine_grid_normal" = "Obična pobjeda";
+"nine_grid_ball_in_hand" = "Lopta u ruci";
 "nine_ball_foul_transfer_opponent_format" = "Self −%1$d  Opponent +%1$d";
 "nine_ball_foul_transfer_next_format" = "Self −%1$d  Next player +%1$d";
 "nine_ball_payer" = "Paying player";
@@ -3434,7 +3441,7 @@
 /* Scoreboard walkthroughs */
 "hint_score" = "Dodirnite stranu rezultata da dodate bod";
 "hint_score_badminton" = "Dodirnite lijevu ili desnu stranu rezultata za +1 za tog igrača; zeleni trokut označava onoga koji servira";
-"hint_score_pingpong" = "Dodirnite lijevo/desno područje rezultata za dodavanje boda · Servis (2)";
+"hint_score_pingpong" = "Dodirnite lijevo/desno područje rezultata za dodavanje boda · Servis (%@)";
 "hint_goal" = "Dodirnite lijevo/desno područje rezultata za dodavanje 1 gola";
 "hint_score_goal" = "Dodirnite lijevo/desno područje rezultata za dodavanje 1 gola";
 "hint_score_billiards" = "Dodirnite lijevo/desno područje rezultata za dodavanje · Koristite uređivanje ili izbornik za ispravljanje, snimku zaslona ili dovršetak";
@@ -3447,11 +3454,11 @@
 "hint_double" = "Dvaput dodirnite za oduzimanje";
 "hint_double_rack" = "Dvaput dodirnite istu stranu za oduzimanje 1 partije";
 "hint_guard" = "Zaštita od krivog dodira";
-"hint_deuce" = "10–10 · Servis";
-"hint_deuce_body" = "10–10 · Servis · 1 + 1";
+"hint_deuce" = "%@ · Servis";
+"hint_deuce_body" = "%@ · Servis · 1 + 1";
 "hint_match_point" = "Set-lopta";
 "hint_badminton_win" = "Pravila badmintona automatski određuju setove, set-lopte i kraj utakmice — bez ručnog brojanja";
-"hint_pingpong_win" = "Setovi, set-lopte i završetak slijede pravila stolnog tenisa · 10–10, 11–10, 12–10";
+"hint_pingpong_win" = "Setovi, set-lopte i završetak slijede pravila stolnog tenisa · %@";
 "hint_football_clock" = "Sudačka nadoknada";
 "hint_football_clock_body" = "Dodirnite sat za pauziranje ili nastavak mjerenja vremena · U donjem desnom izborniku otvorite Sudačka nadoknada, odaberite trajanje pa poništite ili potvrdite";
 "hint_race" = "Utrka do 3";
@@ -3621,7 +3628,7 @@
 
 "hint_doubles_serve" = "Redoslijed serviranja";
 
-"hint_doubles_serve_body" = "Servis se mijenja svaka dva boda.\nSljedeći servira prethodni primatelj.";
+"hint_doubles_serve_body" = "Servis (%@)\nSljedeći servira prethodni primatelj.";
 
 "hint_badminton_flash" = "Zlatni bljeskovi i servis";
 
@@ -4932,3 +4939,7 @@
 "record_pool_places" = "Plasmani";
 "record_pool_technique" = "Statistika udaraca";
 "record_pool_opponent_breaks" = "Protivnik razbija";
+"record_tied_players" = "%1$d igrača izjednačeno";
+"record_decided_winner" = "Pobjednik u razigravanju";
+"rabbit_tied_first" = "Podijeljeno 1. mjesto";
+"mahjong_total_fan_hint" = "Uključite bonuse ruke u ukupan broj fana.";

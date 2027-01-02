@@ -228,6 +228,8 @@
 
 /* Settings Labels */
 "auto_change_sides" = "Tarafları Otomatik Değiştir";
+"ping_pong_serve_every_five" = "Servis her 5 puanda bir değişir";
+"ping_pong_serve_every_five_hint" = "Kapalıyken servis her 2 sayıda, açıkken her 5 sayıda değişir. 20–20’den sonra her sayıda değişir.";
 "start_game" = "Başlat";
 
 /* Table Tennis Settings */
@@ -2660,6 +2662,11 @@
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";
 "nine_ball_handoff" = "Handoff";
+"nine_grid_big_gold" = "Büyük Altın";
+"nine_grid_small_gold" = "Küçük Altın";
+"nine_grid_golden" = "Altın Dokuz";
+"nine_grid_normal" = "Normal galibiyet";
+"nine_grid_ball_in_hand" = "Eldeki Top";
 "nine_ball_foul_transfer_opponent_format" = "Self −%1$d  Opponent +%1$d";
 "nine_ball_foul_transfer_next_format" = "Self −%1$d  Next player +%1$d";
 "nine_ball_payer" = "Paying player";
@@ -3434,7 +3441,7 @@
 /* Scoreboard walkthroughs */
 "hint_score" = "Sayı eklemek için skor tarafına dokunun";
 "hint_score_badminton" = "Bir tarafa 1 eklemek için sol veya sağ skor alanına dokunun; yeşil üçgen servis atan tarafı gösterir";
-"hint_score_pingpong" = "Eklemek için sol/sağ puan alanına dokunun · Servis (2)";
+"hint_score_pingpong" = "Eklemek için sol/sağ puan alanına dokunun · Servis (%@)";
 "hint_goal" = "1 gol eklemek için sol/sağ skor alanına dokunun";
 "hint_score_goal" = "1 gol eklemek için sol/sağ skor alanına dokunun";
 "hint_score_billiards" = "Eklemek için sol/sağ puan alanına dokunun · Düzeltmek, ekran görüntüsünü almak veya bitirmek için düzenlemeyi veya menüyü kullanın";
@@ -3447,11 +3454,11 @@
 "hint_double" = "Azaltmak için iki kez dokunun";
 "hint_double_rack" = "1 frame çıkarmak için aynı tarafa çift dokunun";
 "hint_guard" = "Dokunma koruması";
-"hint_deuce" = "10–10 · Servis";
-"hint_deuce_body" = "10–10 · Servis · 1 + 1";
+"hint_deuce" = "%@ · Servis";
+"hint_deuce_body" = "%@ · Servis · 1 + 1";
 "hint_match_point" = "Set Puanı";
 "hint_badminton_win" = "Badminton kuralları setleri, set puanını ve maçın bitişini otomatik belirler — manuel saymanıza gerek yok";
-"hint_pingpong_win" = "Setler, oyun puanı ve bitiş masa tenisi kurallarına göre yapılır · 10–10, 11–10, 12–10";
+"hint_pingpong_win" = "Setler, oyun puanı ve bitiş masa tenisi kurallarına göre yapılır · %@";
 "hint_football_clock" = "Kayıp Zaman Uzatması";
 "hint_football_clock_body" = "Zamanlamayı duraklatmak veya devam ettirmek için saate dokunun · Sağ alt menüden Uzatma Süresi'ni açın, bir süre seçin, ardından geri alın veya onaylayın";
 "hint_race" = "Yarış 3";
@@ -3621,7 +3628,7 @@
 
 "hint_doubles_serve" = "Servis sırası";
 
-"hint_doubles_serve_body" = "Servis her iki puanda bir değişir.\nÖnceki karşılayan sırada servis atar.";
+"hint_doubles_serve_body" = "Servis her %@ puanda bir değişir.\nÖnceki karşılayan sırada servis atar.";
 
 "hint_badminton_flash" = "Altın renk yanıp söner ve servisi gösterir";
 
@@ -4932,3 +4939,7 @@
 "record_pool_places" = "Sıralamalar";
 "record_pool_technique" = "Atış istatistikleri";
 "record_pool_opponent_breaks" = "Rakip açılış yapar";
+"record_tied_players" = "%1$d oyuncu berabere";
+"record_decided_winner" = "Eşitlik bozmayla kazanan";
+"rabbit_tied_first" = "Ortak 1.lik";
+"mahjong_total_fan_hint" = "El bonuslarını toplam fan sayısına dahil edin.";

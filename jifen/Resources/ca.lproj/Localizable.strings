@@ -228,6 +228,8 @@
 
 /* Settings Labels */
 "auto_change_sides" = "Canvi automàtic de costats";
+"ping_pong_serve_every_five" = "El servei canvia cada 5 punts";
+"ping_pong_serve_every_five_hint" = "Amb l’opció desactivada, el servei canvia cada 2 punts. Activada, cada 5. A partir de 20–20, canvia a cada punt.";
 "start_game" = "Inicia";
 
 /* Table Tennis Settings */
@@ -2660,6 +2662,11 @@
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";
 "nine_ball_handoff" = "Handoff";
+"nine_grid_big_gold" = "Or gran";
+"nine_grid_small_gold" = "Or petit";
+"nine_grid_golden" = "Nou d'or";
+"nine_grid_normal" = "Victòria normal";
+"nine_grid_ball_in_hand" = "Bola en mà";
 "nine_ball_foul_transfer_opponent_format" = "Self −%1$d  Opponent +%1$d";
 "nine_ball_foul_transfer_next_format" = "Self −%1$d  Next player +%1$d";
 "nine_ball_payer" = "Paying player";
@@ -3434,7 +3441,7 @@
 /* Scoreboard walkthroughs */
 "hint_score" = "Toca el costat del marcador per afegir-hi un punt";
 "hint_score_badminton" = "Toca l'àrea de marcador esquerra o dreta per afegir 1 al seu costat; el triangle verd marca qui serveix";
-"hint_score_pingpong" = "Toca la zona de puntuació esquerra/dreta per afegir · Servei (2)";
+"hint_score_pingpong" = "Toca la zona de puntuació esquerra/dreta per afegir · Servei (%@)";
 "hint_goal" = "Toca la zona de puntuació esquerra/dreta per sumar 1 gol";
 "hint_score_goal" = "Toca la zona de puntuació esquerra/dreta per sumar 1 gol";
 "hint_score_billiards" = "Toqueu l'àrea de puntuació esquerra/dreta per afegir · Utilitzeu l'edició o el menú per corregir, capturar la pantalla o acabar";
@@ -3447,11 +3454,11 @@
 "hint_double" = "Doble toc per treure";
 "hint_double_rack" = "Fes doble toc al mateix costat per restar 1 partida";
 "hint_guard" = "Protecció contra tocs erronis";
-"hint_deuce" = "10–10 · Servei";
-"hint_deuce_body" = "10–10 · Servei · 1 + 1";
+"hint_deuce" = "%@ · Servei";
+"hint_deuce_body" = "%@ · Servei · 1 + 1";
 "hint_match_point" = "Punt de set";
 "hint_badminton_win" = "Les regles del bàdminton resolen automàticament els sets, el punt de set i el final de partida, sense comptar a mà";
-"hint_pingpong_win" = "Els sets, el punt de set i el final segueixen les regles del tennis de taula · 10–10, 11–10, 12–10";
+"hint_pingpong_win" = "Els sets, el punt de set i el final segueixen les regles del tennis de taula · %@";
 "hint_football_clock" = "Temps afegit";
 "hint_football_clock_body" = "Toca el rellotge per aturar o reprendre el temps · Obre Temps afegit al menú de baix a la dreta, tria una durada i desfés o confirma";
 "hint_race" = "Cursa a 3";
@@ -3621,7 +3628,7 @@
 
 "hint_doubles_serve" = "Ordre del servei";
 
-"hint_doubles_serve_body" = "El servei canvia cada dos punts.\nEl restador anterior passa a servir.";
+"hint_doubles_serve_body" = "El servei canvia cada %@ punts.\nEl restador anterior passa a servir.";
 
 "hint_badminton_flash" = "Destell daurat i servei";
 
@@ -4932,3 +4939,7 @@
 "record_pool_places" = "Classificació";
 "record_pool_technique" = "Estadístiques de tir";
 "record_pool_opponent_breaks" = "El rival trenca";
+"record_tied_players" = "%1$d jugadors empatats";
+"record_decided_winner" = "Guanyador per desempat";
+"rabbit_tied_first" = "Empatats al 1r lloc";
+"mahjong_total_fan_hint" = "Inclou les bonificacions de mà al fan total.";

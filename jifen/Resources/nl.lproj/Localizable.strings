@@ -228,6 +228,8 @@
 
 /* Settings Labels */
 "auto_change_sides" = "Automatisch wisselen van kant";
+"ping_pong_serve_every_five" = "De opslag wisselt elke 5 punten";
+"ping_pong_serve_every_five_hint" = "Uit – de opslag wisselt elke 2 punten. Aan – elke 5 punten. Vanaf 20–20 wisselt de opslag na elk punt.";
 "start_game" = "Starten";
 
 /* Table Tennis Settings */
@@ -2660,6 +2662,11 @@
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";
 "nine_ball_handoff" = "Handoff";
+"nine_grid_big_gold" = "Groot goud";
+"nine_grid_small_gold" = "Klein goud";
+"nine_grid_golden" = "Gouden Negen";
+"nine_grid_normal" = "Gewone winst";
+"nine_grid_ball_in_hand" = "Bal in de hand";
 "nine_ball_foul_transfer_opponent_format" = "Self −%1$d  Opponent +%1$d";
 "nine_ball_foul_transfer_next_format" = "Self −%1$d  Next player +%1$d";
 "nine_ball_payer" = "Paying player";
@@ -3434,7 +3441,7 @@
 /* Scoreboard walkthroughs */
 "hint_score" = "Tik op de puntkant om een punt toe te voegen";
 "hint_score_badminton" = "Tik links of rechts op het scorevak om daar 1 punt toe te voegen; de groene driehoek markeert de opslager";
-"hint_score_pingpong" = "Tik op het linker/rechter scoregebied om toe te voegen · Opslag (2)";
+"hint_score_pingpong" = "Tik op het linker/rechter scoregebied om toe te voegen · Opslag (%@)";
 "hint_goal" = "Tik op het linker/rechter scoregebied om 1 doelpunt toe te voegen";
 "hint_score_goal" = "Tik op het linker/rechter scoregebied om 1 doelpunt toe te voegen";
 "hint_score_billiards" = "Tik op het linker/rechter scoregebied om toe te voegen · Gebruik bewerken of menu om te corrigeren, een screenshot te maken of te voltooien";
@@ -3447,11 +3454,11 @@
 "hint_double" = "Dubbeltik om af te trekken";
 "hint_double_rack" = "Dubbeltik op dezelfde kant om 1 rek af te trekken";
 "hint_guard" = "Bescherming tegen foutieve tikken";
-"hint_deuce" = "10–10 · Opslag";
-"hint_deuce_body" = "10–10 · Opslag · 1 + 1";
+"hint_deuce" = "%@ · Opslag";
+"hint_deuce_body" = "%@ · Opslag · 1 + 1";
 "hint_match_point" = "Matchpoint";
 "hint_badminton_win" = "De badmintonregels bepalen automatisch de sets, het matchpoint en het einde van de wedstrijd; handmatig tellen is niet nodig";
-"hint_pingpong_win" = "Sets, matchpoint en afloop volgen de tafeltennisregels · 10–10, 11–10, 12–10";
+"hint_pingpong_win" = "Sets, matchpoint en afloop volgen de tafeltennisregels · %@";
 "hint_football_clock" = "Blessuretijd";
 "hint_football_clock_body" = "Tik op de klok om de timing te pauzeren of te hervatten · Open Blessuretijd in het menu rechtsonder, kies een duur en maak vervolgens ongedaan of bevestig";
 "hint_race" = "Race tot 3";
@@ -3621,7 +3628,7 @@
 
 "hint_doubles_serve" = "Opslagvolgorde";
 
-"hint_doubles_serve_body" = "De opslag wisselt elke twee punten.\nDe vorige ontvanger slaat nu op.";
+"hint_doubles_serve_body" = "De opslag wisselt elke %@ punten.\nDe vorige ontvanger slaat nu op.";
 
 "hint_badminton_flash" = "Gouden flitsen en opslag";
 
@@ -4932,3 +4939,7 @@
 "record_pool_places" = "Klasseringen";
 "record_pool_technique" = "Stootstatistieken";
 "record_pool_opponent_breaks" = "Tegenstander breekt";
+"record_tied_players" = "%1$d spelers gelijk";
+"record_decided_winner" = "Winnaar via tiebreak";
+"rabbit_tied_first" = "Gedeelde 1e plaats";
+"mahjong_total_fan_hint" = "Neem handbonussen mee in het totale aantal fan.";

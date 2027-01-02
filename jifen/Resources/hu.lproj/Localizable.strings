@@ -228,6 +228,8 @@
 
 /* Settings Labels */
 "auto_change_sides" = "Automatikus oldalváltás";
+"ping_pong_serve_every_five" = "Az adogatás 5 pontonként vált";
+"ping_pong_serve_every_five_hint" = "Kikapcsolva 2, bekapcsolva 5 pontonként változik az adogató. 20–20 után minden pontnál adogatóváltás van.";
 "start_game" = "Indítás";
 
 /* Table Tennis Settings */
@@ -2660,6 +2662,11 @@
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";
 "nine_ball_handoff" = "Handoff";
+"nine_grid_big_gold" = "Nagy arany";
+"nine_grid_small_gold" = "Kis arany";
+"nine_grid_golden" = "Aranykilences";
+"nine_grid_normal" = "Sima győzelem";
+"nine_grid_ball_in_hand" = "Labda a kézben";
 "nine_ball_foul_transfer_opponent_format" = "Self −%1$d  Opponent +%1$d";
 "nine_ball_foul_transfer_next_format" = "Self −%1$d  Next player +%1$d";
 "nine_ball_payer" = "Paying player";
@@ -3434,7 +3441,7 @@
 /* Scoreboard walkthroughs */
 "hint_score" = "Koppints a pontoldalra egy pont hozzáadásához";
 "hint_score_badminton" = "Koppintson a bal vagy jobb pontterületre, hogy az adott oldalhoz 1 pontot adjon; a zöld háromszög jelzi az adogatót";
-"hint_score_pingpong" = "Érintse meg a bal/jobb pontozási területet a hozzáadáshoz · Adogatás (2)";
+"hint_score_pingpong" = "Érintse meg a bal/jobb pontozási területet a hozzáadáshoz · Adogatás (%@)";
 "hint_goal" = "Érintse meg a bal/jobb pontterületet 1 gól hozzáadásához";
 "hint_score_goal" = "Érintse meg a bal/jobb pontterületet 1 gól hozzáadásához";
 "hint_score_billiards" = "Érintse meg a bal/jobb pontozási területet a hozzáadáshoz · Használja a szerkesztést vagy a menüt a javításhoz, a képernyőkép készítéséhez vagy a befejezéshez";
@@ -3447,11 +3454,11 @@
 "hint_double" = "Dupla koppintás a levonáshoz";
 "hint_double_rack" = "Egy frém levonásához koppintson duplán ugyanarra az oldalra";
 "hint_guard" = "Védelem a téves érintések ellen";
-"hint_deuce" = "10–10 · Adogatás";
-"hint_deuce_body" = "10–10 · Adogatás · 1 + 1";
+"hint_deuce" = "%@ · Adogatás";
+"hint_deuce_body" = "%@ · Adogatás · 1 + 1";
 "hint_match_point" = "Játszmalabda";
 "hint_badminton_win" = "A tollaslabda szabályai döntik el automatikusan a játszmákat, a játszmalabdát és a mérkőzés végét, nem kell kézzel számolni";
-"hint_pingpong_win" = "A játszma, a játszmalabda és a mérkőzés befejezése az asztalitenisz szabályok szerint történik · 10–10, 11–10, 12–10";
+"hint_pingpong_win" = "A játszma, a játszmalabda és a mérkőzés befejezése az asztalitenisz szabályok szerint történik · %@";
 "hint_football_clock" = "Ráadás";
 "hint_football_clock_body" = "Érintse meg az órát az időzítés szüneteltetéséhez vagy folytatásához · Nyissa meg a Ráadás lehetőséget a jobb alsó menüből, válasszon időtartamot, majd vonja vissza vagy erősítse meg";
 "hint_race" = "Győzelemig 3";
@@ -3621,7 +3628,7 @@
 
 "hint_doubles_serve" = "Adogatási sorrend";
 
-"hint_doubles_serve_body" = "Az adogatás két pontonként vált.\nA korábbi fogadó adogat legközelebb.";
+"hint_doubles_serve_body" = "Az adogatás %@ pontonként vált.\nA korábbi fogadó adogat legközelebb.";
 
 "hint_badminton_flash" = "Arany felvillanások és adogatás";
 
@@ -4932,3 +4939,7 @@
 "record_pool_places" = "Helyezések";
 "record_pool_technique" = "Lökésstatisztika";
 "record_pool_opponent_breaks" = "Ellenfél kezdőlökése";
+"record_tied_players" = "%1$d játékos holtversenyben";
+"record_decided_winner" = "Győztes holtverseny után";
+"rabbit_tied_first" = "Holtversenyben 1. hely";
+"mahjong_total_fan_hint" = "Számítsd bele a kézbónuszokat az összes fanba.";

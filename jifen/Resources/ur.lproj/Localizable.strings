@@ -228,6 +228,8 @@
 
 /* Settings Labels */
 "auto_change_sides" = "خودکار طور پر سائیڈز بدلیں";
+"ping_pong_serve_every_five" = "سرو ہر 5 پوائنٹس کے بعد بدلتا ہے۔";
+"ping_pong_serve_every_five_hint" = "بند ہونے پر ہر 2 پوائنٹس کے بعد اور چالو ہونے پر ہر 5 پوائنٹس کے بعد سرو بدلتی ہے۔ 20–20 کے بعد ہر پوائنٹ پر سرو بدلتی ہے۔";
 "start_game" = "شروع کریں۔";
 
 /* Table Tennis Settings */
@@ -2660,6 +2662,11 @@
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";
 "nine_ball_handoff" = "Handoff";
+"nine_grid_big_gold" = "بڑا سونا";
+"nine_grid_small_gold" = "چھوٹا سونا";
+"nine_grid_golden" = "گولڈن نائن";
+"nine_grid_normal" = "عام جیت";
+"nine_grid_ball_in_hand" = "ہاتھ میں گیند";
 "nine_ball_foul_transfer_opponent_format" = "Self −%1$d  Opponent +%1$d";
 "nine_ball_foul_transfer_next_format" = "Self −%1$d  Next player +%1$d";
 "nine_ball_payer" = "Paying player";
@@ -3434,7 +3441,7 @@
 /* Scoreboard walkthroughs */
 "hint_score" = "شمارہ بڑھانے کے لیے اسکور علاقے پر ٹیپ کریں";
 "hint_score_badminton" = "اس جانب 1 پوائنٹ بڑھانے کے لیے بائیں یا دائیں اسکور علاقے پر ٹیپ کریں؛ سبز تکونی سروں کی نشاندہی کرتی ہے";
-"hint_score_pingpong" = "بڑھانے کے لیے بائیں/دائیں اسکور کے حصے پر ٹیپ کریں · سرو (2)";
+"hint_score_pingpong" = "بڑھانے کے لیے بائیں/دائیں اسکور کے حصے پر ٹیپ کریں · سرو (%@)";
 "hint_goal" = "1 گول بڑھانے کے لیے بائیں/دائیں اسکور کے حصے پر ٹیپ کریں";
 "hint_score_goal" = "1 گول بڑھانے کے لیے بائیں/دائیں اسکور کے حصے پر ٹیپ کریں";
 "hint_score_billiards" = "شامل کرنے کے لیے بائیں/دائیں سکور ایریا پر ٹیپ کریں۔ · درست کرنے، اسکرین شاٹ کرنے یا ختم کرنے کے لیے ترمیم یا مینو کا استعمال کریں";
@@ -3447,11 +3454,11 @@
 "hint_double" = "کم کرنے کے لیے ڈبل ٹیپ";
 "hint_double_rack" = "1 ریک کو گھٹانے کے لیے ایک ہی طرف دو بار تھپتھپائیں";
 "hint_guard" = "غلط ٹیپ سے تحفظ";
-"hint_deuce" = "10–10 · سرو";
-"hint_deuce_body" = "10–10 · سرو · 1 + 1";
+"hint_deuce" = "%@ · سرو";
+"hint_deuce_body" = "%@ · سرو · 1 + 1";
 "hint_match_point" = "میچ پوائنٹ";
 "hint_badminton_win" = "بیڈمنٹن کے قواعد سیٹس، میچ پوائنٹ اور اختتام خودکار طے کرتے ہیں — دستی حساب کی ضرورت نہیں";
-"hint_pingpong_win" = "سیٹس، گیم پوائنٹ اور میچ کا اختتام ٹیبل ٹینس کے قواعد کے مطابق ہوتا ہے · 10–10, 11–10, 12–10";
+"hint_pingpong_win" = "سیٹس، گیم پوائنٹ اور میچ کا اختتام ٹیبل ٹینس کے قواعد کے مطابق ہوتا ہے · %@";
 "hint_football_clock" = "انجری ٹائم";
 "hint_football_clock_body" = "وقت موقوف یا جاری کرنے کے لیے گھڑی پر ٹیپ کریں · نیچے دائیں مینو سے انجری ٹائم کھولیں، دورانیہ منتخب کریں، پھر واپس لیں یا تصدیق کریں";
 "hint_race" = "ریس ٹو 3";
@@ -3621,7 +3628,7 @@
 
 "hint_doubles_serve" = "سرو کی ترتیب";
 
-"hint_doubles_serve_body" = "سرو ہر دو پوائنٹس کے بعد بدلتا ہے۔\nپچھلا ریسیو کرنے والا اگلی بار سرو کرے گا۔";
+"hint_doubles_serve_body" = "سرو ہر %@ پوائنٹس کے بعد بدلتا ہے۔\nپچھلا ریسیو کرنے والا اگلی بار سرو کرے گا۔";
 
 "hint_badminton_flash" = "سنہری رنگ چمک کر سرو کی نشاندہی کرتا ہے";
 
@@ -4932,3 +4939,7 @@
 "record_pool_places" = "درجہ بندی";
 "record_pool_technique" = "شاٹ اعداد و شمار";
 "record_pool_opponent_breaks" = "حریف کا بریک";
+"record_tied_players" = "%1$d کھلاڑی برابر";
+"record_decided_winner" = "ٹائی بریک سے فاتح";
+"rabbit_tied_first" = "مشترکہ پہلی پوزیشن";
+"mahjong_total_fan_hint" = "کل فین میں ہینڈ بونس شامل کریں۔";

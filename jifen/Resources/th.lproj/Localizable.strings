@@ -228,6 +228,8 @@
 
 /* Settings Labels */
 "auto_change_sides" = "เปลี่ยนข้างอัตโนมัติ";
+"ping_pong_serve_every_five" = "การเสิร์ฟจะเปลี่ยนทุก5คะแนน";
+"ping_pong_serve_every_five_hint" = "เมื่อปิดจะเปลี่ยนเสิร์ฟทุก 2 คะแนน เมื่อเปิดจะเปลี่ยนทุก 5 คะแนน หลังจากเสมอ 20–20 จะเปลี่ยนเสิร์ฟทุกคะแนน";
 "start_game" = "เริ่มต้น";
 
 /* Table Tennis Settings */
@@ -2660,6 +2662,11 @@
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";
 "nine_ball_handoff" = "Handoff";
+"nine_grid_big_gold" = "บิ๊กโกลด์";
+"nine_grid_small_gold" = "ทองเล็ก";
+"nine_grid_golden" = "โกลเด้นไนน์";
+"nine_grid_normal" = "ชนะปกติ";
+"nine_grid_ball_in_hand" = "บอลอยู่ในมือ";
 "nine_ball_foul_transfer_opponent_format" = "Self −%1$d  Opponent +%1$d";
 "nine_ball_foul_transfer_next_format" = "Self −%1$d  Next player +%1$d";
 "nine_ball_payer" = "Paying player";
@@ -3434,7 +3441,7 @@
 /* Scoreboard walkthroughs */
 "hint_score" = "แตะฝั่งคะแนนเพื่อเพิ่ม 1 คะแนน";
 "hint_score_badminton" = "แตะพื้นที่คะแนนฝั่งซ้ายหรือขวาเพื่อเพิ่ม 1 ให้ฝั่งนั้น สามเหลี่ยมสีเขียวคือฝั่งที่กำลังเสิร์ฟ";
-"hint_score_pingpong" = "แตะพื้นที่คะแนนซ้าย/ขวาเพื่อเพิ่ม · เสิร์ฟ (2)";
+"hint_score_pingpong" = "แตะพื้นที่คะแนนซ้าย/ขวาเพื่อเพิ่ม · เสิร์ฟ (%@)";
 "hint_goal" = "แตะพื้นที่คะแนนซ้าย/ขวาเพื่อเพิ่ม 1 ประตู";
 "hint_score_goal" = "แตะพื้นที่คะแนนซ้าย/ขวาเพื่อเพิ่ม 1 ประตู";
 "hint_score_billiards" = "แตะพื้นที่คะแนนซ้าย/ขวาเพื่อเพิ่ม · ใช้แก้ไขหรือเมนูเพื่อแก้ไข จับภาพหน้าจอ หรือเสร็จสิ้น";
@@ -3447,11 +3454,11 @@
 "hint_double" = "แตะสองครั้งเพื่อลดคะแนน";
 "hint_double_rack" = "แตะฝั่งเดิมสองครั้งเพื่อลบ 1 เฟรม";
 "hint_guard" = "ป้องกันการแตะผิด";
-"hint_deuce" = "10–10 · เสิร์ฟ";
-"hint_deuce_body" = "10–10 · เสิร์ฟ · 1 + 1";
+"hint_deuce" = "%@ · เสิร์ฟ";
+"hint_deuce_body" = "%@ · เสิร์ฟ · 1 + 1";
 "hint_match_point" = "เกมพอยท์";
 "hint_badminton_win" = "กติกาแบดมินตันจะกำหนดเกม เกมพอยท์ และผลการแข่งขันโดยอัตโนมัติ ไม่ต้องนับเอง";
-"hint_pingpong_win" = "เซต แต้มเกม และจบการแข่งขันตามกฎเทเบิลเทนนิส · 10–10, 11–10, 12–10";
+"hint_pingpong_win" = "เซต แต้มเกม และจบการแข่งขันตามกฎเทเบิลเทนนิส · %@";
 "hint_football_clock" = "ทดเวลาบาดเจ็บ";
 "hint_football_clock_body" = "แตะนาฬิกาเพื่อหยุดชั่วคราวหรือจับเวลาต่อ · เปิดเวลาทดเวลาบาดเจ็บจากเมนูด้านขวาล่าง เลือกระยะเวลา จากนั้นเลิกทำหรือยืนยัน";
 "hint_race" = "แข่งถึง 3";
@@ -3621,7 +3628,7 @@
 
 "hint_doubles_serve" = "ลำดับการเสิร์ฟ";
 
-"hint_doubles_serve_body" = "การเสิร์ฟจะเปลี่ยนทุกสองคะแนน\nผู้รับลูกคนก่อนหน้าจะเสิร์ฟต่อไป";
+"hint_doubles_serve_body" = "การเสิร์ฟจะเปลี่ยนทุก%@คะแนน\nผู้รับลูกคนก่อนหน้าจะเสิร์ฟต่อไป";
 
 "hint_badminton_flash" = "สีทองกะพริบและแสดงการเสิร์ฟ";
 
@@ -4932,3 +4939,7 @@
 "record_pool_places" = "อันดับ";
 "record_pool_technique" = "สถิติการแทง";
 "record_pool_opponent_breaks" = "ฝ่ายตรงข้ามเปิดเกม";
+"record_tied_players" = "เสมอกัน %1$d คน";
+"record_decided_winner" = "ผู้ชนะจากการตัดสินเสมอ";
+"rabbit_tied_first" = "อันดับ 1 ร่วม";
+"mahjong_total_fan_hint" = "รวมโบนัสไพ่ไว้ในจำนวนฟานทั้งหมด";

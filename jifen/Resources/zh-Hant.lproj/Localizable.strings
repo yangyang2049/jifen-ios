@@ -228,6 +228,8 @@
 
 /* Settings Labels */
 "auto_change_sides" = "自動換邊";
+"ping_pong_serve_every_five" = "每 5 分換發";
+"ping_pong_serve_every_five_hint" = "關閉時每 2 分換發，開啟時每 5 分換發。20 平後每分換發。";
 "start_game" = "開始";
 
 /* Ping Pong Settings */
@@ -2659,6 +2661,11 @@
 "nine_ball_correct_breaker_hint" = "請更正本局開球人";
 "nine_ball_no_score" = "不計分";
 "nine_ball_handoff" = "讓桿";
+"nine_grid_big_gold" = "大金";
+"nine_grid_small_gold" = "小金";
+"nine_grid_golden" = "黃金九";
+"nine_grid_normal" = "普通勝";
+"nine_grid_ball_in_hand" = "自由球";
 "nine_ball_foul_transfer_opponent_format" = "本人 −%1$d  對手 +%1$d";
 "nine_ball_foul_transfer_next_format" = "本人 −%1$d  下家 +%1$d";
 "nine_ball_payer" = "付分人";
@@ -3437,7 +3444,7 @@
 /* Scoreboard walkthroughs */
 "hint_score" = "點選比分區加分";
 "hint_score_badminton" = "點選一方的比分加 1 分。得分方發球，綠色三角指向發球方。";
-"hint_score_pingpong" = "點選一方的比分加 1 分。每兩分換發，綠色三角指向發球方。";
+"hint_score_pingpong" = "點選一方的比分加 1 分。每 %@ 分換發，綠色三角指向發球方。";
 "hint_goal" = "點選比分記進球";
 "hint_score_goal" = "點選進球隊伍的比分，加 1 球。";
 "hint_score_billiards" = "點選一方的比分加 1 分。也可用編輯模式修正比分。";
@@ -3450,11 +3457,11 @@
 "hint_double" = "點兩下減分";
 "hint_double_rack" = "點兩下減 1 局";
 "hint_guard" = "防誤觸保護";
-"hint_deuce" = "10 平後，每分換發";
-"hint_deuce_body" = "10 平後，每得 1 分就換發球方。看中間的綠色三角。";
+"hint_deuce" = "%@ 平後，每分換發";
+"hint_deuce_body" = "%@ 平後，每得 1 分就換發球方。看中間的綠色三角。";
 "hint_match_point" = "賽點與勝負判定";
 "hint_badminton_win" = "三局兩勝，紅方已贏 1 局。20 比 18 是賽點，再得 1 分自動獲勝。";
-"hint_pingpong_win" = "五局三勝，紅方已贏 2 局。10 平後領先 1 分拿到賽點，領先 2 分獲勝。";
+"hint_pingpong_win" = "以五局三勝、紅方已贏 2 局為例。%@ 平後領先 1 分拿到賽點，領先 2 分獲勝。";
 "hint_football_clock" = "比賽計時與補時";
 "hint_football_clock_body" = "點選時鐘暫停或繼續。在右下角選單選擇「補時」設定時長，黃色數字顯示已走的補時。";
 "hint_race" = "先到目標局數獲勝";
@@ -3624,7 +3631,7 @@
 
 "hint_doubles_serve" = "雙打發球順序";
 
-"hint_doubles_serve_body" = "每兩分換發，箭頭指向發球員。\n上一位接發員改發球。";
+"hint_doubles_serve_body" = "每 %@ 分換發，箭頭指向發球員。\n上一位接發員改發球。";
 
 "hint_badminton_flash" = "金色閃光與發球";
 
@@ -4935,3 +4942,7 @@
 "record_pool_places" = "名次統計";
 "record_pool_technique" = "技術統計";
 "record_pool_opponent_breaks" = "對方重開";
+"record_tied_players" = "並列 %1$d 人";
+"record_decided_winner" = "同分指定勝者";
+"rabbit_tied_first" = "並列第一";
+"mahjong_total_fan_hint" = "請填含牌型的總番數";

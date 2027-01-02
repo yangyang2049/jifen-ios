@@ -228,6 +228,8 @@
 
 /* Settings Labels */
 "auto_change_sides" = "החלפת צדדים אוטומטית";
+"ping_pong_serve_every_five" = "ההגשה מתחלפת כל 5 נקודות";
+"ping_pong_serve_every_five_hint" = "כשהאפשרות כבויה ההגשה מתחלפת כל 2 נקודות, וכשהיא פעילה כל 5 נקודות. מ־20–20 ההגשה מתחלפת בכל נקודה.";
 "start_game" = "התחל";
 
 /* Table Tennis Settings */
@@ -2660,6 +2662,11 @@
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";
 "nine_ball_handoff" = "Handoff";
+"nine_grid_big_gold" = "זהב גדול";
+"nine_grid_small_gold" = "זהב קטן";
+"nine_grid_golden" = "תשע הזהב";
+"nine_grid_normal" = "ניצחון רגיל";
+"nine_grid_ball_in_hand" = "כדור ביד";
 "nine_ball_foul_transfer_opponent_format" = "Self −%1$d  Opponent +%1$d";
 "nine_ball_foul_transfer_next_format" = "Self −%1$d  Next player +%1$d";
 "nine_ball_payer" = "Paying player";
@@ -3434,7 +3441,7 @@
 /* Scoreboard walkthroughs */
 "hint_score" = "הקישו על אזור הניקוד כדי להוסיף";
 "hint_score_badminton" = "הקישו על אזור הניקוד מימין או משמאל כדי להוסיף נקודה; המשולש הירוק מסמן את המגיש";
-"hint_score_pingpong" = "הקש על אזור הניקוד שמאלה/ימינה כדי להוסיף · הגשה (2)";
+"hint_score_pingpong" = "הקש על אזור הניקוד שמאלה/ימינה כדי להוסיף · הגשה (%@)";
 "hint_goal" = "הקישו באזור התוצאה השמאלי או הימני כדי להוסיף שער";
 "hint_score_goal" = "הקישו באזור התוצאה השמאלי או הימני כדי להוסיף שער";
 "hint_score_billiards" = "הקש על אזור הניקוד שמאלה/ימינה כדי להוסיף · השתמש בעריכה או בתפריט כדי לתקן, לצלם מסך או לסיים";
@@ -3447,11 +3454,11 @@
 "hint_double" = "הקשה כפולה להגרעה";
 "hint_double_rack" = "הקישו פעמיים באותו צד כדי להפחית משחקון אחד";
 "hint_guard" = "הגנה מלחיצות שגויה";
-"hint_deuce" = "10–10 · הגשה";
-"hint_deuce_body" = "10–10 · הגשה · 1 + 1";
+"hint_deuce" = "%@ · הגשה";
+"hint_deuce_body" = "%@ · הגשה · 1 + 1";
 "hint_match_point" = "נקודת הכרעה";
 "hint_badminton_win" = "חוקי הבדמינטון מנהלים מערכות, נקודת הכרעה וסיום המשחק אוטומטית — ללא רישום ידני";
-"hint_pingpong_win" = "סטים, נקודת משחק וסיום פועלים בהתאם לכללי טניס שולחן · 10–10, 11–10, 12–10";
+"hint_pingpong_win" = "סטים, נקודת משחק וסיום פועלים בהתאם לכללי טניס שולחן · %@";
 "hint_football_clock" = "זמן עצירה";
 "hint_football_clock_body" = "הקש על השעון כדי להשהות או לחדש את התזמון · פתחו את הזמן הנוסף מהתפריט הימני התחתון, בחרו משך זמן ואז בטלו או אשרו";
 "hint_race" = "מרוץ ל־ 3";
@@ -3621,7 +3628,7 @@
 
 "hint_doubles_serve" = "סדר ההגשה";
 
-"hint_doubles_serve_body" = "ההגשה מתחלפת כל שתי נקודות.\nמקבל ההגשה הקודם מגיש לאחר מכן.";
+"hint_doubles_serve_body" = "ההגשה מתחלפת כל %@ נקודות.\nמקבל ההגשה הקודם מגיש לאחר מכן.";
 
 "hint_badminton_flash" = "הבזקים זהובים והגשה";
 
@@ -4932,3 +4939,7 @@
 "record_pool_places" = "דירוגים";
 "record_pool_technique" = "סטטיסטיקת מכות";
 "record_pool_opponent_breaks" = "פתיחת היריב";
+"record_tied_players" = "%1$d שחקנים בשוויון";
+"record_decided_winner" = "מנצח בשובר שוויון";
+"rabbit_tied_first" = "שוויון במקום ה-1";
+"mahjong_total_fan_hint" = "כלול בונוסי יד בסך הפאן הכולל.";

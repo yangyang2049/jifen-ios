@@ -228,6 +228,8 @@
 
 /* Settings Labels */
 "auto_change_sides" = "Automatická změna stran";
+"ping_pong_serve_every_five" = "Střídání podání po 5 bodech";
+"ping_pong_serve_every_five_hint" = "Při vypnutí se podání střídá po 2 bodech, při zapnutí po 5 bodech. Od stavu 20–20 po každém bodu.";
 "start_game" = "Start";
 
 /* Table Tennis Settings */
@@ -2660,6 +2662,11 @@
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";
 "nine_ball_handoff" = "Handoff";
+"nine_grid_big_gold" = "Velké zlato";
+"nine_grid_small_gold" = "Malé zlato";
+"nine_grid_golden" = "Zlatá devítka";
+"nine_grid_normal" = "Běžná výhra";
+"nine_grid_ball_in_hand" = "Míč v ruce";
 "nine_ball_foul_transfer_opponent_format" = "Self −%1$d  Opponent +%1$d";
 "nine_ball_foul_transfer_next_format" = "Self −%1$d  Next player +%1$d";
 "nine_ball_payer" = "Paying player";
@@ -3434,7 +3441,7 @@
 /* Scoreboard walkthroughs */
 "hint_score" = "Klepnutím na stranu skóre přidáte bod";
 "hint_score_badminton" = "Klepnutím do levé nebo pravé oblasti skóre přidáte dané straně 1 bod; zelený trojúhelník značí podávajícího";
-"hint_score_pingpong" = "Klepnutím vlevo/vpravo na skóre přidáte bod · Podání (2)";
+"hint_score_pingpong" = "Klepnutím vlevo/vpravo na skóre přidáte bod · Podání (%@)";
 "hint_goal" = "Klepnutím vlevo/vpravo na skóre přidáte 1 gól";
 "hint_score_goal" = "Klepnutím vlevo/vpravo na skóre přidáte 1 gól";
 "hint_score_billiards" = "Klepnutím do levé/pravé oblasti skóre přidejte · Pro opravu, snímek obrazovky nebo dokončení použijte úpravy nebo nabídku";
@@ -3447,11 +3454,11 @@
 "hint_double" = "Dvojím klepnutím ubrat";
 "hint_double_rack" = "Dvojitým klepnutím na stejnou stranu odečtete 1 frame";
 "hint_guard" = "Ochrana proti omylem";
-"hint_deuce" = "10–10 · Podání";
-"hint_deuce_body" = "10–10 · Podání · 1 + 1";
+"hint_deuce" = "%@ · Podání";
+"hint_deuce_body" = "%@ · Podání · 1 + 1";
 "hint_match_point" = "Setbol";
 "hint_badminton_win" = "Pravidla badmintonu automaticky určují sety, setboly a konec zápasu — bez ručního počítání";
-"hint_pingpong_win" = "Sety, setboly a konec zápasu se řídí pravidly stolního tenisu · 10–10, 11–10, 12–10";
+"hint_pingpong_win" = "Sety, setboly a konec zápasu se řídí pravidly stolního tenisu · %@";
 "hint_football_clock" = "Nastavený čas";
 "hint_football_clock_body" = "Klepnutím na hodiny pozastavíte nebo obnovíte měření času · V nabídce vpravo dole otevřete Nastavený čas, vyberte délku a poté vraťte zpět nebo potvrďte";
 "hint_race" = "Závod do 3";
@@ -3621,7 +3628,7 @@
 
 "hint_doubles_serve" = "Pořadí podání";
 
-"hint_doubles_serve_body" = "Podání se mění každé dva body.\nPříště podává předchozí přijímající.";
+"hint_doubles_serve_body" = "Podání (%@)\nPříště podává předchozí přijímající.";
 
 "hint_badminton_flash" = "Zlaté blikání a podání";
 
@@ -4932,3 +4939,7 @@
 "record_pool_places" = "Umístění";
 "record_pool_technique" = "Statistiky strků";
 "record_pool_opponent_breaks" = "Rozstřel soupeře";
+"record_tied_players" = "%1$d hráči remizovali";
+"record_decided_winner" = "Vítěz rozstřelem";
+"rabbit_tied_first" = "Dělené 1. místo";
+"mahjong_total_fan_hint" = "Zahrňte bonusy kombinací do celkového počtu fan.";

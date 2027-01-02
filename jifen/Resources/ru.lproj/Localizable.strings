@@ -228,6 +228,8 @@
 
 /* Settings Labels */
 "auto_change_sides" = "Автоматическая смена сторон";
+"ping_pong_serve_every_five" = "Смена подачи каждые 5 очк";
+"ping_pong_serve_every_five_hint" = "Если выключено, подача меняется каждые 2 очка, если включено — каждые 5 очков. При счёте 20–20 и далее подача меняется после каждого очка.";
 "start_game" = "Старт";
 
 /* Table Tennis Settings */
@@ -2660,6 +2662,11 @@
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";
 "nine_ball_handoff" = "Handoff";
+"nine_grid_big_gold" = "Большое золото";
+"nine_grid_small_gold" = "Маленькое золото";
+"nine_grid_golden" = "Золотая девятка";
+"nine_grid_normal" = "Обычная победа";
+"nine_grid_ball_in_hand" = "Биток с руки";
 "nine_ball_foul_transfer_opponent_format" = "Self −%1$d  Opponent +%1$d";
 "nine_ball_foul_transfer_next_format" = "Self −%1$d  Next player +%1$d";
 "nine_ball_payer" = "Paying player";
@@ -3434,7 +3441,7 @@
 /* Scoreboard walkthroughs */
 "hint_score" = "Коснитесь счета, чтобы добавить очко";
 "hint_score_badminton" = "Коснитесь левого или правого счета, чтобы добавить 1 очко; зелёный треугольник отмечает подающего";
-"hint_score_pingpong" = "Коснитесь области счёта слева или справа, чтобы добавить очко · Подача (2)";
+"hint_score_pingpong" = "Коснитесь области счёта слева или справа, чтобы добавить очко · Подача (%@)";
 "hint_goal" = "Коснитесь области счёта слева или справа, чтобы добавить 1 гол";
 "hint_score_goal" = "Коснитесь области счёта слева или справа, чтобы добавить 1 гол";
 "hint_score_billiards" = "Нажмите левую/правую область счета, чтобы добавить · Используйте редактирование или меню, чтобы исправить, сделать снимок экрана или завершить работу.";
@@ -3447,11 +3454,11 @@
 "hint_double" = "Двойное касание — убрать очко";
 "hint_double_rack" = "Дважды коснитесь той же стороны, чтобы вычесть 1 партию";
 "hint_guard" = "Защита от ложных касаний";
-"hint_deuce" = "10–10 · Подача";
-"hint_deuce_body" = "10–10 · Подача · 1 + 1";
+"hint_deuce" = "%@ · Подача";
+"hint_deuce_body" = "%@ · Подача · 1 + 1";
 "hint_match_point" = "Матч-поинт";
 "hint_badminton_win" = "Правила бадминтона сами считают сеты, матч-поинт и окончание матча — без ручного счёта";
-"hint_pingpong_win" = "Партии, геймбол и завершение матча учитываются по правилам настольного тенниса · 10–10, 11–10, 12–10";
+"hint_pingpong_win" = "Партии, геймбол и завершение матча учитываются по правилам настольного тенниса · %@";
 "hint_football_clock" = "Добавленное время";
 "hint_football_clock_body" = "Нажмите на таймер, чтобы приостановить или продолжить отсчёт · Откройте «Добавленное время» в меню справа внизу, выберите длительность, затем отмените или подтвердите";
 "hint_race" = "Гонка до 3";
@@ -3621,7 +3628,7 @@
 
 "hint_doubles_serve" = "Очерёдность подачи";
 
-"hint_doubles_serve_body" = "Подача меняется каждые два очка.\nСледующим подаёт прежний принимающий.";
+"hint_doubles_serve_body" = "Подача (%@)\nСледующим подаёт прежний принимающий.";
 
 "hint_badminton_flash" = "Золотое свечение и подача";
 
@@ -4932,3 +4939,7 @@
 "record_pool_places" = "Места";
 "record_pool_technique" = "Статистика ударов";
 "record_pool_opponent_breaks" = "Разбой соперника";
+"record_tied_players" = "Ничья у %1$d игроков";
+"record_decided_winner" = "Победитель по тай-брейку";
+"rabbit_tied_first" = "Делёж 1-го места";
+"mahjong_total_fan_hint" = "Укажите итоговые фаны с учётом бонусов руки.";

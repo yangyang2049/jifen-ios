@@ -228,6 +228,8 @@
 
 /* Settings Labels */
 "auto_change_sides" = "ସ୍ୱୟଂଚାଳିତ ଭାବେ ପାର୍ଶ୍ୱ ବଦଳାନ୍ତୁ";
+"ping_pong_serve_every_five" = "ପ୍ରତି 5 ପଏଣ୍ଟରେ ସର୍ଭ୍ ବଦଳେ";
+"ping_pong_serve_every_five_hint" = "ବନ୍ଦ ଥିଲେ ପ୍ରତି 2 ପଏଣ୍ଟରେ ଓ ଚାଲୁ ଥିଲେ ପ୍ରତି 5 ପଏଣ୍ଟରେ ସର୍ଭ୍ ବଦଳେ। 20–20 ପରେ ପ୍ରତି ପଏଣ୍ଟରେ ବଦଳେ।";
 "start_game" = "ଆରମ୍ଭ କରନ୍ତୁ";
 
 /* Table Tennis Settings */
@@ -2660,6 +2662,11 @@
 "nine_ball_correct_breaker_hint" = "Correct the rack breaker";
 "nine_ball_no_score" = "No points";
 "nine_ball_handoff" = "Handoff";
+"nine_grid_big_gold" = "ବଡ ସୁନା";
+"nine_grid_small_gold" = "ଛୋଟ ସୁନା";
+"nine_grid_golden" = "ସୁବର୍ଣ୍ଣ ନଅ";
+"nine_grid_normal" = "ସାଧାରଣ ବିଜୟ";
+"nine_grid_ball_in_hand" = "ହାତରେ ବଲ୍";
 "nine_ball_foul_transfer_opponent_format" = "Self −%1$d  Opponent +%1$d";
 "nine_ball_foul_transfer_next_format" = "Self −%1$d  Next player +%1$d";
 "nine_ball_payer" = "Paying player";
@@ -3434,7 +3441,7 @@
 /* Scoreboard walkthroughs */
 "hint_score" = "ପଏଣ୍ଟ ଯୋଡ଼ିବାକୁ ସ୍କୋର ପାର୍ଶ୍ୱ ଟ୍ୟାପ୍ କରନ୍ତୁ";
 "hint_score_badminton" = "ସେ ପାର୍ଶ୍ୱକୁ 1 ଯୋଡ଼ିବାକୁ ବାଆଁ କିମ୍ବା ଡାହାଣ ସ୍କୋର ଅଞ୍ଚଳ ଟ୍ୟାପ୍ କରନ୍ତୁ; ସବୁଜ ତ୍ରିଭୁଜ ସର୍ଭ୍ କରୁଥିବା ଖେଳାଳିଙ୍କୁ ସୂଚାଏ";
-"hint_score_pingpong" = "ଯୋଡ଼ିବାକୁ ବାଆଁ/ଡାହାଣ ସ୍କୋର ଅଞ୍ଚଳ ଟ୍ୟାପ୍ କରନ୍ତୁ · ସର୍ଭ୍ (2)";
+"hint_score_pingpong" = "ଯୋଡ଼ିବାକୁ ବାଆଁ/ଡାହାଣ ସ୍କୋର ଅଞ୍ଚଳ ଟ୍ୟାପ୍ କରନ୍ତୁ · ସର୍ଭ୍ (%@)";
 "hint_goal" = "1 ଗୋଲ୍ ଯୋଡ଼ିବାକୁ ବାଆଁ/ଡାହାଣ ସ୍କୋର ଅଞ୍ଚଳ ଟ୍ୟାପ୍ କରନ୍ତୁ";
 "hint_score_goal" = "1 ଗୋଲ୍ ଯୋଡ଼ିବାକୁ ବାଆଁ/ଡାହାଣ ସ୍କୋର ଅଞ୍ଚଳ ଟ୍ୟାପ୍ କରନ୍ତୁ";
 "hint_score_billiards" = "ଯୋଡ଼ିବାକୁ ବାଆଁ/ଡାହାଣ ସ୍କୋର ଅଞ୍ଚଳ ଟ୍ୟାପ୍ କରନ୍ତୁ · ସଂଶୋଧନ, ସ୍କ୍ରିନଶଟ୍ ବା ଶେଷ କରିବାକୁ ଏଡିଟ୍ କିମ୍ବା ମେନୁ ବ୍ୟବହାର କରନ୍ତୁ";
@@ -3447,11 +3454,11 @@
 "hint_double" = "କମାଇବାକୁ ଡବଲ୍ ଟ୍ୟାପ୍ କରନ୍ତୁ";
 "hint_double_rack" = "1 ର୍ୟାକ୍ କମାଇବାକୁ ସମାନ ପାର୍ଶ୍ୱ ଦୁଇଥର ଟ୍ୟାପ୍ କରନ୍ତୁ";
 "hint_guard" = "ଟଚ୍ ସୁରକ୍ଷା";
-"hint_deuce" = "10–10 · ସର୍ଭ୍";
-"hint_deuce_body" = "10–10 · ସର୍ଭ୍ · 1 + 1";
+"hint_deuce" = "%@ · ସର୍ଭ୍";
+"hint_deuce_body" = "%@ · ସର୍ଭ୍ · 1 + 1";
 "hint_match_point" = "ଗେମ୍ ପଏଣ୍ଟ";
 "hint_badminton_win" = "ବ୍ୟାଡମିଣ୍ଟନ୍ ନିୟମ ଅନୁଯାୟୀ ସେଟ୍, ଗେମ୍ ପଏଣ୍ଟ ଓ ମ୍ୟାଚ୍ ଆପେ ଆପେ ନିର୍ଦ୍ଧାରିତ ହୁଏ — ନିଜେ ହିସାବ ରଖିବା ଦରକାର ନାହିଁ";
-"hint_pingpong_win" = "ସେଟ୍, ଗେମ୍ ପଏଣ୍ଟ ଓ ଖେଳ ଶେଷ ହେବା ଟେବୁଲ୍ ଟେନିସ୍ ନିୟମ ମାନେ · 10–10, 11–10, 12–10";
+"hint_pingpong_win" = "ସେଟ୍, ଗେମ୍ ପଏଣ୍ଟ ଓ ଖେଳ ଶେଷ ହେବା ଟେବୁଲ୍ ଟେନିସ୍ ନିୟମ ମାନେ · %@";
 "hint_football_clock" = "ସ୍ଥଗିତ ସମୟ";
 "hint_football_clock_body" = "ସମୟ ରୋଖିବା ବା ଚାଲୁ ରଖିବାକୁ ଘଡ଼ି ଟ୍ୟାପ୍ କରନ୍ତୁ · ତଳ-ଡାହାଣ ମେନୁରୁ ଇନଜୁରି ଟାଇମ୍ ଖୋଲନ୍ତୁ, ଅବଧି ବାଛନ୍ତୁ, ପରେ ପୂର୍ବବତ୍ କିମ୍ବା ନିଶ୍ଚିତ କରନ୍ତୁ";
 "hint_race" = "ରେସ ଟୁ 3";
@@ -3621,7 +3628,7 @@
 
 "hint_doubles_serve" = "ସର୍ଭ୍ କ୍ରମ";
 
-"hint_doubles_serve_body" = "ପ୍ରତି ଦୁଇ ପଏଣ୍ଟରେ ସର୍ଭ୍ ବଦଳେ।\nପୂର୍ବ ରିସିଭର ପରବର୍ତ୍ତୀ ସର୍ଭ୍ କରେ।";
+"hint_doubles_serve_body" = "ପ୍ରତି %@ ପଏଣ୍ଟରେ ସର୍ଭ୍ ବଦଳେ।\nପୂର୍ବ ରିସିଭର ପରବର୍ତ୍ତୀ ସର୍ଭ୍ କରେ।";
 
 "hint_badminton_flash" = "ସୁନେଲି ଝଲକ ଓ ସର୍ଭ୍";
 
@@ -4932,3 +4939,7 @@
 "record_pool_places" = "ସ୍ଥାନ";
 "record_pool_technique" = "ସଟ୍ ପରିସଂଖ୍ୟାନ";
 "record_pool_opponent_breaks" = "ପ୍ରତିପକ୍ଷର ବ୍ରେକ୍";
+"record_tied_players" = "%1$d ଖେଳାଳି ସମାନ";
+"record_decided_winner" = "ଟାଇବ୍ରେକ୍ ବିଜେତା";
+"rabbit_tied_first" = "ଯୁଗ୍ମ ପ୍ରଥମ";
+"mahjong_total_fan_hint" = "ମୋଟ ଫ୍ୟାନରେ ହ୍ୟାଣ୍ଡ ବୋନସ୍ ଅନ୍ତର୍ଭୁକ୍ତ କରନ୍ତୁ।";
