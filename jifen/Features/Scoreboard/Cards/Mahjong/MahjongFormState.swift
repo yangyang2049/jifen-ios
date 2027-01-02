@@ -411,6 +411,9 @@ func mahjongEffectText(session: MahjongSessionState, draft: MahjongFormDraft, tr
 
     guard action == .selfDraw || action == .discardWin else { return "" }
     var items: [String] = []
+    if draft.winKind != .normal {
+        items.append(NSLocalizedString("mahjong_total_fan_hint", value: "请填含牌型的总番数", comment: ""))
+    }
     if action == .selfDraw {
         let bonus = NSLocalizedString("mahjong_self_draw_rule", value: "自摸加分", comment: "")
         switch session.setup.tableOptions.selfMode {

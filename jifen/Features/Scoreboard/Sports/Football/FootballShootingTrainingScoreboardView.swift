@@ -321,7 +321,7 @@ struct FootballShootingTrainingScoreboardView: View {
                     scoreBaseScale: 0.85,
                     isLargeScreen: Theme.usesPadLayout
                 )
-            ).scoreFontSize
+            ).linkedScoreSize
             let contentHeight = max(1, proxy.size.height - topInset - bottomInset)
             // 横屏两行向外移，给上下角的操作按钮保留间距。
             let outwardShift = rowCount == 2 ? min(30, contentHeight * 0.21) : 0
@@ -330,8 +330,8 @@ struct FootballShootingTrainingScoreboardView: View {
                 Text("\(count)")
                     .font(.system(size: scoreSize, weight: .bold))
                     .monospacedDigit()
+                    .sharedScoreSize(scoreSize)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.5)
                     .foregroundStyle(.white)
                     .frame(width: proxy.size.width, height: contentHeight)
                     .offset(y: made ? outwardShift : -outwardShift)

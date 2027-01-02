@@ -60,7 +60,7 @@ struct BadmintonOpeningCourtDialog: View {
     var body: some View {
         GeometryReader { proxy in
             let compact = proxy.size.height < 380
-            let courtHeight: CGFloat = compact ? 108 : 138
+            let courtHeight: CGFloat = compact ? 108 : 140
             let contentMaxHeight = max(80, proxy.size.height - 164)
             ZStack {
                 Color.black.opacity(0.40)
@@ -173,7 +173,7 @@ struct BadmintonOpeningCourtDialog: View {
             .lineLimit(2)
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            if !tennis {
+            if !tennis && !nextGame {
                 Button {
                     court = court.swappingEnds()
                     VibrationManager.shared.vibrateLight()
@@ -192,7 +192,6 @@ struct BadmintonOpeningCourtDialog: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("badminton_opening_swap_ends")
-                .disabled(nextGame).opacity(nextGame ? 0 : 1)
             }
         }
     }
@@ -226,6 +225,7 @@ struct BadmintonOpeningCourtDialog: View {
                 swapPlayersButton(screenLeft: screenLeft)
                     .frame(maxWidth: .infinity, alignment: screenLeft ? .leading : .trailing)
                     .padding(.horizontal, 12)
+                    .zIndex(1)
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
@@ -323,6 +323,8 @@ struct BadmintonOpeningCourtDialog: View {
             .overlay(
                 Capsule().stroke(ping || pickle ? Color(hex: "A6CEF4") : CourtPalette.swapBorder, lineWidth: 1)
             )
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(locked)

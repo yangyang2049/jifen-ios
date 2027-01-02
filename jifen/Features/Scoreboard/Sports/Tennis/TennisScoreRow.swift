@@ -83,7 +83,7 @@ struct TennisScoreRow: View {
             mainScore.frame(maxWidth: .infinity)
         } else {
             let width = min(
-                ScoreboardLayoutMetrics.tennisMainScoreColumnWidth(fontSize: typography.scoreFontSize),
+                ScoreboardLayoutMetrics.tennisMainScoreColumnWidth(fontSize: typography.linkedScoreSize),
                 panelSize.width * 0.46
             )
             mainScore.frame(width: width)
@@ -102,14 +102,12 @@ struct TennisScoreRow: View {
     }
 
     private var mainScore: some View {
-        // 对齐鸿蒙：主分最小缩到 12pt，避免小屏或长文案被裁切。
-        let minimumScale = min(0.5, 12 / max(1, typography.scoreFontSize))
-        return Text(points)
+        Text(points)
+            .font(typographyPreference.font.swiftUIFont(size: typography.linkedScoreSize, weight: .bold))
+            .sharedScoreSize(typography.linkedScoreSize)
             .accessibilityIdentifier(side == .left ? "tennis_score_left" : "tennis_score_right")
-            .font(typographyPreference.font.swiftUIFont(size: typography.scoreFontSize, weight: .bold))
             .foregroundStyle(mainScoreColor)
             .monospacedDigit()
-            .minimumScaleFactor(minimumScale)
             .lineLimit(1)
     }
 

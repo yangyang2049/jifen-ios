@@ -581,13 +581,6 @@ struct ThreePoolBoardView<BoardTools: View>: View {
         return width > 0 ? max(15, min(base, width * 0.2)) : base
     }
 
-    private func scoreFontSize(seat: Int, width: CGFloat, scale: CGFloat) -> CGFloat {
-        let digits = max(1, "\(scores[safe: seat] ?? 0)".count)
-        let base = (trioBalls.count > 0 ? 124 : 150) * scale
-        if width <= 0 { return base }
-        return max(24, min(base, (width * 0.8) / (CGFloat(digits) * 0.62)))
-    }
-
     private func isBench(_ seat: Int) -> Bool {
         endMs < 0 && seat == bench
     }
@@ -676,11 +669,12 @@ struct ThreePoolBoardView<BoardTools: View>: View {
                 }
                 .frame(width: seatWidth, height: 64 * scale)
 
+                let scoreSize = (trioBalls.isEmpty ? 150 : 124) * scale
                 Text("\(scores[safe: seat] ?? 0)")
-                    .font(.system(size: scoreFontSize(seat: seat, width: seatWidth, scale: scale), weight: .bold, design: .rounded))
+                    .font(.system(size: scoreSize, weight: .bold, design: .rounded))
+                    .sharedScoreSize(scoreSize)
                     .foregroundStyle(isBench(seat) ? Color.white.opacity(0.72) : Color.white)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.5)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             }
             .padding(.horizontal, 10)

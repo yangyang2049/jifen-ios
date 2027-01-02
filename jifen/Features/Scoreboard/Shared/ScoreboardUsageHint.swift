@@ -73,6 +73,8 @@ struct ScoreboardUsageHintDescriptor: Equatable, Hashable, Identifiable {
     let gameType: ScoreCore.GameType
     let poolGuide: PoolGuide?
     private var archeryTiePoints = 5
+    var pingPongTarget = 11
+    var pingPongServeEveryFive = false
 
     init(gameType: ScoreCore.GameType) {
         self.gameType = gameType
@@ -191,6 +193,10 @@ struct ScoreboardUsageHintDescriptor: Equatable, Hashable, Identifiable {
             }
         }
         var descriptor = ScoreboardUsageHintDescriptor(gameType: resolved)
+        if resolved == .pingpong || resolved == .pingpongDoubles {
+            descriptor.pingPongServeEveryFive = setup?.pingPongRules.usesFivePointService == true
+            descriptor.pingPongTarget = setup?.pingPongRules.pointsToWinSet ?? 11
+        }
         if resolved == .archeryDual {
             descriptor.archeryTiePoints = ArcheryMatchRules.forFormat(setup?.competitionFormat).setPointsToWin - 1
         }
@@ -272,6 +278,13 @@ final class ScoreboardUsageHintCoordinator {
     }
 
     // Resumed games can lack setup data. Use the restored board before showing its guide.
+    func usePingPongTarget(_ target: Int, everyFive: Bool = false) {
+        guard descriptor.gameType == .pingpong || descriptor.gameType == .pingpongDoubles,
+              descriptor.pingPongTarget != target || descriptor.pingPongServeEveryFive != everyFive else { return }
+        descriptor.pingPongServeEveryFive = everyFive
+        descriptor.pingPongTarget = target
+    }
+
     func usePoolGuide(_ guide: ScoreboardUsageHintDescriptor.PoolGuide?) {
         guard guide != descriptor.poolGuide else { return }
         descriptor = guide.map { .init(poolGuide: $0) } ?? .init(gameType: descriptor.gameType)

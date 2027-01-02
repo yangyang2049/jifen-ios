@@ -42,25 +42,26 @@ struct PairDoublesBoardView: View {
         if batonSeat >= 0 { return statusLabel }
         let current = match.rules.names[shooter]
         if match.opening {
-            return pairTextFormat("pair_h_frame", "Rack %1$d", match.rack) + " · " + current + pairText("pair_h_break", " breaks")
+            return pairTextFormat("pair_h_frame", "Rack %1$d", match.rack) + " · "
+                + pairPlayerAction(current, pairText("pair_h_break", "breaks"))
         }
         let previous = match.rules.names.indices.contains(shot.seat) ? match.rules.names[shot.seat] : ""
         let action: String
         switch shot.kind {
-        case .pot, .solid, .stripe: action = pairText("pair_h_pot", " potted")
-        case .miss: action = shot.opponentOnly == true ? pairText("pair_h_opponent_only", " opponent only") : pairText("pair_h_miss", " missed")
-        case .blackMiss: action = pairText("pair_h_black_miss", " missed 8")
-        case .foul: action = pairText("pair_h_foul", " fouled")
-        case .safe: action = pairText("pair_h_safe", " safety")
-        case .spot: action = pairText("pair_h_spot", " respot 8")
-        case .accept: action = pairText("pair_h_accept", " accepted")
-        case .stay: action = pairText("pair_h_stay", " stays")
+        case .pot, .solid, .stripe: action = pairText("pair_h_pot", "potted")
+        case .miss: action = shot.opponentOnly == true ? pairText("pair_h_opponent_only", "opponent only") : pairText("pair_h_miss", "missed")
+        case .blackMiss: action = pairText("pair_h_black_miss", "missed 8")
+        case .foul: action = pairText("pair_h_foul", "fouled")
+        case .safe: action = pairText("pair_h_safe", "safety")
+        case .spot: action = pairText("pair_h_spot", "respot 8")
+        case .accept: action = pairText("pair_h_accept", "accepted")
+        case .stay: action = pairText("pair_h_stay", "stays")
         case .correct: return pairText("pair_change", "Correction") + " · " + current
         default: return ""
         }
         let next = match.free ? pairTextFormat("pair_h_dot_free", "%1$@ · %2$@", current, statusLabel)
-            : current + (shot.seat == shooter ? pairText("pair_h_continue", " continues") : pairText("pair_h_receive", " up"))
-        return previous + action + " · " + next
+            : pairPlayerAction(current, shot.seat == shooter ? pairText("pair_h_continue", "continues") : pairText("pair_h_receive", "up"))
+        return pairPlayerAction(previous, action) + " · " + next
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -184,7 +185,8 @@ struct PairDoublesBoardView: View {
         return GeometryReader { geo in
             Text(String(match.score.indices.contains(side) ? match.score[side] : 0))
                 .font(.system(size: min(450, geo.size.height * 1.04), weight: .bold))
-                .lineLimit(1).minimumScaleFactor(0.3)
+                .sharedScoreSize(min(450, geo.size.height * 1.04))
+                .lineLimit(1)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier("pair_score_\(side)")
                 .overlay(alignment: isLeft ? .topLeading : .topTrailing) {

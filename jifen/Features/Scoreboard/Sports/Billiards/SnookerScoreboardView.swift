@@ -785,7 +785,10 @@ struct SnookerScoreboardView: View {
                 )
             },
             bottomBar: { _ in AnyView(snookerBottomBar()) },
-            openingPending: openingDraft != nil || state.doubles?.choosingOpeners == true || state.doubles?.choosingBlack == true,
+            // During replay the previous board is still mounted beneath the
+            // record cover. Remove its floating rails just as during opening.
+            openingPending: showFinishedRecordDetail || showGameOverDialog || openingDraft != nil
+                || state.doubles?.choosingOpeners == true || state.doubles?.choosingBlack == true,
             panelContentBottomInset: Theme.usesPadLayout ? 112 : 86,
             rosterHeight: rosterBandHeight,
             topCenter: { preference, containerSize, appearance in

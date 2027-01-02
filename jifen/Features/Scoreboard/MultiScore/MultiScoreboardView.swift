@@ -495,6 +495,7 @@ struct MultiScoreboardView: View {
                                     index: playerIndex, player: players[playerIndex], height: cellHeight,
                                     seatNumber: showsSeatNumbers ? playerIndex + 1 : nil,
                                     scoreBottomInset: bottomInset,
+                                    pagedRosterScores: layout.paginated ? players.map(\.score) : nil,
                                     nameInsets: EdgeInsets(
                                         top: rowIndex == 0 ? safeArea.top : 0,
                                         leading: columnIndex == 0 ? safeArea.leading : 0,
@@ -661,6 +662,7 @@ struct MultiScoreboardView: View {
         height: CGFloat,
         seatNumber: Int? = nil,
         scoreBottomInset: CGFloat = 0,
+        pagedRosterScores: [Int]? = nil,
         nameInsets: EdgeInsets
     ) -> some View {
         MultiScorePlayerCell(
@@ -668,7 +670,8 @@ struct MultiScoreboardView: View {
             scoreBottomInset: scoreBottomInset, nameInsets: nameInsets,
             typographyPreference: typographySession.effectivePreference, gridStyle: gridStyle,
             backgroundHex: gridStyle.backgroundHex(index: index),
-            roundDelta: isRoundMode ? ledger.delta(at: index) : nil
+            roundDelta: isRoundMode ? ledger.delta(at: index) : nil,
+            pagedRosterScores: pagedRosterScores
         )
         .contentShape(Rectangle())
         .gesture(

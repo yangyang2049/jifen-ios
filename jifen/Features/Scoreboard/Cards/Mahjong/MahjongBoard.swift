@@ -51,17 +51,29 @@ struct MahjongLaunchHost: View {
     let target: MahjongLaunchTarget
     let close: () -> Void
 
-    var body: some View {
+    private var entryTransitionGameType: GameType? {
         switch target {
-        case .local(let setup):
-            MahjongScoreboardView(initialSetup: setup, onClose: close)
-        case .createRoom(let setup, let color):
-            MahjongRoomView(initialAction: .create(setup), initialColor: color, onClose: close)
-        case .joinRoom(let code, let seat, let color):
-            MahjongRoomView(initialAction: .join(code: code, seat: seat), initialColor: color, onClose: close)
-        case .myRooms(let color):
-            MahjongRoomView(initialAction: .mine, initialColor: color, onClose: close)
+        case .local, .createRoom, .joinRoom:
+            return .mahjong
+        case .myRooms:
+            return nil
         }
+    }
+
+    var body: some View {
+        Group {
+            switch target {
+            case .local(let setup):
+                MahjongScoreboardView(initialSetup: setup, onClose: close)
+            case .createRoom(let setup, let color):
+                MahjongRoomView(initialAction: .create(setup), initialColor: color, onClose: close)
+            case .joinRoom(let code, let seat, let color):
+                MahjongRoomView(initialAction: .join(code: code, seat: seat), initialColor: color, onClose: close)
+            case .myRooms(let color):
+                MahjongRoomView(initialAction: .mine, initialColor: color, onClose: close)
+            }
+        }
+        .environment(\.scoreboardEntryGameType, entryTransitionGameType)
     }
 }
 

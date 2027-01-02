@@ -209,6 +209,7 @@ struct ThreePoolScoreboardView: View {
 
             let boardBlocked = dealing || panel != .none || choice != .none || isEnded || isBetween
             board
+                .disabled(dealing)
                 .allowsHitTesting(!boardBlocked)
                 .accessibilityHidden(boardBlocked)
 

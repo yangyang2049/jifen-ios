@@ -38,14 +38,11 @@ struct CourtDoublesEditPanel<Field: View, Scores: View>: View {
                 field(slots.bottom)
             }
             .padding(.horizontal, Theme.usesPadLayout ? 12 : 8)
-            .padding(.top, Theme.usesPadLayout ? 12 : 6)
-            .frame(height: namesHeight, alignment: .top)
+            .frame(height: namesHeight)
 
             scores(namesHeight)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.top, ScoreboardLayoutMetrics.nameTopPadding(panelHeight: size.height, isEditMode: true))
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

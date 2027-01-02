@@ -592,7 +592,7 @@ struct TennisScoreboardView: View {
             reservedHeight: 80
         )
         let mainSize = ScoreboardLayoutMetrics.editMainScoreFontSize(
-            regularSize: typography.scoreFontSize
+            regularSize: typography.linkedScoreSize
         )
         let secondarySize = typography.secondaryFontSize * 0.72
         return VStack(spacing: Theme.usesPadLayout ? 16 : 8) {
@@ -605,9 +605,7 @@ struct TennisScoreboardView: View {
             )
         }
         .padding(.horizontal, Theme.usesPadLayout ? 36 : 16)
-        .padding(.top, ScoreboardLayoutMetrics.nameTopPadding(panelHeight: size.height, isEditMode: true))
-        .padding(.bottom, Theme.usesPadLayout ? 36 : 12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func doublesHalf(_ screenSide: MatchSide, size: CGSize) -> some View {
@@ -701,7 +699,7 @@ struct TennisScoreboardView: View {
             )
         } scores: { namesHeight in
             let editLayout = ScoreboardLayoutMetrics.tennisDoublesEditLayout(
-                regularMainSize: typography.scoreFontSize,
+                regularMainSize: typography.linkedScoreSize,
                 regularSecondarySize: typography.secondaryFontSize,
                 panelHeight: size.height,
                 namesRegionHeight: namesHeight,

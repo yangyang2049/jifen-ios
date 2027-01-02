@@ -155,3 +155,58 @@ nonisolated enum BadmintonOpeningCourtLayout {
         return next
     }
 }
+
+/// 双打首局开赛站位确认策略（Setup 阶段与计分板回退阶段共用）。
+nonisolated enum DoublesOpeningCourtPolicy {
+    /// 返回在 Setup 页面需要弹出首局站位确认的双打项目；无需确认的项目返回 nil。
+    ///
+    /// 覆盖羽毛球双打、乒乓球双打、匹克球双打、网球双打、软式网球双打与板式网球（默认双打）；
+    /// 单打、桌上足球双打、毽球、沙滩排球、斯诺克/黑八双打等无需站位确认的项目返回 nil。
+    static func setupOpeningCourtSport(
+        for gameType: GameType,
+        isSingles: Bool,
+        inGroup: Bool = false
+    ) -> ScoreCore.GameType? {
+        if inGroup {
+            guard !isSingles else { return nil }
+            switch gameType {
+            case .badminton: return .badmintonDoubles
+            case .pingpong: return .pingpongDoubles
+            case .pickleball: return .pickleballDoubles
+            case .tennis: return .tennisDoubles
+            default: return nil
+            }
+        }
+        switch gameType {
+        case .badminton:
+            return isSingles ? nil : .badmintonDoubles
+        case .pingpong:
+            return isSingles ? nil : .pingpongDoubles
+        case .pickleball:
+            return isSingles ? nil : .pickleballDoubles
+        case .padel:
+            return .tennisDoubles
+        case .tennis, .softTennis:
+            return isSingles ? nil : .tennisDoubles
+        default:
+            return nil
+        }
+    }
+
+    /// Rally 计分板进入时是否仍需在板内弹出首局站位确认（仅作未经过 Setup 确认入口的回退）。
+    /// Setup 已确认 `confirmedOpeningCourt` 时首局不再重复弹窗；第二局及以后的乒乓双打
+    /// 仍由 `pendingPingPongOpening` 在横屏计分板内触发。
+    static func requiresInBoardSetOneOpeningCourt(
+        gameType: ScoreCore.GameType,
+        collaborative: Bool,
+        resuming: Bool,
+        watchLinked: Bool,
+        confirmedOpeningCourt: BadmintonOpeningCourt?
+    ) -> Bool {
+        [.badmintonDoubles, .pingpongDoubles, .pickleballDoubles].contains(gameType)
+            && !collaborative
+            && !resuming
+            && !watchLinked
+            && confirmedOpeningCourt == nil
+    }
+}

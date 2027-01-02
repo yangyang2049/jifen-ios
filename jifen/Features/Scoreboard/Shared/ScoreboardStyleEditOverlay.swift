@@ -243,7 +243,10 @@ struct ScoreboardStyleEditOverlayView: View {
             VStack(spacing: 0) {
                 if fullPreview {
                     ZStack {
-                        workbenchPreview(viewport: previewViewport(geometry.size)).frame(maxWidth: .infinity, maxHeight: .infinity)
+                        // Keep the clock and bottom statistics clear of the switching controls.
+                        workbenchPreview(viewport: previewViewport(geometry.size))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .padding(.bottom, 68)
                             .accessibilityElement(children: .contain)
                             .accessibilityIdentifier("scoreboard_style_full_match_preview")
                         VStack {
@@ -654,6 +657,7 @@ struct ScoreboardStyleEditOverlayView: View {
             .frame(width: sideW)
         }
         .frame(width: viewport.width, height: viewport.height)
+        .scoreSizeGroup()
     }
 
     private func basketballLocalPanel(
@@ -687,6 +691,8 @@ struct ScoreboardStyleEditOverlayView: View {
             fontCode: (ScoreboardFont(displayCode: state.appearance.fontCode) ?? .default).wireCode
         )
         let slotKey = slot.rawValue
+        let scoreSize = resolved.scoreFontSize
+            * ScoreboardLayoutMetrics.threeDigitMainScoreScale(scoreText: "\(team?.score ?? 0)")
         return ZStack {
             Color(hex: style.panelColor(slot: slotKey) ?? state.appearance.backgroundHex)
             VStack(spacing: 0) {
@@ -704,14 +710,11 @@ struct ScoreboardStyleEditOverlayView: View {
                     .styleElementSelectable(.teamName, slotKey: slot)
                 Spacer(minLength: 0)
                 Text("\(team?.score ?? 0)")
-                    .font(typography.font.swiftUIFont(
-                        size: resolved.scoreFontSize
-                            * ScoreboardLayoutMetrics.threeDigitMainScoreScale(scoreText: "\(team?.score ?? 0)")
-                    ))
+                    .font(typography.font.swiftUIFont(size: scoreSize))
                     .monospacedDigit()
                     .foregroundStyle(Color(hex: style.renderColor("mainScore", slot: slotKey) ?? "#FFFFFF"))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.4)
+                    .sharedScoreSize(scoreSize)
                     .frame(maxWidth: .infinity)
                     .styleElementSelectable(.mainScore, slotKey: slot)
                 Spacer(minLength: 0)
@@ -747,11 +750,10 @@ struct ScoreboardStyleEditOverlayView: View {
                 .frame(height: 36)
                 .background(castPreview == cast ? StyleEditPalette.accentGreen.opacity(0.22) : .clear,
                             in: RoundedRectangle(cornerRadius: floating ? 18 : 10))
+                .frame(minHeight: 48)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        // 视觉 36，命中区 48（iOS HIG / Material 最小触摸目标）。
-        .frame(minHeight: 48)
-        .contentShape(Rectangle())
         .accessibilityAddTraits(castPreview == cast ? .isSelected : [])
         .accessibilityIdentifier("scoreboard_style_\(tagPrefix)_\(cast ? "cast" : "phone")")
     }

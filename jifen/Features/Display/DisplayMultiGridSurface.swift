@@ -106,7 +106,6 @@ struct DisplayMultiGridSurface: View {
         let placeholderMark = pagedGrid == nil ? "—" : ""
         let singleRow = rowCount == 1 && (3...4).contains(players.count) && viewport.width >= viewport.height &&
             ["multi_scoreboard", "nine_ball", "doudizhu", "uno"].contains(state.gameType)
-        let longestScore = CGFloat(max(2, players.map { String($0.score ?? 0).count }.max() ?? 0))
         let nameScale = CGFloat(typographyPreference.nameMultiplier) / max(0.01, CGFloat(projectionBaseScale))
         let scoreScale = CGFloat(typographyPreference.scoreMultiplier)
 
@@ -154,7 +153,7 @@ struct DisplayMultiGridSurface: View {
                                         nameHorizontalPadding: nameHorizontalPadding,
                                         singleRow: singleRow,
                                         nameFont: singleRow ? min(cellHeight * 0.078, cellWidth * 0.16) * nameScale : typography.nameFontSize,
-                                        scoreFont: singleRow ? min(cellHeight * 0.28 * scoreScale, cellWidth * 1.15 / longestScore) : typography.scoreFontSize,
+                                        scoreFont: Self.tileScoreCeiling(singleRow: singleRow, cellHeight: cellHeight, scoreScale: scoreScale, typography: typography),
                                         panelColor: Color(hex: panelHex ?? player.color ?? slot.panel),
                                         textColor: Color(hex: scoreHex ?? "#FFFFFF"),
                                         nameColor: Color(hex: nameHex ?? "#FFFFFF"),
@@ -245,6 +244,15 @@ struct DisplayMultiGridSurface: View {
                 unoTargetBadge(target: target)
             }
         }
+    }
+
+    static func tileScoreCeiling(
+        singleRow: Bool,
+        cellHeight: CGFloat,
+        scoreScale: CGFloat,
+        typography: ScoreboardTypographyResult
+    ) -> CGFloat {
+        singleRow ? cellHeight * 0.28 * scoreScale : typography.linkedScoreSize
     }
 
     /// 投屏端名称与次级文字按投影基线放大；主分维持原算法（对齐安卓/鸿蒙）。
@@ -496,6 +504,7 @@ struct DisplayMultiGridSurface: View {
                                 .position(x: w * 0.5, y: h * 0.20)
                             Text(String(score))
                                 .font(scoreDisplayFont(size: unit * 0.46))
+                                .sharedScoreSize(unit * 0.46)
                                 .foregroundStyle(textColor)
                                 .position(x: w * 0.5, y: h * 0.50)
                             Text(delta > 0 ? "+\(delta)" : String(delta))
@@ -588,9 +597,10 @@ struct DisplayMultiGridSurface: View {
                 .padding(.horizontal, max(8, nameHorizontalPadding))
                 Text("\(score)")
                     .font(scoreDisplayFont(size: fittedScore))
+                    .sharedScoreSize(fittedScore)
                     .foregroundStyle(textColor)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.3)
+                    .padding(.horizontal, Theme.sm)
                 if let roundDelta {
                     Text(MultiRoundText.signed(roundDelta))
                         .font(scoreDisplayFont(size: max(12, fittedName * 0.65), weight: .semibold))

@@ -633,14 +633,24 @@ struct DoudizhuScoreboardView: View {
                 isLargeScreen: Theme.usesPadLayout
             )
         )
-        let scoreSize = typography.scoreFontSize
+        let scoreSize = typography.linkedScoreSize
         let nameSize = typography.nameFontSize
         let hasHorizontalEditInset = leadingSafeInset > 0 || trailingSafeInset > 0
         return ZStack {
             panelColor(for: index)
             if isEditMode {
-                let editOffset = ScoreboardLayoutMetrics.editContentVerticalOffset(panelHeight: panelSize.height)
-                ZStack {
+                VStack(spacing: typography.nameToScoreSpacing) {
+                    ScoreboardNameEditorField(
+                        placeholder: NSLocalizedString("multi_score_player_default", value: "玩家", comment: ""),
+                        text: playerNameBinding(index),
+                        nameType: ScoreboardCommonNamePolicy.nameType(for: .doudizhu),
+                        scoreboardFont: typographySession.effectivePreference.font,
+                        textColor: textColor,
+                        useCardPlayerLabel: true,
+                        accessibilityIdentifier: "doudizhu_player_\(index)_name_editor"
+                    )
+                    .disabled(room != nil)
+                    .padding(.horizontal, 16)
                     HStack(spacing: hasHorizontalEditInset ? 10 : 16) {
                         doudizhuEditCircleButton(systemName: "minus") {
                             adjustDoudizhuEditScore(index: index, delta: -1)
@@ -650,47 +660,27 @@ struct DoudizhuScoreboardView: View {
                                 size: ScoreboardLayoutMetrics.editMainScoreFontSize(regularSize: scoreSize)
                             ))
                             .monospacedDigit()
+                            .sharedScoreSize(ScoreboardLayoutMetrics.editMainScoreFontSize(regularSize: scoreSize))
                             .foregroundColor(textColor)
                         .styleElementSelectable(.teamName, slotKey: slotKey(for: index))
-                            .minimumScaleFactor(0.5)
                             .lineLimit(1)
                         doudizhuEditCircleButton(systemName: "plus") {
                             adjustDoudizhuEditScore(index: index, delta: 1)
                         }
                     }
-                    .padding(.leading, leadingSafeInset)
-                    .padding(.trailing, trailingSafeInset)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .offset(y: editOffset)
-
-                    VStack(spacing: 0) {
-                        ScoreboardNameEditorField(
-                            placeholder: NSLocalizedString("multi_score_player_default", value: "玩家", comment: ""),
-                            text: playerNameBinding(index),
-                            nameType: ScoreboardCommonNamePolicy.nameType(for: .doudizhu),
-                            scoreboardFont: typographySession.effectivePreference.font,
-                            textColor: textColor,
-                            useCardPlayerLabel: true,
-                            accessibilityIdentifier: "doudizhu_player_\(index)_name_editor"
-                        )
-                        .disabled(room != nil)
-                        .padding(.horizontal, 16)
-                        .padding(.leading, leadingSafeInset)
-                        .padding(.trailing, trailingSafeInset)
-                        .padding(.top, ScoreboardLayoutMetrics.nameTopPadding(panelHeight: panelSize.height))
-                        Spacer(minLength: 0)
-                    }
-                    .offset(y: editOffset)
+                    .scoreboardEditControlRow()
                 }
+                .padding(.leading, leadingSafeInset)
+                .padding(.trailing, trailingSafeInset)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 VStack(spacing: ScoreboardLayoutMetrics.mainToSetSpacing(halfViewportHeight: panelSize.height)) {
                     Text("\(player.score)")
                         .font(typographySession.effectivePreference.font.swiftUIFont(size: scoreSize))
                         .monospacedDigit()
+                        .sharedScoreSize(scoreSize)
                         .foregroundColor(appearance.elementForeground(.mainScore, slotKey: renderSlotKey(for: index)))
                         .styleElementSelectable(.mainScore, slotKey: slotKey(for: index))
-                        .minimumScaleFactor(0.4)
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

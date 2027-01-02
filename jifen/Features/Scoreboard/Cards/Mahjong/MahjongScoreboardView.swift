@@ -146,6 +146,7 @@ struct MahjongScoreboardView: View {
             }
         }
         .background(Color.black.ignoresSafeArea())
+        .modifier(ScoreboardEntrySurface(orientation: nil))
         .statusBarHidden()
         .keepsScreenAwake(PreferencesManager.shared.keepScoreboardScreenOn)
         .cloudSyncSharingEntryOverlay(respectsSafeArea: true)

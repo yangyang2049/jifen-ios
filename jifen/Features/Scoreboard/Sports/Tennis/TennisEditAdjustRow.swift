@@ -30,11 +30,11 @@ struct TennisEditAdjustRow: View {
             )
             Text(value)
                 .font(style.font.swiftUIFont(size: fontSize, weight: .bold))
+                .sharedScoreSize(fontSize, enabled: !useSecondaryColor)
                 .foregroundStyle(useSecondaryColor
                     ? style.palette.secondary
                     : style.palette.foreground)
                 .monospacedDigit()
-                .minimumScaleFactor(0.5)
                 .lineLimit(1)
                 .frame(minWidth: Theme.usesPadLayout ? 100 : 70)
             tennisEditControl(
@@ -44,6 +44,7 @@ struct TennisEditAdjustRow: View {
                 action: onIncrement
             )
         }
+        .scoreboardEditControlRow()
         .overlay {
             if !label.isEmpty {
                 Text(label)

@@ -8,6 +8,7 @@
 //
 
 import CoreGraphics
+import Foundation
 
 struct MultiScorePageLayout: Equatable {
     let capacity: Int
@@ -54,6 +55,28 @@ enum MultiScorePaging {
 
     static func allowsSwipeUndo(gameType: GameType, playerCount: Int) -> Bool {
         !usesPaging(gameType: gameType, playerCount: playerCount)
+    }
+
+    /// 分页模式下按全量名单（含未挂载的其他页）的最大比分宽度预算公共字号上限，
+    /// 避免第 1 页小比分用大号字、翻到含大比分的页突然缩小（对齐鸿蒙
+    /// `MultiScoreGridSession.sharedScoreFontSize` 的 `layout.paged` 分支）。
+    /// 非分页网格继续按当前已挂载视图通过 `scoreSizeGroup` 实测合并。
+    static func pagedCommonScoreCeiling(
+        scores: [Int],
+        baseCeiling: CGFloat,
+        slotWidth: CGFloat,
+        measureWidth: (String, CGFloat) -> CGFloat
+    ) -> CGFloat {
+        let ceiling = max(1, baseCeiling)
+        let widthLimit = max(1, slotWidth)
+        var common = ceiling
+        for value in Set(scores.map(String.init)) where !value.isEmpty {
+            let fullWidth = measureWidth(value, ceiling)
+            guard fullWidth > widthLimit, fullWidth > 0 else { continue }
+            let fitted = max(1, (widthLimit / fullWidth * ceiling * 10).rounded(.down) / 10)
+            common = min(common, fitted)
+        }
+        return common
     }
 
     static func layout(

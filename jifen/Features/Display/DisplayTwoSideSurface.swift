@@ -404,10 +404,10 @@ struct DisplayTwoSideSurface: View {
             }
             Text(side.scoreText)
                 .font(scoreFont(size: model.scoreFontSize))
+                .sharedScoreSize(model.scoreFontSize)
                 .foregroundStyle(Color(hex: side.mainHex))
                 .styleElementSelectable(.mainScore, slotKey: slot)
                 .lineLimit(1)
-                .minimumScaleFactor(0.3)
                 // 缩放长比分时固定两侧行高，给中线击球指示留出空间。
                 .courtScore(left: isLeft, enabled: state.gameType == "pingpong" || state.gameType == "badminton",
                             insets: courtInsets)
@@ -504,10 +504,10 @@ struct DisplayTwoSideSurface: View {
     private func tennisMainScore(side: DisplayTwoSideSideModel, isLeft: Bool, width: CGFloat) -> some View {
         Text(side.scoreText)
             .font(scoreFont(size: model.scoreFontSize))
+            .sharedScoreSize(model.scoreFontSize)
             .foregroundStyle(Color(hex: side.mainHex))
             .styleElementSelectable(.mainScore, slotKey: isLeft ? .sideLeft : .sideRight)
             .lineLimit(1)
-            .minimumScaleFactor(0.4)
             .frame(width: width)
     }
 

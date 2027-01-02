@@ -49,7 +49,6 @@ struct RallyEditPanel: View {
                 )
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .offset(y: ScoreboardLayoutMetrics.editContentVerticalOffset(panelHeight: size.height))
         }
     }
 
@@ -123,8 +122,8 @@ struct RallyEditPanel: View {
     private func scoreRows(typography: ScoreboardTypographyResult, spacing: CGFloat) -> some View {
         let large = Theme.usesPadLayout
         let mainSize = compact
-            ? ScoreboardLayoutMetrics.doublesEditMainScoreFontSize(regularSize: typography.scoreFontSize, isLargeScreen: large)
-            : ScoreboardLayoutMetrics.editMainScoreFontSize(regularSize: typography.scoreFontSize)
+            ? ScoreboardLayoutMetrics.doublesEditMainScoreFontSize(regularSize: typography.linkedScoreSize, isLargeScreen: large)
+            : ScoreboardLayoutMetrics.editMainScoreFontSize(regularSize: typography.linkedScoreSize)
         let setSize = compact
             ? ScoreboardLayoutMetrics.doublesEditSecondaryScoreFontSize(regularSize: typography.secondaryFontSize, isLargeScreen: large)
             : typography.secondaryFontSize
@@ -158,12 +157,13 @@ struct RallyEditPanel: View {
             Text("\(value)")
                 .font(style.preference.font.swiftUIFont(size: fontSize))
                 .monospacedDigit()
+                .sharedScoreSize(fontSize, enabled: !useSecondaryColor)
                 .foregroundStyle(useSecondaryColor ? palette.secondary : palette.foreground)
-                .minimumScaleFactor(0.5)
                 .lineLimit(1)
                 .frame(minWidth: valueMinWidth)
             editCircleButton(systemName: "plus", enabled: true, size: controlSize) { adjust(1) }
         }
+        .scoreboardEditControlRow()
     }
 
     private func editCircleButton(

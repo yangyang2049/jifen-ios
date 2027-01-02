@@ -159,6 +159,23 @@ extension NineBallChaseKind {
         case .handoff: NSLocalizedString("nine_ball_handoff", value: "让杆", comment: "")
         }
     }
+
+    /// 统计格短标签专用 key（对齐鸿蒙 fourPortrait 与安卓统计格），不改事件弹窗/记录使用的 chaseTitle。
+    var gridTitleKey: String {
+        switch self {
+        case .bigGold: return "nine_grid_big_gold"
+        case .smallGold: return "nine_grid_small_gold"
+        case .goldenNine: return "nine_grid_golden"
+        case .normalWin: return "nine_grid_normal"
+        case .ballInHand: return "nine_grid_ball_in_hand"
+        case .foul: return "nine_ball_foul"
+        case .handoff: return "nine_ball_handoff"
+        }
+    }
+
+    var gridTitle: String {
+        NSLocalizedString(gridTitleKey, value: chaseTitle, comment: "")
+    }
 }
 
 extension NineBallChaseState {

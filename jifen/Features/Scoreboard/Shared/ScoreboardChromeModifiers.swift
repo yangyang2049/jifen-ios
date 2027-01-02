@@ -7,6 +7,7 @@ extension EnvironmentValues {
     @Entry var scoreboardEntryHintPending = false
     @Entry var scoreboardEntryGameType: GameType? = nil
     @Entry var scoreboardEntryPresentation: ScoreboardEntryPresentation? = nil
+    @Entry var scoreboardEntryTransitionSuppressed = false
 }
 
 /// 入口展示协调：转场遮罩结束后才允许首次使用说明出现，使用说明关闭后
@@ -26,11 +27,13 @@ final class ScoreboardEntryPresentation {
     }
 }
 
-/// Pure policy governing the iPhone portrait-to-landscape scoreboard entry transition.
+/// Pure policy governing the full-screen scoreboard entry transition across all games.
 enum ScoreboardEntryTransitionPolicy {
     /// 对齐鸿蒙 `ScoreboardEntryTransition` 的 1500ms 兜底，超时强制淡出遮罩。
     static let fallbackTimeoutMs: Int = 1_500
     static let readyDismissDelayMs: Int = 80
+    /// 无需方向切换（如竖屏/自由方向/平板）时的最小稳定停留时长，确保项目图标清晰呈现并等待计分板就绪。
+    static let sameOrientationDismissDelayMs: Int = 360
     /// 对齐鸿蒙遮罩退场 `OPACITY.animation({ duration: 110 })`。
     static let dismissFadeDuration: Double = 0.11
 
@@ -39,14 +42,48 @@ enum ScoreboardEntryTransitionPolicy {
         return orientation.contains(.landscape) && !orientation.contains(.portrait)
     }
 
+    static func requestsPortraitOnly(_ orientation: UIInterfaceOrientationMask?) -> Bool {
+        guard let orientation else { return false }
+        return orientation.contains(.portrait) && !orientation.contains(.landscape)
+    }
+
+    static func requiresOrientationSwitch(
+        targetOrientation: UIInterfaceOrientationMask?,
+        currentInterfaceOrientation: UIInterfaceOrientation?,
+        viewportSize: CGSize
+    ) -> Bool {
+        let isCurrentlyLandscape: Bool
+        let isCurrentlyPortrait: Bool
+        if viewportSize.width > 0 && viewportSize.height > 0 {
+            isCurrentlyLandscape = viewportSize.width > viewportSize.height
+            isCurrentlyPortrait = viewportSize.height > viewportSize.width
+        } else if let currentInterfaceOrientation {
+            isCurrentlyLandscape = currentInterfaceOrientation.isLandscape
+            isCurrentlyPortrait = currentInterfaceOrientation.isPortrait
+        } else {
+            return false
+        }
+        if requestsLandscapeOnly(targetOrientation) {
+            return isCurrentlyPortrait
+        }
+        if requestsPortraitOnly(targetOrientation) {
+            return isCurrentlyLandscape
+        }
+        return false
+    }
+
     static func isOrientationReady(
         targetOrientation: UIInterfaceOrientationMask?,
         viewportSize: CGSize
     ) -> Bool {
-        guard requestsLandscapeOnly(targetOrientation) else { return true }
-        return viewportSize.width > 0
-            && viewportSize.height > 0
-            && viewportSize.width > viewportSize.height
+        guard viewportSize.width > 0 && viewportSize.height > 0 else { return false }
+        if requestsLandscapeOnly(targetOrientation) {
+            return viewportSize.width > viewportSize.height
+        }
+        if requestsPortraitOnly(targetOrientation) {
+            return viewportSize.height > viewportSize.width
+        }
+        return true
     }
 
     static func shouldShowTransition(
@@ -57,16 +94,10 @@ enum ScoreboardEntryTransitionPolicy {
         reduceMotion: Bool,
         animationsEnabled: Bool = UIView.areAnimationsEnabled
     ) -> Bool {
-        guard !usesPadLayout,
-              !reduceMotion,
-              animationsEnabled,
-              requestsLandscapeOnly(targetOrientation) else {
+        guard !reduceMotion, animationsEnabled else {
             return false
         }
-        if viewportSize.width > 0 && viewportSize.height > 0 {
-            return viewportSize.height > viewportSize.width
-        }
-        return currentInterfaceOrientation?.isPortrait == true
+        return true
     }
 
     static func iconAssetName(for gameType: GameType?) -> String? {
@@ -170,33 +201,396 @@ private struct ScoreboardPortraitToLandscapeTransitionOverlay: View {
     }
 }
 
+/// 将全屏开赛转场遮罩直接挂载到应用主 `UIWindow`（而非被 `NavigationStack` 推入的子页面内），
+/// 使其从出现首帧起即锁定在窗口坐标系 `(0, 0)` 并完整覆盖安全区与方向切换，不随 push 动画横移露边。
+@MainActor
+final class ScoreboardEntryTransitionWindowPresenter {
+    static let shared = ScoreboardEntryTransitionWindowPresenter()
+
+    private final class ActiveOverlay {
+        let ownerID: UUID
+        let hostController: UIHostingController<ScoreboardPortraitToLandscapeTransitionOverlay>
+        weak var window: UIWindow?
+        var colorScheme: ColorScheme
+        var isDismissing = false
+        var fallbackTask: Task<Void, Never>?
+        var onDismiss: (() -> Void)?
+
+        init(
+            ownerID: UUID,
+            hostController: UIHostingController<ScoreboardPortraitToLandscapeTransitionOverlay>,
+            window: UIWindow,
+            colorScheme: ColorScheme,
+            onDismiss: (() -> Void)?
+        ) {
+            self.ownerID = ownerID
+            self.hostController = hostController
+            self.window = window
+            self.colorScheme = colorScheme
+            self.onDismiss = onDismiss
+        }
+    }
+
+    private var active: ActiveOverlay?
+    /// 已进入退场或已退场的 owner 门闩，防止退场淡出期间或之后因旋转/重绘触发的
+    /// `updateUIView` / `didMoveToWindow` 将旧遮罩重新挂回窗口导致永久卡屏。
+    private var dismissedOwnerIDs: Set<UUID> = []
+    private var dismissedOwnerOrder: [UUID] = []
+    private static let maxDismissedOwnerHistory = 64
+    private static let postFadeSafetyGraceMs = 250
+
+    var activeOwnerID: UUID? { active?.ownerID }
+    var activeHostView: UIView? { active?.hostController.view }
+    var isActiveDismissing: Bool { active?.isDismissing == true }
+
+    @discardableResult
+    func present(
+        ownerID: UUID,
+        gameType: GameType,
+        colorScheme: ColorScheme,
+        preferredWindow: UIWindow? = nil,
+        onDismiss: (() -> Void)? = nil
+    ) -> Bool {
+        guard !dismissedOwnerIDs.contains(ownerID) else {
+            return false
+        }
+
+        if let current = active, current.ownerID == ownerID {
+            guard !current.isDismissing else { return false }
+            if let onDismiss {
+                current.onDismiss = onDismiss
+            }
+            applyAppearanceAndWindow(
+                to: current,
+                colorScheme: colorScheme,
+                preferredWindow: preferredWindow
+            )
+            return true
+        }
+
+        guard let targetWindow = preferredWindow ?? Self.activeApplicationWindow() else {
+            return false
+        }
+
+        // 保证任意时刻窗口内至多存在一层转场遮罩，避免重复叠层。
+        if let previous = active {
+            tearDown(previous)
+        }
+
+        let hostController = UIHostingController(
+            rootView: ScoreboardPortraitToLandscapeTransitionOverlay(gameType: gameType)
+        )
+        let style = Self.interfaceStyle(for: colorScheme)
+        hostController.safeAreaRegions = []
+        hostController.overrideUserInterfaceStyle = style
+
+        let hostView = hostController.view!
+        hostView.overrideUserInterfaceStyle = style
+        hostView.backgroundColor = .clear
+        hostView.frame = targetWindow.bounds
+        hostView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        hostView.alpha = 1
+        hostView.isHidden = false
+        hostView.isUserInteractionEnabled = false
+        hostView.accessibilityIdentifier = "scoreboard_entry_rotation_transition"
+        hostView.isAccessibilityElement = false
+        hostView.accessibilityElementsHidden = true
+
+        targetWindow.addSubview(hostView)
+        targetWindow.bringSubviewToFront(hostView)
+
+        let entry = ActiveOverlay(
+            ownerID: ownerID,
+            hostController: hostController,
+            window: targetWindow,
+            colorScheme: colorScheme,
+            onDismiss: onDismiss
+        )
+        let safetyTimeoutMs = ScoreboardEntryTransitionPolicy.fallbackTimeoutMs + 300
+        entry.fallbackTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: .milliseconds(safetyTimeoutMs))
+            } catch {
+                return
+            }
+            guard !Task.isCancelled else { return }
+            self?.dismiss(ownerID: ownerID, animated: false, fadeDuration: 0)
+        }
+        active = entry
+        return true
+    }
+
+    /// 仅在指定 owner 仍处于活跃且未退场状态时同步配色与窗口尺寸，绝不重新创建或复活已退场遮罩。
+    func update(
+        ownerID: UUID,
+        colorScheme: ColorScheme,
+        preferredWindow: UIWindow? = nil
+    ) {
+        guard !dismissedOwnerIDs.contains(ownerID),
+              let current = active,
+              current.ownerID == ownerID,
+              !current.isDismissing else { return }
+        applyAppearanceAndWindow(
+            to: current,
+            colorScheme: colorScheme,
+            preferredWindow: preferredWindow
+        )
+    }
+
+    /// 视图锚点被 SwiftUI 卸载时的兜底清理：若尚未进入淡出则立刻移除，避免孤儿遮罩；
+    /// 若已处于正常淡出中则交由淡出完成回调与淡出后兜底定时器收尾，且绝不误关新 owner。
+    func dismissIfNotDismissing(ownerID: UUID) {
+        recordDismissed(ownerID)
+        guard let current = active, current.ownerID == ownerID, !current.isDismissing else { return }
+        tearDown(current)
+    }
+
+    func dismiss(ownerID: UUID, animated: Bool, fadeDuration: Double) {
+        recordDismissed(ownerID)
+        guard let current = active, current.ownerID == ownerID else { return }
+        if !animated || fadeDuration <= 0 {
+            tearDown(current)
+            return
+        }
+        guard !current.isDismissing else { return }
+        current.isDismissing = true
+        current.fallbackTask?.cancel()
+
+        // 淡出动画期间保留短超时兜底：若旋转或转场事务中断 UIView.animate 回调，仍确保必删视图。
+        let postFadeTimeoutMs = Int((fadeDuration * 1_000).rounded()) + Self.postFadeSafetyGraceMs
+        current.fallbackTask = Task { @MainActor [weak self, weak current] in
+            do {
+                try await Task.sleep(for: .milliseconds(postFadeTimeoutMs))
+            } catch {
+                return
+            }
+            guard !Task.isCancelled, let self, let current else { return }
+            self.tearDown(current)
+        }
+
+        let view = current.hostController.view!
+        UIView.animate(
+            withDuration: fadeDuration,
+            delay: 0,
+            options: [.curveEaseOut, .beginFromCurrentState]
+        ) {
+            view.alpha = 0
+        } completion: { [weak self, weak current] _ in
+            MainActor.assumeIsolated {
+                if let self, let current {
+                    self.tearDown(current)
+                } else {
+                    view.layer.removeAllAnimations()
+                    view.isHidden = true
+                    view.removeFromSuperview()
+                }
+            }
+        }
+    }
+
+    private func applyAppearanceAndWindow(
+        to current: ActiveOverlay,
+        colorScheme: ColorScheme,
+        preferredWindow: UIWindow?
+    ) {
+        if current.colorScheme != colorScheme {
+            current.colorScheme = colorScheme
+            let style = Self.interfaceStyle(for: colorScheme)
+            current.hostController.overrideUserInterfaceStyle = style
+            current.hostController.view.overrideUserInterfaceStyle = style
+        }
+        if let window = preferredWindow ?? current.window ?? Self.activeApplicationWindow() {
+            current.window = window
+            let hostView = current.hostController.view!
+            if hostView.superview !== window {
+                hostView.frame = window.bounds
+                window.addSubview(hostView)
+                window.bringSubviewToFront(hostView)
+            } else if hostView.frame != window.bounds {
+                hostView.frame = window.bounds
+            }
+        }
+    }
+
+    private func recordDismissed(_ ownerID: UUID) {
+        guard dismissedOwnerIDs.insert(ownerID).inserted else { return }
+        dismissedOwnerOrder.append(ownerID)
+        if dismissedOwnerOrder.count > Self.maxDismissedOwnerHistory {
+            let evicted = dismissedOwnerOrder.removeFirst()
+            dismissedOwnerIDs.remove(evicted)
+        }
+    }
+
+    private func tearDown(_ overlay: ActiveOverlay) {
+        recordDismissed(overlay.ownerID)
+        overlay.fallbackTask?.cancel()
+        overlay.fallbackTask = nil
+        let view = overlay.hostController.view
+        view?.layer.removeAllAnimations()
+        view?.alpha = 0
+        view?.isHidden = true
+        view?.removeFromSuperview()
+        if active?.ownerID == overlay.ownerID {
+            active = nil
+        }
+        let callback = overlay.onDismiss
+        overlay.onDismiss = nil
+        callback?()
+    }
+
+    private static func interfaceStyle(for colorScheme: ColorScheme) -> UIUserInterfaceStyle {
+        colorScheme == .dark ? .dark : .light
+    }
+
+    private static func activeApplicationWindow() -> UIWindow? {
+        let appScenes = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .filter { $0.session.role == .windowApplication }
+        let preferredScene = appScenes.first(where: { $0.activationState == .foregroundActive })
+            ?? appScenes.first
+        return preferredScene?.windows.first(where: \.isKeyWindow)
+            ?? preferredScene?.windows.first(where: { !$0.isHidden })
+    }
+}
+
+/// 在目标视图首次挂载（Frame 0）时同步将全屏转场遮罩挂到 `UIWindow`，避免 `onAppear` 前首帧闪露或随 push 横移。
+private struct ScoreboardEntryTransitionWindowAnchor: UIViewRepresentable {
+    let ownerID: UUID
+    let gameType: GameType
+    let colorScheme: ColorScheme
+    let onDismiss: () -> Void
+
+    func makeUIView(context: Context) -> AnchorView {
+        let view = AnchorView()
+        view.ownerID = ownerID
+        view.backgroundColor = .clear
+        view.isUserInteractionEnabled = false
+        view.onWindowChange = { [ownerID, gameType, colorScheme, onDismiss] window in
+            guard let window else { return }
+            let presenter = ScoreboardEntryTransitionWindowPresenter.shared
+            if presenter.activeOwnerID == ownerID {
+                presenter.update(
+                    ownerID: ownerID,
+                    colorScheme: colorScheme,
+                    preferredWindow: window
+                )
+            } else {
+                presenter.present(
+                    ownerID: ownerID,
+                    gameType: gameType,
+                    colorScheme: colorScheme,
+                    preferredWindow: window,
+                    onDismiss: onDismiss
+                )
+            }
+        }
+        ScoreboardEntryTransitionWindowPresenter.shared.present(
+            ownerID: ownerID,
+            gameType: gameType,
+            colorScheme: colorScheme,
+            preferredWindow: view.window,
+            onDismiss: onDismiss
+        )
+        return view
+    }
+
+    func updateUIView(_ uiView: AnchorView, context: Context) {
+        uiView.ownerID = ownerID
+        ScoreboardEntryTransitionWindowPresenter.shared.update(
+            ownerID: ownerID,
+            colorScheme: colorScheme,
+            preferredWindow: uiView.window
+        )
+    }
+
+    static func dismantleUIView(_ uiView: AnchorView, coordinator: ()) {
+        uiView.onWindowChange = nil
+        if let ownerID = uiView.ownerID {
+            ScoreboardEntryTransitionWindowPresenter.shared.dismissIfNotDismissing(ownerID: ownerID)
+        }
+    }
+
+    final class AnchorView: UIView {
+        var ownerID: UUID?
+        var onWindowChange: ((UIWindow?) -> Void)?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            onWindowChange?(window)
+        }
+    }
+}
+
 /// Observe the board, not its toolbar. Reopening a menu or editing a score must not
 /// start another entry delay. A resize cancels the pending wait during rotation.
 struct ScoreboardEntrySurface: ViewModifier {
     let orientation: UIInterfaceOrientationMask?
     @Environment(\.scoreboardEntryGameType) private var entryGameType
+    @Environment(\.scoreboardEntryTransitionSuppressed) private var transitionSuppressed
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scoreboardEntryPresentation) private var presentation
+    @State private var ownerID = UUID()
     @State private var viewport: CGSize = .zero
+    @State private var editDoneFrame: CGRect = .zero
     @State private var ready = false
     @State private var hasEvaluatedTransition = false
     @State private var showEntryTransition = false
+    @State private var awaitingOrientationSwitch = false
+    @State private var dismissTask: Task<Void, Never>?
+
+    /// Frame 0 同步判定是否展示全屏转场遮罩，避免进入计分板首帧在 `onAppear` 前短暂闪露底图。
+    private var showsEntryTransitionOverlay: Bool {
+        guard !transitionSuppressed, entryGameType != nil else { return false }
+        if showEntryTransition { return true }
+        guard !hasEvaluatedTransition else { return false }
+        return ScoreboardEntryTransitionPolicy.shouldShowTransition(
+            usesPadLayout: Theme.usesPadLayout,
+            targetOrientation: orientation,
+            currentInterfaceOrientation: OrientationLock.shared.currentInterfaceOrientation,
+            viewportSize: viewport,
+            reduceMotion: reduceMotion
+        )
+    }
 
     func body(content: Content) -> some View {
         content
             .environment(\.scoreboardEntryReady, ready)
-            .overlay {
-                if showEntryTransition, let entryGameType {
-                    ScoreboardPortraitToLandscapeTransitionOverlay(gameType: entryGameType)
-                        .transition(.opacity)
-                        .zIndex(9_500)
+            .environment(\.scoreboardEditDoneFrame, editDoneFrame)
+            .onPreferenceChange(EditDoneFrameKey.self) { editDoneFrame = $0 }
+            .background {
+                if showsEntryTransitionOverlay, let entryGameType {
+                    ScoreboardEntryTransitionWindowAnchor(
+                        ownerID: ownerID,
+                        gameType: entryGameType,
+                        colorScheme: colorScheme,
+                        onDismiss: { [presentation] in
+                            presentation?.transitionActive = false
+                        }
+                    )
+                    .frame(width: 0, height: 0)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
                 }
             }
             .onAppear {
                 evaluateInitialTransitionIfNeeded(viewportSize: viewport)
             }
+            .onDisappear {
+                dismissTask?.cancel()
+                dismissTask = nil
+                ScoreboardEntryTransitionWindowPresenter.shared.dismiss(
+                    ownerID: ownerID,
+                    animated: false,
+                    fadeDuration: 0
+                )
+                if showEntryTransition {
+                    showEntryTransition = false
+                }
+                presentation?.transitionActive = false
+            }
             .onChange(of: reduceMotion) { _, reduced in
-                if reduced && showEntryTransition {
+                if reduced && showsEntryTransitionOverlay {
                     endEntryTransition(animated: false)
                 }
             }
@@ -206,22 +600,25 @@ struct ScoreboardEntrySurface: ViewModifier {
                     evaluateInitialTransitionIfNeeded(viewportSize: size)
                 }
                 if showEntryTransition,
+                   awaitingOrientationSwitch,
                    ScoreboardEntryTransitionPolicy.isOrientationReady(
                        targetOrientation: orientation,
                        viewportSize: size
                    ) {
-                    dismissEntryTransitionAfterSettle()
+                    scheduleEntryTransitionDismiss(
+                        delayMs: ScoreboardEntryTransitionPolicy.readyDismissDelayMs
+                    )
                 }
             }
-            .task(id: showEntryTransition) {
-                guard showEntryTransition else { return }
+            .task(id: showsEntryTransitionOverlay) {
+                guard showsEntryTransitionOverlay else { return }
                 do {
                     try await Task.sleep(for: .milliseconds(ScoreboardEntryTransitionPolicy.fallbackTimeoutMs))
                 } catch {
                     return
                 }
-                guard !Task.isCancelled, showEntryTransition else { return }
-                dismissEntryTransition(animated: !reduceMotion && UIView.areAnimationsEnabled)
+                guard !Task.isCancelled, showsEntryTransitionOverlay else { return }
+                endEntryTransition(animated: !reduceMotion && UIView.areAnimationsEnabled)
             }
             .task(id: viewport) {
                 guard !ready, viewport.width > 0, viewport.height > 0 else { return }
@@ -240,25 +637,65 @@ struct ScoreboardEntrySurface: ViewModifier {
         let currentInterface = OrientationLock.shared.currentInterfaceOrientation
         if viewportSize == .zero && currentInterface == nil { return }
         hasEvaluatedTransition = true
-        if ScoreboardEntryTransitionPolicy.shouldShowTransition(
-            usesPadLayout: Theme.usesPadLayout,
+        guard !transitionSuppressed,
+              let entryGameType,
+              ScoreboardEntryTransitionPolicy.shouldShowTransition(
+                  usesPadLayout: Theme.usesPadLayout,
+                  targetOrientation: orientation,
+                  currentInterfaceOrientation: currentInterface,
+                  viewportSize: viewportSize,
+                  reduceMotion: reduceMotion
+              ) else {
+            awaitingOrientationSwitch = false
+            ScoreboardEntryTransitionWindowPresenter.shared.dismiss(
+                ownerID: ownerID,
+                animated: false,
+                fadeDuration: 0
+            )
+            presentation?.transitionActive = false
+            presentation?.transitionResolved = true
+            return
+        }
+        awaitingOrientationSwitch = ScoreboardEntryTransitionPolicy.requiresOrientationSwitch(
             targetOrientation: orientation,
             currentInterfaceOrientation: currentInterface,
-            viewportSize: viewportSize,
-            reduceMotion: reduceMotion
-        ) {
-            showEntryTransition = true
-            presentation?.transitionActive = true
-        } else {
+            viewportSize: viewportSize
+        )
+        let presented = ScoreboardEntryTransitionWindowPresenter.shared.present(
+            ownerID: ownerID,
+            gameType: entryGameType,
+            colorScheme: colorScheme,
+            onDismiss: { [presentation] in
+                presentation?.transitionActive = false
+            }
+        )
+        guard presented else {
+            awaitingOrientationSwitch = false
+            showEntryTransition = false
             presentation?.transitionActive = false
+            presentation?.transitionResolved = true
+            return
         }
+        showEntryTransition = true
+        presentation?.transitionActive = true
         presentation?.transitionResolved = true
+        if !awaitingOrientationSwitch {
+            scheduleEntryTransitionDismiss(
+                delayMs: ScoreboardEntryTransitionPolicy.sameOrientationDismissDelayMs
+            )
+        }
     }
 
-    private func dismissEntryTransitionAfterSettle() {
+    private func scheduleEntryTransitionDismiss(delayMs: Int) {
+        guard showEntryTransition, dismissTask == nil else { return }
         let shouldAnimate = !reduceMotion && UIView.areAnimationsEnabled
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(ScoreboardEntryTransitionPolicy.readyDismissDelayMs))
+        dismissTask = Task { @MainActor in
+            do {
+                try await Task.sleep(for: .milliseconds(delayMs))
+            } catch {
+                return
+            }
+            guard !Task.isCancelled else { return }
             dismissEntryTransition(animated: shouldAnimate)
         }
     }
@@ -270,19 +707,22 @@ struct ScoreboardEntrySurface: ViewModifier {
 
     /// 遮罩退场（含淡出耗时）后才通知入口：使用说明与开局弹窗都要等遮罩彻底消失。
     private func endEntryTransition(animated: Bool) {
+        dismissTask?.cancel()
+        dismissTask = nil
+        hasEvaluatedTransition = true
+        let fade = animated ? ScoreboardEntryTransitionPolicy.dismissFadeDuration : 0
+        ScoreboardEntryTransitionWindowPresenter.shared.dismiss(
+            ownerID: ownerID,
+            animated: animated,
+            fadeDuration: fade
+        )
         guard showEntryTransition else {
             presentation?.transitionActive = false
+            presentation?.transitionResolved = true
             return
         }
         let presentation = presentation
-        let fade = animated ? ScoreboardEntryTransitionPolicy.dismissFadeDuration : 0
-        if animated {
-            withAnimation(.easeOut(duration: fade)) {
-                showEntryTransition = false
-            }
-        } else {
-            showEntryTransition = false
-        }
+        showEntryTransition = false
         guard fade > 0 else {
             presentation?.transitionActive = false
             return
@@ -674,6 +1114,51 @@ extension View {
     }
 }
 
+private struct EditDoneFrameKey: PreferenceKey {
+    static let defaultValue = CGRect.zero
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
+        let next = nextValue()
+        if !next.isEmpty { value = next }
+    }
+}
+
+private extension EnvironmentValues {
+    @Entry var scoreboardEditDoneFrame: CGRect = .zero
+}
+
+private struct ScoreboardEditControlRow: ViewModifier {
+    @Environment(\.scoreboardEditDoneFrame) private var done
+    @State private var row = CGRect.zero
+    var pairedWidth: CGFloat?
+
+    private var adjustment: CGSize {
+        if let pairedWidth, !done.isEmpty, !row.isEmpty {
+            let rightRow = row.midX < pairedWidth / 2
+                ? row.offsetBy(dx: pairedWidth - 2 * row.midX, dy: 0) : row
+            // Basketball's two wide metric groups fill their panels. Keep both rows
+            // aligned by taking just the actual overlap out of their gap to the score.
+            if rightRow.intersects(done) {
+                return CGSize(width: 0, height: done.minY - row.maxY - 4)
+            }
+            return .zero
+        }
+        return CGSize(width: ScoreboardLayoutMetrics.editRowOffset(row: row, done: done), height: 0)
+    }
+
+    func body(content: Content) -> some View {
+        // Measure the unshifted hit area so moving the row never feeds back into layout.
+        content
+            .offset(adjustment)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { row = $0 }
+    }
+}
+
+extension View {
+    func scoreboardEditControlRow(pairedWidth: CGFloat? = nil) -> some View {
+        modifier(ScoreboardEditControlRow(pairedWidth: pairedWidth))
+    }
+}
+
 /// Editing replaces the lower-right menu with one always-visible commit button.
 struct ScoreboardEditDoneButton: View {
     var identifier = "scoreboard_edit_button"
@@ -688,6 +1173,11 @@ struct ScoreboardEditDoneButton: View {
                 .background(Circle().fill(Theme.primary))
         }
         .buttonStyle(.plain)
+        .background {
+            GeometryReader { proxy in
+                Color.clear.preference(key: EditDoneFrameKey.self, value: proxy.frame(in: .global))
+            }
+        }
         .accessibilityIdentifier(identifier)
         .accessibilityLabel(NSLocalizedString("done", value: "完成", comment: ""))
         .padding([.bottom, .trailing], ScoreboardConstants.buttonPadding)

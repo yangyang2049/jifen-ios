@@ -124,7 +124,7 @@ struct BasketballTeamPanel: View {
 
             if layout.scoreButtonsInRow {
                 VStack(spacing: 0) {
-                    mainScore(fontSize: sizes.scoreFontSize).frame(maxHeight: .infinity)
+                    mainScore(fontSize: sizes.linkedScoreSize).frame(maxHeight: .infinity)
                     scoreButtons
                 }
                 .padding(.top, ScoreboardLayoutMetrics.nameTopPadding(panelHeight: panelSize.height) + Theme.Inset.leadingIcon)
@@ -134,7 +134,7 @@ struct BasketballTeamPanel: View {
                     if isLeftSide {
                         scoreButtons.padding(.leading, layout.outerPadding)
                     }
-                    mainScore(fontSize: sizes.scoreFontSize)
+                    mainScore(fontSize: sizes.linkedScoreSize)
                     if !isLeftSide {
                         scoreButtons.padding(.trailing, layout.outerPadding)
                     }
@@ -206,14 +206,11 @@ struct BasketballTeamPanel: View {
 
     private func mainScore(fontSize: CGFloat) -> some View {
         Text("\(team.score)")
-            .font(typography.font.swiftUIFont(
-                size: fontSize
-                    * ScoreboardLayoutMetrics.threeDigitMainScoreScale(scoreText: "\(team.score)")
-            ))
+            .font(typography.font.swiftUIFont(size: fontSize))
             .monospacedDigit()
+            .sharedScoreSize(fontSize)
             .foregroundStyle(appearance.elementForeground(.mainScore, slotKey: team.styleSlot))
             .accessibilityIdentifier(isLeftSide ? "basketball_score_left" : "basketball_score_right")
-            .minimumScaleFactor(0.4)
             .lineLimit(1)
             .padding(.horizontal, BasketballTeamPanelLayoutMetrics.contentPadding)
             .frame(maxWidth: .infinity)

@@ -342,6 +342,7 @@ struct ScoreboardLaunchView: View {
                     usageHintCoordinatorOverride: usageHintCoordinator,
                     onSetupReplaced: replaceScoreboardSetup
                 )
+                .environment(\.scoreboardEntryTransitionSuppressed, scoreboardSurfaceGeneration > 0)
                 .id(scoreboardSurfaceGeneration)
             case .shuttlecock:
                 RallyScoreboardView(
@@ -482,6 +483,7 @@ struct ScoreboardLaunchView: View {
                     .foregroundStyle(Theme.textPrimary)
             }
         }
+        .scoreSizeGroup()
         .environment(\.scoreboardEntryGameType, gameType)
         .environment(\.scoreboardEntryPresentation, entryPresentation)
         .environment(\.scoreboardEntryHintPending, checkingEntryHints || blockingHintIsPresented)

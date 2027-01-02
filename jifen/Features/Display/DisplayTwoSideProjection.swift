@@ -272,10 +272,11 @@ extension DisplayPanelProjection {
                 scoreFontSize: min(leftTypography.scoreFontSize, rightTypography.scoreFontSize),
                 secondaryFontSize: min(leftTypography.secondaryFontSize, rightTypography.secondaryFontSize),
                 nameToScoreSpacing: min(leftTypography.nameToScoreSpacing, rightTypography.nameToScoreSpacing),
-                mainToSecondarySpacing: min(leftTypography.mainToSecondarySpacing, rightTypography.mainToSecondarySpacing)
+                mainToSecondarySpacing: min(leftTypography.mainToSecondarySpacing, rightTypography.mainToSecondarySpacing),
+                scoreCeiling: min(leftTypography.linkedScoreSize, rightTypography.linkedScoreSize)
             )
         }()
-        let baseScoreFontSize = (phoneTypography?.scoreFontSize ?? projectedScoreFontSize) * (isSnooker ? 1.45 : 1)
+        let baseScoreFontSize = (phoneTypography?.linkedScoreSize ?? projectedScoreFontSize) * (isSnooker ? 1.45 : 1)
         let baseNameFontSize = phoneTypography?.nameFontSize ?? projectedNameFontSize
         let baseSetsFontSize = phoneTypography.map { $0.secondaryFontSize * secondaryMultiplier / phoneSecondaryMultiplier } ?? projectedSetsFontSize
         let baseGamesFontSize = phoneTypography.map { $0.secondaryFontSize * gamesMultiplier / phoneSecondaryMultiplier } ?? projectedGamesFontSize
@@ -449,8 +450,7 @@ extension DisplayPanelProjection {
         let sub = h * 0.17 * secondaryMultiplier
         let gap = basketball ? viewport.height * 0.03 : h * (threeRows ? 0.044 : 0.065)
         let totalHeight = name * 1.2 + main * 1.06 + gap + (threeRows ? sub * 1.12 : 0)
-        let digits = CGFloat(max(1, left.scoreText.count, right.scoreText.count))
-        let fit = min(1, h * (basketball ? 1 : 0.90) / totalHeight, max(1, viewport.width / 2 - 32) / (main * 0.7 * digits))
+        let fit = min(1, h * (basketball ? 1 : 0.90) / totalHeight)
         let tennis = landscape && isTennisFamily
         let tennisSets = tennis ? h * 0.104 * secondaryMultiplier : baseTennisSetsFontSize * contentScale
         let projectedMain = roster != nil && landscape

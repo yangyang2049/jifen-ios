@@ -78,7 +78,7 @@ struct BasketballHintBoard: View {
             ZStack {
                 HStack(spacing: 0) {
                     palette.left
-                    Color(hex: "14181D").frame(width: size.width * 0.22)
+                    Theme.Basketball.center.frame(width: size.width * BasketballHintLayout.centerFraction)
                     palette.right
                 }
                 team(true, size)
@@ -149,27 +149,58 @@ struct BasketballHintBoard: View {
     @ViewBuilder private func clock(_ size: CGSize) -> some View {
         let h = size.height
         let seconds = 240 - Int(elapsed)
-        HStack(spacing: h * 0.013) {
-            Text(verbatim: three ? "3x3" : "Q2")
-            if !three { Image(systemName: "chevron.down").font(.system(size: h * 0.04)) }
+        let width = size.width * BasketballHintLayout.centerFraction
+        let options = (three ? BasketballGameMode.threeXThree : .fiveVFive).shotResetOptions
+        let resetHeight = width / 2
+        let scale = h / 402
+        let playSize = min(h * 0.215, h - resetHeight - h * 0.48)
+        let period = Text(verbatim: three ? "3x3" : "Q2")
+            .font(.system(size: 20 * scale, weight: .bold))
+
+        if three {
+            period.frame(height: 40 * scale)
+                .position(x: size.width / 2, y: 20 * scale)
+        } else {
+            HStack(spacing: 4 * scale) {
+                period
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 12 * scale, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.85))
+            }
+            .frame(height: 44 * scale)
+            .padding(.horizontal, Theme.Inset.control * scale)
+            .background(
+                Color.white.opacity(0.08),
+                in: UnevenRoundedRectangle(bottomLeadingRadius: 12 * scale, bottomTrailingRadius: 12 * scale)
+            )
+            .opacity(timeout ? 0.45 : 1)
+            .position(x: size.width / 2, y: 22 * scale)
         }
-        .font(.system(size: h * 0.066, weight: .bold))
-        .at(.init(0.5, three ? 0.094 : 0.105), in: size)
         Text(String(format: "%02d:%02d", seconds / 60, seconds % 60))
-            .font(.system(size: h * 0.12, weight: .bold)).frame(width: size.width * 0.21)
-            .at(.init(0.5, three ? 0.249 : 0.271), in: size)
-        Image(systemName: running ? "pause.fill" : "play.fill").font(.system(size: h * 0.103))
-            .frame(width: h * 0.227, height: h * 0.227)
-            .background(running ? .white.opacity(0.16) : Color(hex: "219757"), in: Circle())
+            .font(.system(size: h * 0.115, weight: .bold)).frame(width: width - 6 * scale)
+            .at(.init(0.5, three ? 0.195 : 0.205), in: size)
+        Image(systemName: running ? "pause.fill" : "play.fill")
+            .font(.system(size: playSize * 0.45, weight: .bold))
+            .frame(width: playSize, height: playSize)
+            .background(running ? Theme.Basketball.clockPause : Theme.Basketball.clockStart, in: Circle())
             .at(BasketballHintLayout.play(three), in: size)
-        Text("\(shot)″").font(.system(size: h * 0.092, weight: .bold)).foregroundStyle(.yellow)
-            .at(.init(0.5, 0.773), in: size)
-        ForEach(three ? [12] : [14, 24], id: \.self) { value in
-            Text(String(value)).font(.system(size: h * 0.052, weight: .semibold))
-                .frame(width: size.width * (three ? 0.1 : 0.065), height: h * 0.095)
-                .background(.white.opacity(0.18), in: Capsule())
-                .at(BasketballHintLayout.reset(value), in: size)
+        Text("\(shot)″")
+            .font(.system(size: h * 0.085, weight: .bold))
+            .foregroundStyle(Theme.Basketball.warning)
+            .position(x: size.width / 2, y: h - resetHeight - h * 0.064)
+        HStack(spacing: 0) {
+            ForEach(options, id: \.self) { value in
+                if value != options.first {
+                    Rectangle().fill(Theme.Basketball.center).frame(width: max(0.5, scale))
+                }
+                Text(String(value))
+                    .font(.system(size: 20 * scale, weight: .medium))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(.white.opacity(0.10))
+            }
         }
+        .frame(width: width, height: resetHeight)
+        .position(x: size.width / 2, y: h - resetHeight / 2)
     }
 }
 

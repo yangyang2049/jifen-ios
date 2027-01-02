@@ -11,6 +11,17 @@ func pairText(_ key: String, _ fallback: String) -> String {
     NSLocalizedString(key, value: fallback, comment: "")
 }
 
+/// The same actions are standalone labels in the match record.
+func pairPlayerAction(_ name: String, _ action: String,
+                      localization: String = Bundle.main.preferredLocalizations.first ?? "en") -> String {
+    let action = action.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let last = name.last, !last.isWhitespace, !action.isEmpty else { return name + action }
+    switch Locale(identifier: localization).language.languageCode?.identifier {
+    case "zh", "ja", "th": return name + action
+    default: return name + " " + action
+    }
+}
+
 private let usesEnglishPairLabels = Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true
 
 /// Apply only to standalone labels, never to player names or play-by-play text.

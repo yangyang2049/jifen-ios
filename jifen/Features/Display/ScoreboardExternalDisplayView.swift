@@ -233,6 +233,7 @@ struct ScoreboardExternalLiveView: View {
                     resultOverlay(viewport: proxy.size)
                 }
             }
+            .scoreSizeGroup()
             .environment(\.courtScoreInsets, CourtScoreInsets(scale: projection.markerScale(viewport: proxy.size)))
             .onPreferenceChange(CourtScoreFrames.self) { courtFrames = $0 }
             .environment(\.footballProjectionClock, state.isFootballDisplay && state.clock?.visible == true ? footballClockSize : .zero)

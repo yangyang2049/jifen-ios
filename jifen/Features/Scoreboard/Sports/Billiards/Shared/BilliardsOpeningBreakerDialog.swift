@@ -30,34 +30,37 @@ struct NineBallOpeningBreakerDialog: View {
     }
 
     var body: some View {
-        ZStack {
-            Color.black.opacity(0.55)
-                .ignoresSafeArea()
+        GeometryReader { proxy in
+            let maxCardHeight = min(520, proxy.size.height * 0.85)
             ZStack {
-                if showTeams || result == nil {
-                    choicesContent
-                        .opacity(result == nil ? 1 : 0)
-                        .disabled(result != nil || highlighted != nil)
-                        .accessibilityHidden(result != nil)
+                Color.black.opacity(0.55)
+                    .ignoresSafeArea()
+                ZStack {
+                    if showTeams || result == nil {
+                        choicesContent(maxListHeight: max(88, maxCardHeight - 136))
+                            .opacity(result == nil ? 1 : 0)
+                            .disabled(result != nil || highlighted != nil)
+                            .accessibilityHidden(result != nil)
+                    }
+                    if let result {
+                        resultContent(result).transition(.opacity)
+                    }
                 }
-                if let result {
-                    resultContent(result).transition(.opacity)
+                .animation(showTeams ? .easeOut(duration: 0.12) : nil, value: result)
+                .padding(names.count == 3 ? Theme.padding : Theme.Inset.block)
+                .frame(maxWidth: showTeams ? 380 : 340, maxHeight: maxCardHeight)
+                .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay(alignment: .topTrailing) {
+                    if let onCancel, result == nil, highlighted == nil {
+                        ScoreboardDialogCloseButton(action: onCancel, accessibilityIdentifier: "nine_opening_breaker_close")
+                            .padding(Theme.xs)
+                    }
                 }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("nine_opening_breaker_dialog")
             }
-            .animation(showTeams ? .easeOut(duration: 0.12) : nil, value: result)
-            .padding(names.count == 3 ? Theme.padding : Theme.Inset.block)
-            .frame(maxWidth: showTeams ? 380 : 340)
-            .background(Theme.scoreboardDialogSurface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(alignment: .topTrailing) {
-                if let onCancel, result == nil, highlighted == nil {
-                    ScoreboardDialogCloseButton(action: onCancel, accessibilityIdentifier: "nine_opening_breaker_close")
-                        .padding(Theme.xs)
-                }
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("nine_opening_breaker_dialog")
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .transition(showTeams ? .opacity.combined(with: .offset(y: 16)).animation(.easeOut(duration: 0.26)) : .identity)
         .onDisappear {
             task?.cancel()
@@ -65,12 +68,50 @@ struct NineBallOpeningBreakerDialog: View {
         }
     }
 
-    private var choicesContent: some View {
+    private func choicesContent(maxListHeight: CGFloat) -> some View {
         VStack(spacing: 14) {
             Text(NSLocalizedString("nine_ball_opening_breaker_title", value: "首局谁开球？", comment: ""))
                 .font(.system(size: 20, weight: .medium))
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
+            ViewThatFits(in: .vertical) {
+                breakerChoicesList
+                    .fixedSize(horizontal: false, vertical: true)
+                ScrollView {
+                    breakerChoicesList
+                }
+                .frame(maxHeight: maxListHeight)
+            }
+            HStack(spacing: 8) {
+                Button(action: drawBreaker) {
+                    Text(NSLocalizedString("nine_ball_opening_breaker_random", value: "随机", comment: ""))
+                        .font(.system(size: 15))
+                        .foregroundStyle(.white)
+                        .lineLimit(1).minimumScaleFactor(0.65)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(Color.white.opacity(0.1), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(highlighted != nil)
+                .accessibilityIdentifier(showTeams ? "pair_breaker_random" : "nine_opening_breaker_random")
+
+                Button(action: confirm) {
+                    Text(NSLocalizedString("ok", value: "确定", comment: ""))
+                        .font(.system(size: 15))
+                        .foregroundStyle(.white)
+                        .lineLimit(1).minimumScaleFactor(0.65)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(breakerGreen, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(highlighted != nil)
+                .accessibilityIdentifier(showTeams ? "pair_breaker_confirm" : "nine_opening_breaker_confirm")
+            }
+        }
+    }
+
+    private var breakerChoicesList: some View {
+        VStack(spacing: 10) {
             if showTeams {
                 HStack(spacing: 8) {
                     ForEach(0..<2, id: \.self) { side in
@@ -121,31 +162,6 @@ struct NineBallOpeningBreakerDialog: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            HStack(spacing: 8) {
-                Button(action: drawBreaker) {
-                    Text(NSLocalizedString("nine_ball_opening_breaker_random", value: "随机", comment: ""))
-                        .font(.system(size: 15))
-                        .foregroundStyle(.white)
-                        .lineLimit(1).minimumScaleFactor(0.65)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(Color.white.opacity(0.1), in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .disabled(highlighted != nil)
-                .accessibilityIdentifier(showTeams ? "pair_breaker_random" : "nine_opening_breaker_random")
-
-                Button(action: confirm) {
-                    Text(NSLocalizedString("ok", value: "确定", comment: ""))
-                        .font(.system(size: 15))
-                        .foregroundStyle(.white)
-                        .lineLimit(1).minimumScaleFactor(0.65)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(breakerGreen, in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .disabled(highlighted != nil)
-                .accessibilityIdentifier(showTeams ? "pair_breaker_confirm" : "nine_opening_breaker_confirm")
-            }
         }
     }
 

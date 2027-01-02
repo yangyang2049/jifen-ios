@@ -98,7 +98,6 @@ struct DualPlayerTimerView: View {
 
     @State private var showExitConfirm = false
     @State private var showStopConfirm = false
-    @State private var hasLockedOrientation = false
 
     @State private var endReason: DualTimerEndReason?
     @State private var showGameOverResult = false
@@ -177,22 +176,14 @@ struct DualPlayerTimerView: View {
             isEnabled: config.voiceEnabled && PreferencesManager.shared.soundEnabled
         ))
         .keepsScreenAwake()
+        .lockOrientation(.landscape)
+        .environment(\.scoreboardEntryGameType, gameType)
         .onAppear {
-
-            if !isPad, !hasLockedOrientation {
-                OrientationLock.shared.lock(.landscape)
-                hasLockedOrientation = true
-            }
-
             withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) {
                 firstIndicatorPulsing = true
             }
         }
         .onDisappear {
-            if hasLockedOrientation {
-                OrientationLock.shared.unlock()
-                hasLockedOrientation = false
-            }
             stopTicker()
             BoardTimerVoiceAnnouncer.shared.cancelScheduled()
             gameOverPresentationTask?.cancel()

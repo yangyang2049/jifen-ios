@@ -1,6 +1,11 @@
 import ScoreCore
 import SwiftUI
 
+private struct MahjongSetupFieldScrollTarget: Equatable {
+    let fieldID: String?
+    let viewportHeight: CGFloat
+}
+
 enum MahjongLaunchTarget: Identifiable, Equatable {
     case local(MahjongSetupResult)
     case createRoom(MahjongSetupResult, color: String)
@@ -47,6 +52,8 @@ struct MahjongSetupDialogView: View {
     @State private var joinCode: String = ""
     @State private var joinSeat: Int = 0
     @State private var activeCommonNameIndex: Int? = nil
+    @State private var focusedSetupFieldID: String?
+    @FocusState private var baseScoreFocused: Bool
     @State private var showRuleEditor = false
     @State private var showStylePicker = false
     @State private var showQRScanner = false
@@ -88,35 +95,49 @@ struct MahjongSetupDialogView: View {
                 titleAccessibilityIdentifier: "mahjong_setup_title"
             )
         } content: { maxContentHeight in
-            AdaptiveSetupDialogScrollView(maxHeight: maxContentHeight, bottomClearance: 24) {
-                VStack(alignment: .leading, spacing: Theme.md) {
-                    modeSegment
+            ScrollViewReader { scrollProxy in
+                SetupDialogForm(maxHeight: maxContentHeight) {
+                    VStack(alignment: .leading, spacing: Theme.md) {
+                        modeSegment
 
-                    if isRoomMode && joiningRoom {
-                        MahjongJoinFieldsView(
-                            code: $joinCode,
-                            seat: $joinSeat,
-                            dark: false,
-                            onScanTap: { showQRScanner = true },
-                            onSubmitJoin: confirmPrimaryAction
-                        )
-                        roomQuickLinks
-                    } else {
-                        if isRoomMode {
+                        if isRoomMode && joiningRoom {
+                            MahjongJoinFieldsView(
+                                code: $joinCode,
+                                seat: $joinSeat,
+                                dark: false,
+                                onScanTap: { showQRScanner = true },
+                                onSubmitJoin: confirmPrimaryAction
+                            )
                             roomQuickLinks
+                        } else {
+                            if isRoomMode {
+                                roomQuickLinks
+                            }
+                            if !isRoomMode {
+                                seatNameFields
+                            }
+                            baseScoreSection
+                            moreRulesRow
                         }
-                        if !isRoomMode {
-                            seatNameFields
-                        }
-                        baseScoreSection
-                        moreRulesRow
+                    }
+                    .padding(.horizontal, Theme.lg)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .task(id: MahjongSetupFieldScrollTarget(fieldID: focusedSetupFieldID, viewportHeight: maxContentHeight)) {
+                    guard let fieldID = focusedSetupFieldID else { return }
+                    // A keyboard resize can finish after the initial focus request.
+                    // Restart when the viewport changes so the editor stays fully visible.
+                    do {
+                        try await Task.sleep(for: .milliseconds(350))
+                    } catch {
+                        return
+                    }
+                    guard focusedSetupFieldID == fieldID else { return }
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        scrollProxy.scrollTo(fieldID, anchor: .center)
                     }
                 }
-                .padding(.horizontal, Theme.lg)
-                .padding(.top, SetupDialogHeaderMetrics.contentTopPadding)
-                .padding(.bottom, Theme.sm)
             }
-            .scrollDismissesKeyboard(.interactively)
         } actions: {
             VStack(spacing: Theme.sm) {
                 if !(isRoomMode && joiningRoom) {
@@ -263,6 +284,7 @@ struct MahjongSetupDialogView: View {
         let winds = MahjongSetupMemory.localizedDefaultSeats()
         return VStack(spacing: Theme.sm) {
             ForEach(0..<4, id: \.self) { index in
+                let fieldID = "mahjong_setup_seat_\(index)"
                 InlineCommonNameTextField(
                     placeholder: winds[index],
                     text: Binding(
@@ -275,9 +297,17 @@ struct MahjongSetupDialogView: View {
                     ),
                     onChevronTap: { activeCommonNameIndex = index },
                     pickerTitle: NameType.player.pickerTitle(useCardPlayerLabel: true),
-                    leadingLabel: winds[index]
+                    leadingLabel: winds[index],
+                    onFocusChange: { focused in
+                        if focused {
+                            focusedSetupFieldID = fieldID
+                        } else if focusedSetupFieldID == fieldID {
+                            focusedSetupFieldID = nil
+                        }
+                    }
                 )
                 .accessibilityIdentifier("mahjong_setup_seat_\(index)")
+                .id(fieldID)
             }
         }
     }
@@ -292,6 +322,9 @@ struct MahjongSetupDialogView: View {
                     Button {
                         baseCustomSelected = false
                         baseScoreText = String(value)
+                        if focusedSetupFieldID == "mahjong_base_score" {
+                            focusedSetupFieldID = nil
+                        }
                     } label: {
                         Text("\(value)")
                             .setupChoiceText(selected: selected)
@@ -301,6 +334,7 @@ struct MahjongSetupDialogView: View {
                             .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityIdentifier("mahjong_setup_base_\(value)")
                 }
 
@@ -313,6 +347,14 @@ struct MahjongSetupDialogView: View {
                         .frame(width: 72, height: SetupDialogFieldMetrics.choiceHeight)
                         .background(Theme.dialogControlBackground)
                         .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
+                        .focused($baseScoreFocused)
+                        .onChange(of: baseScoreFocused) { _, focused in
+                            if focused {
+                                focusedSetupFieldID = "mahjong_base_score"
+                            } else if focusedSetupFieldID == "mahjong_base_score" {
+                                focusedSetupFieldID = nil
+                            }
+                        }
                         .onChange(of: baseScoreText) { _, newValue in
                             let filtered = String(newValue.filter(\.isNumber).prefix(6))
                             if filtered != newValue { baseScoreText = filtered }
@@ -322,6 +364,7 @@ struct MahjongSetupDialogView: View {
                     Button {
                         baseCustomSelected = true
                         baseScoreText = ""
+                        focusedSetupFieldID = "mahjong_base_score"
                     } label: {
                         Image(systemName: "pencil")
                             .font(SetupTokens.rowTitle)
@@ -336,6 +379,7 @@ struct MahjongSetupDialogView: View {
                 }
             }
         }
+        .id("mahjong_base_score")
     }
 
     private var moreRulesRow: some View {

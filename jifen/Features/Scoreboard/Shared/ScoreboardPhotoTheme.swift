@@ -410,8 +410,9 @@ struct ScoreboardPhotoScene: View {
                         }
                     }
                 Text(team.score).font(.system(size: min(size.width * 0.68, scoreHeight * 0.82), weight: .bold))
+                    .sharedScoreSize(min(size.width * 0.68, scoreHeight * 0.82))
                     .foregroundStyle(team.scoreColor)
-                    .lineLimit(1).minimumScaleFactor(0.1).frame(height: scoreHeight).frame(maxWidth: .infinity).clipped()
+                    .lineLimit(1).frame(height: scoreHeight).frame(maxWidth: .infinity).clipped()
                     .overlay(alignment: isLeft ? .topTrailing : .topLeading) {
                         if let kind = team.badgeKind { photoKeyPointBadge(kind: kind, maxWidth: size.width * 0.35).padding(Theme.xs) }
                     }

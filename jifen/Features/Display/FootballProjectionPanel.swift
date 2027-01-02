@@ -74,9 +74,11 @@ struct FootballProjectionPanel: View {
                     .frame(maxWidth: .infinity).frame(height: h)
                 Spacer().frame(height: model.nameScoreGap)
                 Text(side.scoreText).font(scoreFont)
+                    .sharedScoreSize(model.scoreFontSize)
                     .foregroundStyle(Color(hex: side.mainHex))
                     .styleElementSelectable(.mainScore, slotKey: slot)
-                    .lineLimit(1).minimumScaleFactor(0.3)
+                    .lineLimit(1)
+                    .padding(.horizontal, Theme.padding)
                     .padding(.vertical, -model.scoreFontSize * 0.08)
                     .frame(height: score)
             }

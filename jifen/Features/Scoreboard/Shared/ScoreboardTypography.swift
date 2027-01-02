@@ -371,3 +371,92 @@ enum ScoreboardOverlaySafeAreaResolver {
         )
     }
 }
+
+/// Only scores with the same role on the current board share a point size.
+/// Bench players in a rotation have a separate, intentionally smaller row.
+nonisolated enum ScoreTier: Hashable, Sendable {
+    case main, bench
+}
+
+nonisolated enum ScoreGroupFit {
+    static func limit(points: CGFloat, natural: CGSize, available: CGSize) -> CGFloat? {
+        guard points > 0, natural.width > 0, natural.height > 0,
+              available.width > 0, available.height > 0 else { return nil }
+        return points * min(1, available.width / natural.width, available.height / natural.height)
+    }
+
+    static func merge(_ sizes: inout [ScoreTier: CGFloat], _ cells: [ScoreTier: CGFloat]) {
+        sizes.merge(cells, uniquingKeysWith: min)
+    }
+}
+
+private enum ScoreSizeKey: EnvironmentKey, PreferenceKey {
+    static let defaultValue: [ScoreTier: CGFloat] = [:]
+
+    static func reduce(value: inout [ScoreTier: CGFloat], nextValue: () -> [ScoreTier: CGFloat]) {
+        ScoreGroupFit.merge(&value, nextValue())
+    }
+}
+
+private struct ScoreSizeGroup: ViewModifier {
+    @State private var sizes: [ScoreTier: CGFloat] = [:]
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.linkedScoreSizes, sizes)
+            .onPreferenceChange(ScoreSizeKey.self) { sizes = $0 }
+            .transformPreference(ScoreSizeKey.self) { $0 = [:] }
+    }
+}
+
+private struct SharedScoreLabel: ViewModifier {
+    @Environment(\.linkedScoreSizes) private var sizes
+    let points: CGFloat
+    let tier: ScoreTier
+
+    func body(content: Content) -> some View {
+        // Measure the proposed slot independently of the group result. Only the
+        // invisible placeholder can compress in the stack. The visible label uses
+        // the exact SwiftUI glyphs, weight and digit features at a single scale.
+        content.lineLimit(1).minimumScaleFactor(0.001).hidden()
+            .overlay {
+                GeometryReader { slot in
+                    content.fixedSize().hidden()
+                        .overlay {
+                            GeometryReader { natural in
+                                if let limit = ScoreGroupFit.limit(
+                                    points: points, natural: natural.size, available: slot.size
+                                ) {
+                                    content.fixedSize()
+                                        .scaleEffect(min(sizes[tier] ?? limit, limit) / points)
+                                        .preference(key: ScoreSizeKey.self, value: [tier: limit])
+                                }
+                            }
+                        }
+                        .position(x: slot.size.width / 2, y: slot.size.height / 2)
+                }
+            }
+    }
+}
+
+private extension EnvironmentValues {
+    var linkedScoreSizes: [ScoreTier: CGFloat] {
+        get { self[ScoreSizeKey.self] }
+        set { self[ScoreSizeKey.self] = newValue }
+    }
+}
+
+extension View {
+    func scoreSizeGroup() -> some View {
+        modifier(ScoreSizeGroup())
+    }
+
+    @ViewBuilder
+    func sharedScoreSize(_ size: CGFloat, tier: ScoreTier = .main, enabled: Bool = true) -> some View {
+        if enabled {
+            modifier(SharedScoreLabel(points: size, tier: tier))
+        } else {
+            minimumScaleFactor(0.5)
+        }
+    }
+}

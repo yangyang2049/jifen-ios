@@ -457,26 +457,44 @@ struct NineBallChaseScoreboardView: View {
                         horizontalSafeInset: horizontalSafeInset,
                         portraitLayout: portraitLayout,
                         openingPending: showOpeningBreakerDialog || showBreakerPicker || showBreakerIntro,
-                        portraitNavigation: cornerNavigation(blackBar: portraitLayout && proxy.size.width < 620),
+                        portraitNavigation: cornerNavigation(blackBar: portraitLayout && (state.playerCount == 4 || proxy.size.width < 620)),
                         folkTimeExpired: folkTimeExpired,
                         folkElapsedSeconds: folkElapsedSeconds
                     )
                     .frame(width: proxy.size.width, height: proxy.size.height)
                 } else {
-                        let roomControls = room != nil && !portraitLayout && rows.count == 1 && state.playerCount >= 3
-                        let controlInset = ScoreboardConstants.buttonPadding + ScoreboardConstants.buttonSize
-                        // Landscape controls float above the stats, even as the buttons fade.
-                        let gridBottom = portraitLayout ? bottomSafeInset + Theme.NineBall.statsClearance : 0
+                let roomControls = room != nil && !portraitLayout && rows.count == 1 && state.playerCount >= 3
+                let controlInset = ScoreboardConstants.buttonPadding + ScoreboardConstants.buttonSize
+                // 四人竖屏独立导航栏不属于任何玩家，避免点击空白处触发记分。
+                let hasBar = portraitLayout && state.playerCount == 4 && !showEditPanel
+                let fourBarHeight = Theme.NineBall.fourPortraitBarHeight(bottomSafeInset: bottomSafeInset)
+                let clearance = hasBar ? fourBarHeight : Theme.NineBall.statsClearance
+                let gridBottom = portraitLayout ? (hasBar ? fourBarHeight : bottomSafeInset + clearance) : 0
+                // 四人竖屏胶囊仅在本机民间 limit 存在时显示（高 24、距安全区 4），首行顶部预留 inset + 28；
+                // 3 人竖屏保留原 32 高胶囊预留。
+                let fourCapsuleVisible = hasBar && folkProgressText != nil
+                let hasPortraitRack = portraitLayout && state.playerCount > 2 && state.playerCount != 4
+                    && state.usesRackRules && !state.finished && !showEditPanel
+                let gridTop = topSafeInset + (fourCapsuleVisible
+                    ? Theme.NineBall.fourPortraitProgressReserve
+                    : (hasPortraitRack ? Theme.padding + Theme.NineBall.rackHeight : 0))
+                let columns = max(1, rows.first?.count ?? 0)
+                let sharedWidthLimit = state.playerCount > 2 && !showEditPanel
+                    ? ScoreboardPlayerGridLayout.nineBallScoreWidthLimit(
+                        scores: (0..<state.playerCount).map { displayedEditingScore(for: $0) },
+                        columns: columns, columnWidth: proxy.size.width / CGFloat(columns),
+                        edgeInset: horizontalSafeInset, font: typographySession.effectivePreference.font
+                    ) : nil
                 VStack(spacing: spacing) {
                     ForEach(Array(rows.enumerated()), id: \.offset) { rowIndex, row in
                         let cellWidth = (
                             proxy.size.width - spacing * CGFloat(max(0, row.count - 1))
                         ) / CGFloat(max(1, row.count))
                         let cellHeight = (
-                            max(0, proxy.size.height - topSafeInset - gridBottom - spacing * CGFloat(max(0, rows.count - 1)))
+                            max(0, proxy.size.height - gridTop - gridBottom - spacing * CGFloat(max(0, rows.count - 1)))
                         ) / CGFloat(max(1, rows.count))
-                        let top = rowIndex == 0 ? topSafeInset : 0
-                        let bottom = rowIndex == rows.count - 1 ? gridBottom : 0
+                        let top = rowIndex == 0 ? gridTop : 0
+                        let bottom = !hasBar && rowIndex == rows.count - 1 ? gridBottom : 0
                         HStack(spacing: spacing) {
                             ForEach(Array(row.enumerated()), id: \.offset) { columnIndex, screenIndex in
                                 nineBallPlayerColumn(
@@ -484,6 +502,7 @@ struct NineBallChaseScoreboardView: View {
                                     screenIndex: screenIndex,
                                     width: cellWidth,
                                     height: cellHeight + top + bottom,
+                                    sharedWidthLimit: sharedWidthLimit,
                                     leadingSafeInset: columnIndex == 0 ? horizontalSafeInset : 0,
                                     trailingSafeInset: columnIndex == row.count - 1 ? horizontalSafeInset : 0,
                                     topSafeInset: top + (roomControls ? controlInset - Theme.sm : 0),
@@ -492,6 +511,14 @@ struct NineBallChaseScoreboardView: View {
                                 )
                             }
                         }
+                    }
+                    if hasBar {
+                        cornerNavigation(blackBar: true)
+                            .scoreboardEntryControls(opening: hasChaseDialog || !shouldShowChrome, reservesSpace: true)
+                            .padding(.top, Theme.NineBall.portraitBarPadding)
+                            .padding(.bottom, max(Theme.NineBall.portraitBarPadding, bottomSafeInset))
+                            .frame(maxWidth: .infinity)
+                            .background(Color.black)
                     }
                 }
                 }
@@ -504,7 +531,21 @@ struct NineBallChaseScoreboardView: View {
                         ? max(overlayProxy.safeAreaInsets.top, overlayWindowInsets.top)
                         : 0
                     VStack(spacing: 0) {
-                        if state.usesRackRules, !state.finished, !showEditPanel, shotTable == nil {
+                        if overlayPortrait, state.playerCount == 4, shotTable == nil, !showEditPanel,
+                           let progress = folkProgressText {
+                            Text(progress)
+                                .textCase(pairBoardLabelCase)
+                                .font(.system(size: 15, weight: .medium).monospacedDigit())
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.67)
+                                .padding(.horizontal, 12)
+                                .frame(height: 24)
+                                .background(Theme.NineBall.rackBackground, in: Capsule())
+                                .padding(.top, overlayTopInset + 4)
+                                .allowsHitTesting(false)
+                                .accessibilityIdentifier("nine_rack_status")
+                        } else if state.usesRackRules, !state.finished, !showEditPanel, shotTable == nil {
                             Text(folkProgressText
                                  ?? NineBallChaseText.rackLabel(state.roundNumber, total: state.isTournament ? state.config.totalRacks : 0))
                                 .textCase(pairBoardLabelCase)
@@ -512,7 +553,7 @@ struct NineBallChaseScoreboardView: View {
                                 .foregroundStyle(.white)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
-                                .padding(.horizontal, Theme.Inset.field).frame(height: 32)
+                                .padding(.horizontal, Theme.Inset.field).frame(height: Theme.NineBall.rackHeight)
                                 .background(Theme.NineBall.rackBackground, in: Capsule())
                                 .padding(.top, overlayTopInset + Theme.padding)
                                 .allowsHitTesting(false)
@@ -533,32 +574,15 @@ struct NineBallChaseScoreboardView: View {
 
             if shouldShowChrome {
                 if showEditPanel {
-                    VStack {
-                        Spacer()
-                        HStack {
-                            Spacer()
-                            Button {
-                                guard !scoringLocked else { return }
-                                applyPlayerEdits()
-                                revealImmersiveChrome()
-                            } label: {
-                                Image(systemName: "checkmark")
-                                    .font(.system(size: ScoreboardConstants.buttonIconSize))
-                                    .foregroundColor(Theme.textOnPrimary)
-                                    .frame(width: ScoreboardConstants.buttonSize, height: ScoreboardConstants.buttonSize)
-                                    .background(Circle().fill(Theme.primary))
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(scoringLocked)
-                            .accessibilityIdentifier("scoreboard_edit_done")
-                            .accessibilityLabel(NSLocalizedString("done", value: "完成", comment: ""))
-                        }
+                    ScoreboardEditDoneButton(identifier: "scoreboard_edit_done") {
+                        guard !scoringLocked else { return }
+                        applyPlayerEdits()
+                        revealImmersiveChrome()
                     }
-                    .padding(.trailing, ScoreboardConstants.buttonPadding)
-                    .padding(.bottom, ScoreboardConstants.buttonPadding)
+                    .disabled(scoringLocked)
                 }
 
-                if !hasPortraitShotNavigation && !showEditPanel && !hasChaseDialog {
+                if !hasPortraitShotNavigation && (windowIsLandscape || state.playerCount != 4) && !showEditPanel && !hasChaseDialog {
                     VStack {
                         Spacer()
                         let hasStatsBar = state.playerCount == 2 && windowIsLandscape && shotTable == nil
@@ -1028,6 +1052,7 @@ struct NineBallChaseScoreboardView: View {
         screenIndex: Int,
         width: CGFloat,
         height: CGFloat,
+        sharedWidthLimit: CGFloat?,
         leadingSafeInset: CGFloat,
         trailingSafeInset: CGFloat,
         topSafeInset: CGFloat,
@@ -1036,9 +1061,8 @@ struct NineBallChaseScoreboardView: View {
     ) -> some View {
         let usableHeight = max(1, height - topSafeInset - bottomSafeInset)
         let compact = usableHeight < 340 || width < 230
-        let editOffset = showEditPanel
-            ? ScoreboardLayoutMetrics.editContentVerticalOffset(panelHeight: height)
-            : 0
+        let fourPortrait = portraitLayout && state.playerCount == 4
+        let fourPortraitMetrics = fourPortrait ? NineBallFourPortraitStatMetrics.resolve(panelHeight: usableHeight) : nil
         let usableWidth = max(1, width - leadingSafeInset - trailingSafeInset)
         let scoreText = displayedEditingScore(for: player)
         let detailText = state.playerCounts[player].map(String.init).joined(separator: " ")
@@ -1051,16 +1075,17 @@ struct NineBallChaseScoreboardView: View {
                 secondaryText: detailText,
                 preference: typographySession.effectivePreference,
                 horizontalPadding: compact ? 8 : 14,
+                scoreAvailableWidth: sharedWidthLimit == nil ? nil : .greatestFiniteMagnitude,
                 reservedHeight: showEditPanel ? 44 : (compact ? 48 : 58),
                 isLargeScreen: Theme.usesPadLayout
             )
         )
-        let regularScoreSize = typography.scoreFontSize
+        let regularScoreSize = min(typography.linkedScoreSize, sharedWidthLimit ?? .greatestFiniteMagnitude)
         let displayedScoreSize = showEditPanel
             ? ScoreboardLayoutMetrics.editMainScoreFontSize(regularSize: regularScoreSize)
             : regularScoreSize
         return ZStack {
-            VStack(spacing: 0) {
+            VStack(spacing: showEditPanel ? typography.nameToScoreSpacing : 0) {
                 Group {
                     if showEditPanel {
                         ScoreboardNameEditorField(
@@ -1123,31 +1148,42 @@ struct NineBallChaseScoreboardView: View {
                     weight: .semibold
                 ))
                 .lineLimit(1)
+                .fixedSize(horizontal: false, vertical: portraitLayout && state.playerCount > 2 && !showEditPanel)
                 .padding(.horizontal, state.playerCount == 2 && !portraitLayout && state.usesRackRules && !showEditPanel ? Theme.NineBall.rackTitleInset : Theme.spacing)
                 .padding(.top, {
+                    if showEditPanel { return topSafeInset }
+                    if let metrics = fourPortraitMetrics {
+                        return topSafeInset + metrics.nameTopExtra
+                    }
                     let baseTop = topSafeInset + (compact ? Theme.spacing : Theme.Inset.block)
                     let capsuleVisible = state.usesRackRules && !state.finished && !showEditPanel && shotTable == nil
-                    // 2 人竖屏首位（上方格）与 3 人横屏中列选手名正处于顶部局次胶囊正下方，需下移避让防止叠字。
+                    // 三人横屏整排同步避让中间的局次标签，保证比分基线一致。
                     let needsCapsuleClearance = capsuleVisible && (
                         (portraitLayout && state.playerCount == 2 && player == 0)
-                        || (!portraitLayout && state.playerCount == 3 && player == 1)
+                        || (!portraitLayout && state.playerCount == 3)
                     )
                     return needsCapsuleClearance ? baseTop + 40 : baseTop
                 }())
-                .offset(y: editOffset)
 
-                if !showEditPanel || portraitLayout {
+                if showEditPanel {
+                    nineBallScoreContent(
+                        player: player,
+                        scoreText: scoreText,
+                        displayedScoreSize: min(displayedScoreSize, max(1, usableHeight - 56 - typography.nameToScoreSpacing) * 0.8)
+                    )
+                    .padding(.horizontal, Theme.xs)
+                } else {
                     GeometryReader { scoreArea in
+                        let scoreFactor: CGFloat = fourPortrait ? 0.9 : 0.85
+                        let scoreFloor: CGFloat = fourPortrait ? 24 : 1
                         nineBallScoreContent(
                             player: player,
                             scoreText: scoreText,
-                            displayedScoreSize: max(1, min(displayedScoreSize, scoreArea.size.height * 0.85))
+                            displayedScoreSize: max(scoreFloor, min(displayedScoreSize, scoreArea.size.height * scoreFactor))
                         )
                         .padding(.horizontal, Theme.xs)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                } else {
-                    Spacer(minLength: 0)
                 }
 
                 if !showEditPanel && state.playerCount == 2 && !portraitLayout {
@@ -1164,23 +1200,29 @@ struct NineBallChaseScoreboardView: View {
                         .padding(.bottom, Theme.Inset.field)
                 } else if !showEditPanel {
                     // 安卓 NineBallScoreScreen ChaseStatGrid（edgeToEdge 横排 3-4 人）：
-                    // 3 列 × 2 行、1pt 缝隙、白 11% 直角格、标签 13pt/白 78%、数值 16pt Bold。
+                    // 3 列 × 2 行、1pt 缝隙、白 11% 直角格、标签 13pt/白 78%、数值 16pt Bold；
+                    // 4 人竖屏按面板高度分级压缩（<220 -> 56pt / 220..<260 -> 68pt / >=260 -> 85pt）。
                     VStack(spacing: portraitLayout ? 0 : 1) {
-                        chaseStatRow(player: player, kinds: Array(state.scoringKinds.prefix((state.scoringKinds.count + 1) / 2)), compact: compact)
-                        chaseStatRow(player: player, kinds: Array(state.scoringKinds.dropFirst((state.scoringKinds.count + 1) / 2)), compact: compact)
+                        chaseStatRow(
+                            player: player,
+                            kinds: Array(state.scoringKinds.prefix((state.scoringKinds.count + 1) / 2)),
+                            compact: compact,
+                            fourPortraitMetrics: fourPortraitMetrics
+                        )
+                        chaseStatRow(
+                            player: player,
+                            kinds: Array(state.scoringKinds.dropFirst((state.scoringKinds.count + 1) / 2)),
+                            compact: compact,
+                            fourPortraitMetrics: fourPortraitMetrics
+                        )
                     }
+                    .frame(height: fourPortraitMetrics?.barHeight)
                 }
             }
             .padding(.leading, leadingSafeInset)
             .padding(.trailing, trailingSafeInset)
             .padding(.bottom, bottomSafeInset)
 
-            if showEditPanel && !portraitLayout {
-                nineBallScoreContent(player: player, scoreText: scoreText, displayedScoreSize: displayedScoreSize)
-                    .padding(.leading, leadingSafeInset)
-                    .padding(.trailing, trailingSafeInset)
-                    .offset(y: (compact ? -4 : -8) + editOffset)
-            }
         }
         .foregroundStyle(appearance.theme.palette.foreground)
         .frame(width: width, height: height)
@@ -1200,26 +1242,39 @@ struct NineBallChaseScoreboardView: View {
             ? NSLocalizedString("nine_ball_current_breaker", value: "本局开球人", comment: "") : "")
     }
 
-    private func chaseStatRow(player: Int, kinds: [NineBallChaseKind], compact: Bool) -> some View {
-        HStack(spacing: 1) {
+    private func chaseStatRow(
+        player: Int,
+        kinds: [NineBallChaseKind],
+        compact: Bool,
+        fourPortraitMetrics: NineBallFourPortraitStatMetrics? = nil
+    ) -> some View {
+        let labelSize = fourPortraitMetrics?.labelFont ?? 13
+        let labelMinScale = fourPortraitMetrics?.labelMinScale ?? 0.6
+        let valueSize = fourPortraitMetrics?.valueFont ?? 16
+        let verticalPad = fourPortraitMetrics?.verticalPadding ?? (compact ? Theme.Inset.mini : Theme.Inset.compact)
+        return HStack(spacing: 1) {
             ForEach(kinds, id: \.self) { kind in
                 let index = NineBallChaseKind.allCases.firstIndex(of: kind) ?? 0
                 VStack(spacing: 0) {
-                    Text(kind.chaseTitle)
+                    Text(kind.gridTitle)
                         .textCase(state.playerCount == 2 ? pairBoardLabelCase : nil)
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(size: labelSize, weight: .medium))
                         .foregroundStyle(.white.opacity(0.78))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.6)
+                        .minimumScaleFactor(labelMinScale)
                     Text("\(state.playerCounts[player][index])")
-                        .font(typographySession.effectivePreference.font.swiftUIFont(size: 16, weight: .bold))
+                        .font(typographySession.effectivePreference.font.swiftUIFont(size: valueSize, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(.white)
                         .lineLimit(1)
                 }
-                .frame(maxWidth: .infinity, minHeight: compact ? 33 : 40)
+                .frame(
+                    maxWidth: .infinity,
+                    minHeight: fourPortraitMetrics == nil ? (compact ? 33 : 40) : 0,
+                    maxHeight: fourPortraitMetrics == nil ? nil : .infinity
+                )
                 .padding(.horizontal, Theme.xs)
-                .padding(.vertical, compact ? Theme.Inset.mini : Theme.Inset.compact)
+                .padding(.vertical, verticalPad)
                 .background(.white.opacity(0.11))
                 .accessibilityIdentifier("nine_ball_player_\(player)_count_\(kind.rawValue)")
             }
@@ -1243,7 +1298,7 @@ struct NineBallChaseScoreboardView: View {
                 }
                 Text(scoreText)
                     .font(typographySession.effectivePreference.font.swiftUIFont(size: displayedScoreSize))
-                    .minimumScaleFactor(0.2)
+                    .sharedScoreSize(displayedScoreSize)
                     .lineLimit(1)
                     .monospacedDigit()
                 Button {
@@ -1259,10 +1314,11 @@ struct NineBallChaseScoreboardView: View {
                 }
             }
             .buttonStyle(.plain)
+            .scoreboardEditControlRow()
         } else {
             Text(scoreText)
                 .font(typographySession.effectivePreference.font.swiftUIFont(size: displayedScoreSize))
-                .minimumScaleFactor(0.42)
+                .sharedScoreSize(displayedScoreSize)
                 .lineLimit(1)
                 .monospacedDigit()
         }
@@ -2053,6 +2109,46 @@ struct NineBallChaseScoreboardView: View {
             showNineBallToast(NSLocalizedString("scoreboard_save_failed", value: "保存失败，请稍后重试", comment: ""))
         }
         return success
+    }
+}
+
+struct NineBallFourPortraitStatMetrics: Equatable {
+    let barHeight: CGFloat
+    let labelFont: CGFloat
+    let labelMinScale: CGFloat
+    let valueFont: CGFloat
+    let verticalPadding: CGFloat
+    let nameTopExtra: CGFloat
+
+    static func resolve(panelHeight: CGFloat) -> NineBallFourPortraitStatMetrics {
+        if panelHeight < 220 {
+            return NineBallFourPortraitStatMetrics(
+                barHeight: 56,
+                labelFont: 10,
+                labelMinScale: 0.8,
+                valueFont: 13,
+                verticalPadding: 1,
+                nameTopExtra: 2
+            )
+        }
+        if panelHeight < 260 {
+            return NineBallFourPortraitStatMetrics(
+                barHeight: 68,
+                labelFont: 13,
+                labelMinScale: 0.6,
+                valueFont: 16,
+                verticalPadding: 2,
+                nameTopExtra: 8
+            )
+        }
+        return NineBallFourPortraitStatMetrics(
+            barHeight: 85,
+            labelFont: 13,
+            labelMinScale: 0.6,
+            valueFont: 16,
+            verticalPadding: 4,
+            nameTopExtra: 8
+        )
     }
 }
 

@@ -158,6 +158,7 @@ struct MahjongRoomView: View {
                 isLandscape = geo.size.width > geo.size.height
             }
         }
+        .modifier(ScoreboardEntrySurface(orientation: nil))
         .statusBarHidden()
         .keepsScreenAwake(PreferencesManager.shared.keepScoreboardScreenOn)
         .sheet(isPresented: $showStylePicker) {

@@ -176,6 +176,35 @@ struct ScoreboardTemplate: View {
     private var photoTitleKey: String { "scoreboard_match_title_" + typographySession.styleID.rawValue }
     private var hasFootballClock: Bool { config.gameType == .football || config.gameType == .football5v5 }
 
+    static func isFootballKickoffVisible(
+        hasKickoffOverlay: Bool,
+        hasContentOverlay: Bool,
+        isEditMode: Bool,
+        isStyleEditing: Bool,
+        showDisplaySettings: Bool,
+        usesPhotoTheme: Bool,
+        hasFootballClock: Bool
+    ) -> Bool {
+        hasKickoffOverlay
+            && hasContentOverlay
+            && !isEditMode
+            && !isStyleEditing
+            && !showDisplaySettings
+            && !(usesPhotoTheme && hasFootballClock)
+    }
+
+    private var showsFootballKickoffOverlay: Bool {
+        Self.isFootballKickoffVisible(
+            hasKickoffOverlay: kickoffOverlay != nil,
+            hasContentOverlay: contentOverlayProvider != nil,
+            isEditMode: isEditMode,
+            isStyleEditing: isStyleEditing,
+            showDisplaySettings: showDisplaySettings,
+            usesPhotoTheme: usesPhotoTheme,
+            hasFootballClock: hasFootballClock
+        )
+    }
+
     private func openStyleEditor() {
         let styleID = typographySession.styleID
         if styleEditorController?.styleID != styleID {
@@ -263,7 +292,8 @@ struct ScoreboardTemplate: View {
                             scoringOptions: config.controller.getScoringOptions(),
                             reservesGoalSpace: matchOverlay != nil,
                             footballStacked: !isLandscape,
-                            footballKickoff: kickoffOverlay != nil
+                            footballKickoff: showsFootballKickoffOverlay,
+                            editTitleHeight: usesPhotoTheme && isEditMode ? topChromeInset + 52 : 0
                         )
                         .frame(width: panelSize.width, height: panelSize.height, alignment: .leading)
                         .accessibilityIdentifier("scoreboard_left_panel")
@@ -349,7 +379,8 @@ struct ScoreboardTemplate: View {
                             scoringOptions: config.controller.getScoringOptions(),
                             reservesGoalSpace: matchOverlay != nil,
                             footballStacked: !isLandscape,
-                            footballKickoff: kickoffOverlay != nil
+                            footballKickoff: showsFootballKickoffOverlay,
+                            editTitleHeight: usesPhotoTheme && isEditMode ? topChromeInset + 52 : 0
                         )
                         .frame(width: panelSize.width, height: panelSize.height, alignment: .leading)
                         .accessibilityIdentifier("scoreboard_right_panel")
@@ -457,10 +488,14 @@ struct ScoreboardTemplate: View {
                 if !isEditMode && !isStyleEditing && !showDisplaySettings,
                    !(usesPhotoTheme && hasFootballClock), let provider = contentOverlayProvider {
                     // The photo layout keeps the clock in its fixed-height row.
-                    (kickoffOverlay ?? provider(isEditMode, appearance.serverIndicatorColor))
+                    let controlsBlocked = isEditMode || (config.gameType == .boxing && showMenu)
+                    (kickoffOverlay ?? provider(controlsBlocked, appearance.serverIndicatorColor))
                         .environment(\.scoreboardServerIndicatorStyle, appearance.styleProfileV2.serverIndicatorStyle ?? "arrow")
                         .environment(\.scoreboardServerIndicatorGame, typographySession.styleID.rawValue)
-                        .opacity(!hasFootballClock && config.gameType != .boxing && appearance.styleProfileV2.serverIndicatorHidden ? 0 : 1)
+                        // Keep the overlay mounted while boxing removes only its actionable control.
+                        .opacity(config.gameType == .boxing ? (showMenu ? 0 : 1)
+                            : (!hasFootballClock && appearance.styleProfileV2.serverIndicatorHidden ? 0 : 1))
+                        .accessibilityHidden(showMenu)
                         .frame(maxHeight: .infinity, alignment: hasFootballClock && kickoffOverlay == nil ? .top : .center)
                         .offset(y: hasFootballClock && kickoffOverlay != nil && isLandscape && geometry.size.width < 560
                             ? -geometry.size.height * 0.23 : 0)
@@ -1187,6 +1222,7 @@ struct TeamSection: View {
     var reservesGoalSpace = false
     var footballStacked = false
     var footballKickoff = false
+    var editTitleHeight: CGFloat = 0
     
     @FocusState private var isNameFocused: Bool
     @State private var showCommonNameSelector = false
@@ -1265,13 +1301,10 @@ struct TeamSection: View {
             )
             let nameSize = typography.nameFontSize
             let doublesNameSize = min(nameSize, typography.nameFontSize * 0.82)
-            let effectiveScoreSize = typography.scoreFontSize
+            let effectiveScoreSize = typography.linkedScoreSize
             let setSize = typography.secondaryFontSize
             let nameToMain = typography.nameToScoreSpacing
             let mainToSet = ScoreboardLayoutMetrics.mainToSetSpacing(halfViewportHeight: halfH)
-            let editOffset = isEditMode
-                ? ScoreboardLayoutMetrics.editContentVerticalOffset(panelHeight: halfH)
-                : 0
 
             ZStack {
                 backgroundColor
@@ -1279,13 +1312,13 @@ struct TeamSection: View {
 
                 if football {
                     let kickoffAtCenter = footballKickoff && !footballStacked && geo.size.width >= 280
-                    let cap = band.scoreLimit(panel: geo.size, digits: scoreText.count,
-                        five: gameType == .football5v5, kickoff: kickoffAtCenter)
+                    let slot = band.scoreSlot(panel: geo.size, five: gameType == .football5v5, kickoff: kickoffAtCenter)
                     nameBlock(nameSize: min(nameSize, halfH * 0.12), doublesNameSize: doublesNameSize)
                         .padding(.horizontal, footballKickoff || footballStacked ? 4 : min(96, geo.size.width * 0.28))
                         .frame(width: geo.size.width, height: halfH * 0.16)
                         .position(x: geo.size.width / 2, y: halfH * 0.12)
-                    scoreBlock(fontSize: min(effectiveScoreSize, cap))
+                    scoreBlock(fontSize: min(effectiveScoreSize, slot.heightLimit))
+                        .frame(maxWidth: slot.width)
                         .position(x: geo.size.width / 2, y: halfH / 2)
                 } else {
                     // Custom roster strips sit at the top. Standard labels and editing stay centered.
@@ -1300,12 +1333,14 @@ struct TeamSection: View {
                                 Spacer().frame(height: nameToMain)
                             }
                             scoreBlock(fontSize: effectiveScoreSize)
-                            Spacer().frame(height: mainToSet)
+                            if !isEditMode || team.sets != nil || team.games != nil {
+                                Spacer().frame(height: mainToSet)
+                            }
                             secondaryScoresBlock(fontSize: setSize)
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                    .offset(y: editOffset)
+                    .padding(.top, editTitleHeight)
                 }
 
                 // Side controls pinned near bottom (HOS translateY: -72).
@@ -1446,22 +1481,20 @@ struct TeamSection: View {
                 Text(scoreText)
                     .font(getFont(size: editFontSize))
                     .monospacedDigit()
+                    .sharedScoreSize(editFontSize)
                     .foregroundColor(foregroundColor)
-                    .minimumScaleFactor(0.5)
                     .lineLimit(1)
                 adjustCircleButton(enabled: true, systemName: "plus") {
                     onScoreAdjust(isLeft, 1)
                 }
             }
+            .scoreboardEditControlRow()
         } else {
-            let displayFontSize = fontSize * ScoreboardLayoutMetrics.threeDigitMainScoreScale(
-                scoreText: scoreText
-            )
             Text(scoreText)
-                .font(getFont(size: displayFontSize))
+                .font(getFont(size: fontSize))
                 .monospacedDigit()
+                .sharedScoreSize(fontSize)
                 .foregroundColor(elementColor(.mainScore, fallback: foregroundColor))
-                .minimumScaleFactor(0.5)
                 .lineLimit(1)
         }
     }
@@ -1508,6 +1541,7 @@ struct TeamSection: View {
                     onAdjust(1)
                 }
             }
+            .scoreboardEditControlRow()
         } else {
             Text("\(value)")
                 .font(getFont(size: fontSize))

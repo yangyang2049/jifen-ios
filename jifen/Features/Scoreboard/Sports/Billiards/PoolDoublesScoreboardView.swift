@@ -168,7 +168,7 @@ struct PoolDoublesScoreboardView: View {
             let from = match.rules.names.indices.contains(last.seat) ? match.rules.names[last.seat] : ""
             let to = match.rules.names.indices.contains(batonSeat) ? match.rules.names[batonSeat] : ""
             let verb = last.kind == .spot ? pairText("pair_h_spot", "黑八复位") : pairText("pair_h_pot", "进球")
-            return "\(from)\(verb) · \(to)\(pairText("pair_h_receive", "接杆"))"
+            return pairPlayerAction(from, verb) + " · " + pairPlayerAction(to, pairText("pair_h_receive", "接杆"))
         }
         return ""
     }

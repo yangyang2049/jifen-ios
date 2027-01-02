@@ -386,9 +386,9 @@ struct PoolRabbitScoreboardView: View {
                     seatHeader(seat: seat, isTurn: isTurn, hasFree: hasFree, hasSkip: hasSkip)
                     Text("\(score)")
                         .font(.system(size: wide ? 68 : 60, weight: .bold))
+                        .sharedScoreSize(wide ? 68 : 60)
                         .foregroundStyle(.white)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.45)
                         .accessibilityIdentifier("rabbit_score_\(seat)")
                     handRow(seat: seat, columnWidth: columnWidth)
                 }
@@ -404,9 +404,9 @@ struct PoolRabbitScoreboardView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Text("\(score)")
                         .font(.system(size: 54, weight: .bold))
+                        .sharedScoreSize(54)
                         .foregroundStyle(.white)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.5)
                         .frame(minWidth: 68, alignment: .trailing)
                         .accessibilityIdentifier("rabbit_score_\(seat)")
                 }

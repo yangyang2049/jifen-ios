@@ -8,10 +8,10 @@ enum UsageHintAnimatedPages {
         guard descriptor.poolGuide == nil else { return nil }
         let preferences = PreferencesManager.shared
         return pages(game: descriptor.gameType, doubleTap: preferences.scoreboardDoubleTapSubtractEnabled,
-                     guardEnabled: preferences.scoreboardTouchGuardEnabled)
+                     guardEnabled: preferences.scoreboardTouchGuardEnabled, pingPongTarget: descriptor.pingPongTarget, everyFive: descriptor.pingPongServeEveryFive)
     }
 
-    static func pages(game: ScoreCore.GameType, doubleTap: Bool, guardEnabled: Bool) -> [HintPage]? {
+    static func pages(game: ScoreCore.GameType, doubleTap: Bool, guardEnabled: Bool, pingPongTarget: Int = 11, everyFive: Bool = false) -> [HintPage]? {
         if game == .basketball || game == .threeBasketball { return basketball(game) }
         guard [.badminton, .badmintonDoubles, .pingpong, .pingpongDoubles,
                .football, .football5v5, .billiards, .eightBall].contains(game) else { return nil }
@@ -33,7 +33,7 @@ enum UsageHintAnimatedPages {
             HintPage(titleKey: title, captionKey: body, animation: HintAnimation(
                 initialLeft: left, initialRight: right, initialSetsLeft: sets,
                 initialServing: game == .badminton ? .right : .left, initialMatchPoint: point,
-                beats: beats, duration: duration, game: game, scene: title))
+                beats: beats, duration: duration, game: game, scene: title, pingPongTarget: pingPongTarget, pingPongServeEveryFive: everyFive))
         }
         let start = ping ? 2 : 0
         let base = low ? 1 : 5
@@ -61,10 +61,14 @@ enum UsageHintAnimatedPages {
                 tap(0.65, 0.555, 0.29), tap(1.8, 0.75, 0.5, .setScoreRight(2)), HintBeat(action: .setServeRight, at: 1.8)
             ], duration: 3.15))
         }
+        let deuce = pingPongTarget - 1
         if game == .pingpongDoubles {
-            list.append(page("hint_doubles_serve", "hint_doubles_serve_body", 0, 0, [
-                tap(1.55, 0.25, 0.5, .setScoreLeft(1)),
-                tap(4.45, 0.75, 0.5, .setScoreRight(1))
+            // Show the last two points of the first service turn at either interval.
+            let before = pingPongServeInterval(pingPongTarget, everyFive: everyFive) - 2
+            let left = (before + 1) / 2, right = before / 2
+            list.append(page("hint_doubles_serve", "hint_doubles_serve_body", left, right, [
+                tap(1.55, 0.25, 0.5, .setScoreLeft(left + 1)),
+                tap(4.45, 0.75, 0.5, .setScoreRight(right + 1))
             ], duration: 6.9))
         }
         if game == .badmintonDoubles {
@@ -74,27 +78,27 @@ enum UsageHintAnimatedPages {
             ], duration: 7.5))
         }
         if ping {
-            list.append(page("hint_deuce", "hint_deuce_body", 10, 10, [
-                tap(0.95, 0.25, 0.5, .setScoreLeft(11)), HintBeat(action: .setServeRight, at: 0.95),
-                tap(2.45, 0.75, 0.5, .setScoreRight(11)), HintBeat(action: .setServeLeft, at: 2.45),
-                tap(4, 0.25, 0.5, .setScoreLeft(12)), HintBeat(action: .setServeRight, at: 4)
+            list.append(page("hint_deuce", "hint_deuce_body", deuce, deuce, [
+                tap(0.95, 0.25, 0.5, .setScoreLeft(pingPongTarget)), HintBeat(action: .setServeRight, at: 0.95),
+                tap(2.45, 0.75, 0.5, .setScoreRight(pingPongTarget)), HintBeat(action: .setServeLeft, at: 2.45),
+                tap(4, 0.25, 0.5, .setScoreLeft(pingPongTarget + 1)), HintBeat(action: .setServeRight, at: 4)
             ], duration: 5.6))
         }
         if ping || badminton {
             let finalTime = ping ? 3.2 : 2.5
             var beats: [HintBeat] = ping ? [
-                tap(1.3, 0.25, 0.5, .setScoreLeft(11)), HintBeat(action: .matchPoint(true), at: 1.3),
+                tap(1.3, 0.25, 0.5, .setScoreLeft(pingPongTarget)), HintBeat(action: .matchPoint(true), at: 1.3),
                 HintBeat(action: .setServeRight, at: 1.3)
             ] : [HintBeat(action: .setServeLeft)]
             beats += [
-                tap(finalTime, 0.25, 0.5, .setScoreLeft(ping ? 12 : 21)),
+                tap(finalTime, 0.25, 0.5, .setScoreLeft(ping ? pingPongTarget + 1 : 21)),
                 HintBeat(action: .matchPoint(false), at: finalTime),
                 HintBeat(action: .setWonLeft(win(ping ? 3 : 2, 0)), at: finalTime + 0.85),
                 HintBeat(action: .setScoreLeft(0), at: finalTime + 0.85),
                 HintBeat(action: .setScoreRight(0), at: finalTime + 0.85)
             ]
             list.append(page("hint_match_point", ping ? "hint_pingpong_win" : "hint_badminton_win",
-                             ping ? 10 : 20, ping ? 10 : 18, beats,
+                             ping ? deuce : 20, ping ? deuce : 18, beats,
                              sets: ping ? 2 : 1, point: !ping, duration: finalTime + 2.4))
         }
         if game == .football {
@@ -169,15 +173,16 @@ enum UsageHintAnimatedPages {
 
 // The controls and their gesture cues share the same normalized locations.
 nonisolated enum BasketballHintLayout {
+    static let centerFraction = 0.22
     static let buzzer = HintNormalizedPoint(0.341, 0.878)
     static let whistle = HintNormalizedPoint(0.659, 0.878)
     static let timeout = HintNormalizedPoint(0.198, 0.878)
     static let foul = HintNormalizedPoint(0.194, 0.757)
-    static func play(_ three: Bool) -> HintNormalizedPoint { .init(0.5, three ? 0.48 : 0.50) }
+    static func play(_ three: Bool) -> HintNormalizedPoint { .init(0.5, three ? 0.39 : 0.40) }
     static func score(_ left: Bool, _ points: Int, _ three: Bool) -> HintNormalizedPoint {
         .init(left ? 0.071 : 0.929, 0.5 + (Double(points) - (three ? 1.5 : 2)) * 0.161)
     }
     static func reset(_ seconds: Int) -> HintNormalizedPoint {
-        .init(seconds == 12 ? 0.5 : seconds == 14 ? 0.4615 : 0.5385, 0.9)
+        .init(seconds == 12 ? 0.5 : 0.5 + (seconds == 14 ? -1 : 1) * centerFraction / 4, 0.88)
     }
 }

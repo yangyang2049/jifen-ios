@@ -363,12 +363,12 @@ struct ShotTrainingScoreboardView: View {
                     scoreBaseScale: 0.85,
                     isLargeScreen: Theme.usesPadLayout
                 )
-            ).scoreFontSize
+            ).linkedScoreSize
             Text("\(count)")
                 .font(.system(size: scoreSize, weight: .bold))
                 .monospacedDigit()
+                .sharedScoreSize(scoreSize)
                 .lineLimit(1)
-                .minimumScaleFactor(0.5)
                 .foregroundStyle(.white)
                 .frame(width: proxy.size.width, height: proxy.size.height)
         }

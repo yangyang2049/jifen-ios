@@ -212,9 +212,9 @@ struct DouniuProjectionView: View {
 
             Text(String(score(at: id)))
                 .font(.system(size: scoreFont, weight: .bold))
+                .sharedScoreSize(scoreFont)
                 .foregroundStyle(.white)
                 .lineLimit(1)
-                .minimumScaleFactor(0.3)
                 .frame(width: activeWidth * 0.94)
                 .accessibilityIdentifier("douniu_cast_score_\(id)")
         }
@@ -243,9 +243,9 @@ struct DouniuProjectionView: View {
                     .padding(.horizontal, showRole && !narrow ? cornerWidth + inset : inset)
                 Text(String(score(at: id)))
                     .font(.system(size: height * 0.39, weight: .bold))
+                    .sharedScoreSize(height * 0.39, tier: .bench)
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.35)
                     .accessibilityIdentifier("douniu_cast_score_\(id)")
             }
             .padding(.top, showRole && narrow ? height * 0.18 : 0)

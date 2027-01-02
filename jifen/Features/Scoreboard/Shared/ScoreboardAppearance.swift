@@ -82,7 +82,7 @@ enum ScoreboardTheme: String, CaseIterable, Identifiable, Codable {
     /// 左侧面板底色。
     var leftPanelHex: String {
         switch self {
-        case .defaultTheme, .ddzClassic: return "C62828"
+        case .defaultTheme, .ddzClassic: return ScoreboardPanelColor.red.hex
         case .proDark: return "8E2428"
         case .ddzProDark: return "972828"
         case .wrb, .ddzWrb: return "FFFFFF"
@@ -93,7 +93,7 @@ enum ScoreboardTheme: String, CaseIterable, Identifiable, Codable {
     /// 右侧面板底色。
     var rightPanelHex: String {
         switch self {
-        case .defaultTheme: return "007AFF"
+        case .defaultTheme: return ScoreboardPanelColor.blue.hex
         case .proDark, .ddzProDark: return "155A9C"
         case .ddzClassic: return "1565C0"
         case .wrb, .ddzWrb: return "FFFFFF"

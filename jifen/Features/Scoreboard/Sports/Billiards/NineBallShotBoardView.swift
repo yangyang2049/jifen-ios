@@ -323,9 +323,9 @@ struct NineBallShotBoardView: View {
                     }
                     Text("\(state.playerPoints[player])")
                         .font(.system(size: 30, weight: .bold).monospacedDigit())
+                        .sharedScoreSize(30)
                         .foregroundStyle(.white)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.6)
                     HStack(spacing: 2) {
                         let heldBalls = held(player)
                         if heldBalls.isEmpty {
@@ -356,6 +356,7 @@ struct NineBallShotBoardView: View {
                 .accessibilityIdentifier("nine_ball_shot_player_\(player)")
             }
         }
+        .scoreSizeGroup()
     }
 
     private var rackBar: some View {

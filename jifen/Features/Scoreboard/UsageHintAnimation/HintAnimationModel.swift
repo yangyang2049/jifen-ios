@@ -83,12 +83,38 @@ nonisolated struct HintAnimation: Equatable {
     var duration: Double = 4
     var game: ScoreCore.GameType = .badminton
     var scene: String = ""
+    var pingPongTarget = 11
+    var pingPongServeEveryFive = false
 }
 
 nonisolated struct HintPage: Equatable {
     let titleKey: String
     let captionKey: String?
     let animation: HintAnimation
+
+    private var tiedScore: String {
+        let deuce = animation.pingPongTarget - 1
+        return "\(deuce)–\(deuce)"
+    }
+
+    var titleText: String {
+        let text = NSLocalizedString(titleKey, value: "使用说明", comment: "Scoreboard usage hint animated page title")
+        return titleKey == "hint_deuce" ? String(format: text, tiedScore) : text
+    }
+
+    var captionText: String {
+        guard let key = captionKey else { return " " }
+        let text = NSLocalizedString(key, value: "使用说明", comment: "Scoreboard usage hint animated page caption")
+        let target = animation.pingPongTarget
+        switch key {
+        case "hint_score_pingpong", "hint_doubles_serve_body":
+            return String(format: text, String(pingPongServeInterval(target, everyFive: animation.pingPongServeEveryFive)))
+        case "hint_deuce_body", "hint_pingpong_win":
+            return String(format: text, tiedScore)
+        default:
+            return text
+        }
+    }
 
     init(titleKey: String, captionKey: String? = nil, animation: HintAnimation) {
         self.titleKey = titleKey
@@ -259,7 +285,10 @@ enum HintFrameResolver {
         case .badmintonDoubles:
             applyBadmintonDoublesGuide(to: &state, scene: animation.scene, time: time)
         case .pingpongDoubles:
-            applyPingPongDoublesGuide(to: &state)
+            applyPingPongDoublesGuide(to: &state, target: animation.pingPongTarget, everyFive: animation.pingPongServeEveryFive)
+        case .pingpong:
+            let turns = pingPongServiceTurns(left: state.left, right: state.right, target: animation.pingPongTarget, everyFive: animation.pingPongServeEveryFive)
+            state.serving = turns.isMultiple(of: 2) ? .left : .right
         default:
             break
         }
@@ -329,7 +358,7 @@ enum HintFrameResolver {
         }
     }
 
-    private static func applyPingPongDoublesGuide(to state: inout HintFrameState) {
+    private static func applyPingPongDoublesGuide(to state: inout HintFrameState, target: Int, everyFive: Bool) {
         var rotation = createPingPongDoublesRotation(
             openingServerSlotIndex: 0,
             openingReceiverSlotIndex: 1
@@ -346,8 +375,8 @@ enum HintFrameResolver {
                 previousTeam1Score: right,
                 nextTeam0Score: nextLeft,
                 nextTeam1Score: nextRight,
-                pointsToWin: 11,
-                isDecidingSet: false
+                pointsToWin: target,
+                isDecidingSet: false, everyFive: everyFive
             ).state
             left = nextLeft
             right = nextRight

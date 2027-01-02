@@ -355,10 +355,10 @@ struct DisplayDoublesCourtSurface: View {
     private func rallyCluster(side: DisplayDoublesSideRenderModel, isLeft: Bool, availableWidth: CGFloat) -> some View {
         let main = Text(side.scoreText)
             .font(scoreFont(size: model.scoreFontSize))
+            .sharedScoreSize(model.scoreFontSize)
             .foregroundStyle(Color(hex: side.mainHex))
             .styleElementSelectable(.mainScore, slotKey: isLeft ? .sideLeft : .sideRight)
             .lineLimit(1)
-            .minimumScaleFactor(0.3)
             .frame(width: side.showSets ? availableWidth * 0.65 : availableWidth)
         let sets = Text(side.showSets ? side.setsText : "")
             .font(scoreFont(size: min(model.setsFontSize, availableWidth * 0.23)))
@@ -404,10 +404,10 @@ struct DisplayDoublesCourtSurface: View {
         .frame(width: innerGroupWidth)
         let main = Text(side.scoreText)
             .font(scoreFont(size: model.scoreFontSize))
+            .sharedScoreSize(model.scoreFontSize)
             .foregroundStyle(Color(hex: side.mainHex))
             .styleElementSelectable(.mainScore, slotKey: isLeft ? .sideLeft : .sideRight)
             .lineLimit(1)
-            .minimumScaleFactor(0.3)
             .frame(maxWidth: .infinity)
         return HStack(spacing: 0) {
             if isLeft {

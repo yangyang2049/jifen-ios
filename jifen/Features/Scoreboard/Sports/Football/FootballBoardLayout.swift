@@ -21,11 +21,11 @@ struct FootballGoalBand {
         shift = above ? 0 : 32
     }
 
-    func scoreLimit(panel: CGSize, digits: Int, five: Bool, kickoff: Bool) -> CGFloat {
+    func scoreSlot(panel: CGSize, five: Bool, kickoff: Bool) -> (width: CGFloat, heightLimit: CGFloat) {
         let outside: CGFloat = five ? (panel.width < 280 ? 62 : 80) : 14
         let inside: CGFloat = kickoff ? (panel.width >= 400 ? 130 : 110) : 0
-        let available = panel.width - 2 * max(inside, outside)
-        let heightLimit = (top - panel.height / 2 - 5) / 0.45
-        return max(18, min(heightLimit, available / (CGFloat(max(1, digits)) * 0.72)))
+        let available = max(1, panel.width - 2 * max(inside, outside))
+        let heightLimit = max(18, (top - panel.height / 2 - 5) / 0.45)
+        return (width: available, heightLimit: heightLimit)
     }
 }

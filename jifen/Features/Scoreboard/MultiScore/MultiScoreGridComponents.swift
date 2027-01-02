@@ -13,6 +13,8 @@ struct MultiScorePlayerCell: View {
     let gridStyle: MultiScoreboardStyle
     let backgroundHex: String
     var roundDelta: Int?
+    /// 非 nil 表示分页模式的全量名单比分：按全名单预算公共字号上限，跨页不跳字号。
+    var pagedRosterScores: [Int]? = nil
 
     var body: some View {
         GeometryReader { panelGeo in
@@ -41,10 +43,22 @@ struct MultiScorePlayerCell: View {
             let nameScoreGap = max(minimumNameScoreGap, typography.nameToScoreSpacing)
             let customFont = typographyPreference.font.postScriptName
                 .flatMap { UIFont(name: $0, size: 100) }
+            let scoreSize: CGFloat = {
+                guard let pagedRosterScores = pagedRosterScores else { return typography.linkedScoreSize }
+                let measureFont = customFont ?? UIFont.systemFont(ofSize: 100, weight: .bold)
+                let slotWidth = max(1, panelGeo.size.width - nameInsets.leading - nameInsets.trailing - 16)
+                return MultiScorePaging.pagedCommonScoreCeiling(
+                    scores: pagedRosterScores,
+                    baseCeiling: typography.linkedScoreSize,
+                    slotWidth: slotWidth
+                ) { text, size in
+                    (text as NSString).size(withAttributes: [.font: measureFont.withSize(size)]).width
+                }
+            }()
             let nameLineHeight = (customFont?.withSize(typography.nameFontSize)
                 ?? UIFont.systemFont(ofSize: typography.nameFontSize, weight: .medium)).lineHeight
-            let scoreLineHeight = (customFont?.withSize(typography.scoreFontSize)
-                ?? UIFont.systemFont(ofSize: typography.scoreFontSize, weight: .bold)).lineHeight
+            let scoreLineHeight = (customFont?.withSize(scoreSize)
+                ?? UIFont.systemFont(ofSize: scoreSize, weight: .bold)).lineHeight
             let scoreAreaHeight = panelGeo.size.height - nameTopInset - nameLineHeight
                 - nameScoreGap - scoreBottomInset
             // 下移只使用比分区的剩余留白，不侵占姓名或底部悬浮控件的净空。
@@ -70,10 +84,10 @@ struct MultiScorePlayerCell: View {
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, Theme.sm)
             let scoreLabel = Text("\(player.score)")
-                .font(typographyPreference.font.swiftUIFont(size: typography.scoreFontSize))
+                .font(typographyPreference.font.swiftUIFont(size: scoreSize))
+                .sharedScoreSize(scoreSize)
                 .foregroundColor(Color(hex: gridStyle.foregroundHex))
                 .lineLimit(1)
-                .minimumScaleFactor(0.6)
                 .accessibilityIdentifier("multi_score_value_\(player.id)")
             ZStack {
                 if let seatNumber {

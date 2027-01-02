@@ -394,29 +394,35 @@ struct BasketballScoreboardView: View {
         return items.filter { !blocked.contains($0.action) }
     }
 
+    @ViewBuilder
     private var chromeOverlay: some View {
-        VStack(spacing: editAboveMenu ? 0 : nil) {
-            if editAboveMenu { Spacer() }
-            HStack {
-                Spacer()
-                chromeButton(systemName: isEditMode ? "checkmark" : "pencil") {
-                    VibrationManager.shared.vibrateLight()
-                    if isEditMode {
-                        commitBasketballEdits()
-                    } else {
+        if isEditMode {
+            ScoreboardEditDoneButton {
+                VibrationManager.shared.vibrateLight()
+                commitBasketballEdits()
+                revealImmersiveChrome()
+            }
+            .disabled(store.state.finished || store.state.timeoutActiveSide != nil || collaborative != nil)
+            .opacity(store.state.finished || store.state.timeoutActiveSide != nil ? 0.45 : 1)
+            .opacity(collaborative != nil ? 0 : 1)
+        } else {
+            VStack(spacing: editAboveMenu ? 0 : nil) {
+                if editAboveMenu { Spacer() }
+                HStack {
+                    Spacer()
+                    chromeButton(systemName: "pencil") {
+                        VibrationManager.shared.vibrateLight()
                         beginBasketballEdit()
                     }
+                    .accessibilityLabel(NSLocalizedString("edit", value: "编辑", comment: ""))
+                    .disabled(store.state.finished || store.state.timeoutActiveSide != nil || collaborative != nil)
+                    .opacity(store.state.finished || store.state.timeoutActiveSide != nil ? 0.45 : 1)
+                    .opacity(collaborative != nil ? 0 : 1)
+                    .padding(.trailing, ScoreboardConstants.buttonPadding)
+                    .padding(.bottom, editAboveMenu ? ScoreboardConstants.buttonSpacing : 0)
+                    .padding(.top, editAboveMenu ? 0 : ScoreboardConstants.buttonPadding)
                 }
-                .accessibilityLabel(isEditMode ? NSLocalizedString("done", value: "完成", comment: "") : NSLocalizedString("edit", value: "编辑", comment: ""))
-                .disabled(store.state.finished || store.state.timeoutActiveSide != nil || collaborative != nil)
-                .opacity(store.state.finished || store.state.timeoutActiveSide != nil ? 0.45 : 1)
-                .opacity(collaborative != nil ? 0 : 1)
-                .padding(.trailing, ScoreboardConstants.buttonPadding)
-                .padding(.bottom, editAboveMenu ? ScoreboardConstants.buttonSpacing : 0)
-                .padding(.top, editAboveMenu ? 0 : ScoreboardConstants.buttonPadding)
-            }
-            if !editAboveMenu { Spacer() }
-            if !isEditMode {
+                if !editAboveMenu { Spacer() }
                 HStack {
                     chromeButton(systemName: "chevron.left", action: requestBack)
                         .padding(.leading, ScoreboardConstants.buttonPadding)
@@ -429,13 +435,8 @@ struct BasketballScoreboardView: View {
                     .padding(.trailing, ScoreboardConstants.buttonPadding)
                     .padding(.bottom, ScoreboardConstants.buttonPadding)
                 }
-            } else if editAboveMenu {
-                Color.clear
-                    .frame(height: ScoreboardConstants.buttonSize + ScoreboardConstants.buttonPadding)
-                    .allowsHitTesting(false)
             }
         }
-        .allowsHitTesting(true)
     }
 
     private func chromeButton(systemName: String, action: @escaping () -> Void) -> some View {

@@ -456,8 +456,13 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
                         rail(viewport: proxy.size)
                         footer
                         if portraitLayout {
-                            if proxy.size.width < 620 {
-                                portraitNavigation.frame(height: 72)
+                            if playerCount == 4 {
+                                portraitNavigation
+                                    .frame(height: Theme.NineBall.portraitBarHeight)
+                                    .padding(.bottom, bottomSafeInset)
+                                    .background(Color.black)
+                            } else if proxy.size.width < 620 {
+                                portraitNavigation.frame(height: Theme.NineBall.portraitBarHeight)
                             } else {
                                 portraitNavigation.padding(.bottom, max(Theme.Inset.control, bottomSafeInset))
                             }
@@ -619,9 +624,9 @@ struct NineBallShotPanelView<PortraitNavigation: View>: View {
                 .frame(height: 34)
                 Text("\(state.playerPoints[index])")
                     .font(.system(size: scoreSize, weight: .bold).monospacedDigit())
+                    .sharedScoreSize(scoreSize)
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.4)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .accessibilityIdentifier("nine_shot_score_\(index)")
                 ZStack {

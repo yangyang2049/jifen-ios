@@ -100,6 +100,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
     @State private var menuConfirm = ScoreboardMenuConfirmState()
     @State private var immersiveChrome = ScoreboardImmersiveChromeController()
     @State private var isEditMode = false
+    @State private var titleEditorHeight: CGFloat = 0
     @State private var editLeftName = ""
     @State private var editRightName = ""
     @State private var editLeftScore = ""
@@ -316,6 +317,9 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                     VStack {
                         topCenter(typographySession.effectivePreference, proxy.size, appearance)
                             .padding(.top, rosterHeight > 0 || gameType == .eightBall ? 0 : ScoreboardConstants.buttonPadding)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                                if topCenterEditable { titleEditorHeight = $0 }
+                            }
                         Spacer()
                     }
                 }
@@ -619,28 +623,32 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                 preference: typographySession.effectivePreference,
                 horizontalPadding: 20,
                 reservedHeight: accessory == nil ? 0 : 44,
-                scoreBaseScale: isEditMode
-                    ? 1
-                    : ScoreboardLayoutMetrics.threeDigitMainScoreScale(scoreText: score),
                 isLargeScreen: Theme.usesPadLayout
             )
         )
-        let mainSize = typography.scoreFontSize
+        let mainSize = typography.linkedScoreSize
         let nameSize = typography.nameFontSize
-        let topPad = ScoreboardLayoutMetrics.nameTopPadding(panelHeight: panelSize.height)
         let setSize = typography.secondaryFontSize
         let mainToDetailSpacing = ScoreboardLayoutMetrics.mainToSetSpacing(
             halfViewportHeight: panelSize.height
         )
-        let editOffset = isEditMode
-            ? ScoreboardLayoutMetrics.editContentVerticalOffset(panelHeight: panelSize.height)
-            : 0
 
         return ZStack {
             color
 
             if isEditMode {
                 VStack(spacing: typography.nameToScoreSpacing) {
+                    ScoreboardNameEditorField(
+                        placeholder: resolvedNameType == .player
+                            ? NSLocalizedString("setup_player_name", value: "选手名称", comment: "")
+                            : NSLocalizedString("setup_team_name", value: "队伍名称", comment: ""),
+                        text: isLeft ? $editLeftName : $editRightName,
+                        nameType: resolvedNameType,
+                        scoreboardFont: typographySession.effectivePreference.font,
+                        textColor: appearance.palette.control
+                    )
+                    .disabled(!nameEditingEnabled)
+                    .padding(.horizontal, 16)
                     if let onEditAdjust {
                         HStack(spacing: 16) {
                             editCircleButton(systemName: "minus") { onEditAdjust(isLeft, -1) }
@@ -649,11 +657,12 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                                     size: ScoreboardLayoutMetrics.editMainScoreFontSize(regularSize: mainSize)
                                 ))
                                 .monospacedDigit()
-                                .minimumScaleFactor(0.5)
+                                .sharedScoreSize(ScoreboardLayoutMetrics.editMainScoreFontSize(regularSize: mainSize))
                                 .lineLimit(1)
                             editCircleButton(systemName: "plus") { onEditAdjust(isLeft, 1) }
                                 .accessibilityIdentifier(isLeft ? "scoreboard_edit_left_plus" : "scoreboard_edit_right_plus")
                         }
+                        .scoreboardEditControlRow()
                     } else {
                         TextField(
                             "0",
@@ -670,24 +679,7 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .offset(y: editOffset)
-
-                VStack {
-                    ScoreboardNameEditorField(
-                        placeholder: resolvedNameType == .player
-                            ? NSLocalizedString("setup_player_name", value: "选手名称", comment: "")
-                            : NSLocalizedString("setup_team_name", value: "队伍名称", comment: ""),
-                        text: isLeft ? $editLeftName : $editRightName,
-                        nameType: resolvedNameType,
-                        scoreboardFont: typographySession.effectivePreference.font,
-                        textColor: appearance.palette.control
-                    )
-                    .disabled(!nameEditingEnabled)
-                    .padding(.horizontal, 16)
-                    .padding(.top, topPad)
-                    .offset(y: editOffset)
-                    Spacer()
-                }
+                .padding(.top, topCenterEditable ? titleEditorHeight : 0)
             } else {
                 // Keep the complete label/score/detail cluster centered. This
                 // matches the rally and standard templates and prevents a
@@ -726,10 +718,10 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
                     } else {
                         Text(score)
                             .font(typographySession.effectivePreference.font.swiftUIFont(size: mainSize))
+                            .sharedScoreSize(mainSize)
                             .foregroundStyle(elementColor(.mainScore, fallback: appearance.theme.palette.foreground, isLeftScreen: isLeft))
                             .styleElementSelectable(.mainScore, slotKey: isLeft ? .sideLeft : .sideRight)
                             .monospacedDigit()
-                            .minimumScaleFactor(0.4)
                             .lineLimit(1)
 
                         if let detail {
@@ -769,10 +761,10 @@ struct TwoSideScoreboardScaffold<Center: View>: View {
     private func inlineMainScoreText(_ score: String, fontSize: CGFloat, isLeftScreen: Bool) -> some View {
         Text(score)
             .font(typographySession.effectivePreference.font.swiftUIFont(size: fontSize))
+            .sharedScoreSize(fontSize)
             .foregroundStyle(elementColor(.mainScore, fallback: appearance.theme.palette.foreground, isLeftScreen: isLeftScreen))
             .styleElementSelectable(.mainScore, slotKey: isLeftScreen ? .sideLeft : .sideRight)
             .monospacedDigit()
-            .minimumScaleFactor(0.4)
             .lineLimit(1)
     }
 

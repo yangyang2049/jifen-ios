@@ -122,6 +122,7 @@ struct DisplayFootballShootingSurface: View {
                     Text("\(counts.count(category: category, made: made))")
                         .font(.system(size: cellFontSize, weight: .bold, design: .rounded))
                         .monospacedDigit()
+                        .sharedScoreSize(cellFontSize)
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }

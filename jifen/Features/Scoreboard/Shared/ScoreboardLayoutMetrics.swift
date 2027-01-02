@@ -192,7 +192,6 @@ enum ScoreboardLayoutMetrics {
         let availableHeight = Swift.max(
             1,
             panelHeight
-                - nameTopPadding(panelHeight: panelHeight, isEditMode: true)
                 - namesRegionHeight
         )
         let minimumMainSize: CGFloat = isLargeScreen ? 48 : 36
@@ -420,21 +419,15 @@ enum ScoreboardLayoutMetrics {
         return Swift.min(serveIndicatorMaxSize, Swift.max(serveIndicatorBaseSize, stepped))
     }
 
-    static func nameTopPadding(panelHeight: CGFloat, isEditMode: Bool = false) -> CGFloat {
+    static func nameTopPadding(panelHeight: CGFloat) -> CGFloat {
         let base = 20 + (panelHeight - 800) * 0.08
-        let clamped = Swift.min(60, Swift.max(20, base))
-        if isEditMode {
-            return Swift.max(76, clamped)
-        }
-        return clamped
+        return Swift.min(60, Swift.max(20, base))
     }
 
-    /// Moves the complete edit-content group by the same amount as the team
-    /// name. This preserves the normal name-to-score relationship while the
-    /// top-right confirmation button is being avoided.
-    static func editContentVerticalOffset(panelHeight: CGFloat) -> CGFloat {
-        nameTopPadding(panelHeight: panelHeight, isEditMode: true)
-            - nameTopPadding(panelHeight: panelHeight)
+    /// Leave every row centered unless its actual controls intersect Done.
+    static func editRowOffset(row: CGRect, done: CGRect) -> CGFloat {
+        guard !row.isEmpty, !done.isEmpty, row.intersects(done) else { return 0 }
+        return done.midX >= row.midX ? done.minX - row.maxX - 4 : done.maxX - row.minX + 4
     }
 
     static func playerGridNameFontSize(cellHeight: CGFloat, baseSize: CGFloat = 16) -> CGFloat {
@@ -582,6 +575,10 @@ struct ScoreboardTypographyResult: Equatable, Sendable {
     let secondaryFontSize: CGFloat
     let nameToScoreSpacing: CGFloat
     let mainToSecondarySpacing: CGFloat
+    // Linked labels measure their actual glyphs in the remaining SwiftUI slot.
+    // Keep the heuristic width fit for standalone labels and existing previews.
+    var scoreCeiling: CGFloat?
+    var linkedScoreSize: CGFloat { scoreCeiling ?? scoreFontSize }
 }
 
 /// Resolves scoreboard typography from the actual panel or grid-cell geometry.
@@ -725,7 +722,8 @@ enum ScoreboardTypographyResolver {
             scoreFontSize: scoreSize.rounded(),
             secondaryFontSize: secondarySize.rounded(),
             nameToScoreSpacing: spacing,
-            mainToSecondarySpacing: mainToSecondarySpacing
+            mainToSecondarySpacing: mainToSecondarySpacing,
+            scoreCeiling: max(1, min(requestedScore, verticalLimit))
         )
     }
 
@@ -789,6 +787,30 @@ nonisolated enum ScoreboardFontSizeSaturation {
 }
 
 enum ScoreboardPlayerGridLayout {
+    // Measure each score in its own column. An outside column loses the
+    // safe inset, but a long score in a middle column can use its full width.
+    static func nineBallScoreWidthLimit(
+        scores: [String], columns: Int, columnWidth: CGFloat, edgeInset: CGFloat,
+        font: ScoreboardFont
+    ) -> CGFloat {
+        guard columns > 0, !scores.isEmpty else { return 1 }
+        let reference: UIFont
+        switch font {
+        case .default: reference = .monospacedDigitSystemFont(ofSize: 100, weight: .bold)
+        case .monospaced: reference = .monospacedSystemFont(ofSize: 100, weight: .bold)
+        default:
+            reference = font.postScriptName.flatMap { UIFont(name: $0, size: 100) }
+                ?? .monospacedSystemFont(ofSize: 100, weight: .bold)
+        }
+        return scores.enumerated().reduce(CGFloat.greatestFiniteMagnitude) { limit, entry in
+            let column = entry.offset % columns
+            let insets = (column == 0 ? edgeInset : 0) + (column == columns - 1 ? edgeInset : 0)
+            let width = max(1, columnWidth - insets - 2 * Theme.xs - 2)
+            let measured = (entry.element as NSString).size(withAttributes: [.font: reference]).width
+            return min(limit, max(1, floor(width * reference.pointSize / max(1, measured))))
+        }
+    }
+
     /// forceWide：对齐安卓 NineBallScoreScreen useLandscapeLayout，2 人局可由用户
     /// 菜单强制横/竖排（nil 时沿用按人数与容器比例的默认判断）。
     static func nineBallRows(playerCount: Int, containerSize: CGSize, forceWide: Bool? = nil) -> [[Int]] {

@@ -270,9 +270,9 @@ struct DouniuBoardView: View {
                 Text("\(view.score)")
                     .font(.system(size: scoreFontSize(landscape: landscape, height: height, scale: scale),
                                   weight: .bold, design: .rounded))
+                    .sharedScoreSize(scoreFontSize(landscape: landscape, height: height, scale: scale))
                     .foregroundStyle(Color.white)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.5)
                     .padding(.horizontal, Theme.Inset.control)
 
                 if mode == .wheel {
@@ -406,6 +406,7 @@ struct DouniuBoardView: View {
                     .truncationMode(.tail)
                 Text("\(view.score)")
                     .font(.system(size: max(24, min(46, 30 * control)), weight: .bold, design: .rounded))
+                    .sharedScoreSize(max(24, min(46, 30 * control)), tier: .bench)
                     .foregroundStyle(Color.white)
                     .lineLimit(1)
             }

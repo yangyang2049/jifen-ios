@@ -22,12 +22,14 @@ private struct PairPickerScore: View {
                         waitSeat: PairDoublesDerive.waitSeat(match), batonSeat: -1, pending: false,
                         wide: true, height: short ? 42 : 54)
                     Text(String(match.score.indices.contains(side) ? match.score[side] : 0))
-                        .font(.system(size: 140, weight: .bold)).lineLimit(1).minimumScaleFactor(0.15)
+                        .font(.system(size: 140, weight: .bold))
+                        .sharedScoreSize(140).lineLimit(1)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .background(PairDoublesPalette.team(side))
             }
         }
+        .scoreSizeGroup()
     }
 }
 

@@ -123,11 +123,14 @@ struct RallyScoreboardView: View {
         self.onOpeningCourtConfirmed = onOpeningCourtConfirmed
         self.onSetupReplaced = onSetupReplaced
         _watchSessionId = State(initialValue: initialWatchSessionId)
-        // 只有本机新建的羽毛球、匹克球和乒乓球双打要确认站位：恢复草稿、小组房、手表接管都不弹。
-        let openingEligible = [.badmintonDoubles, .pingpongDoubles, .pickleballDoubles].contains(gameType)
-            && collaborativeStore == nil
-            && initialResumeSessionId == nil
-            && initialWatchSessionId == nil
+        // Setup 已确认首局站位时直接开赛不再重复弹窗；未确认的直达入口仍保留板内回退。
+        let openingEligible = DoublesOpeningCourtPolicy.requiresInBoardSetOneOpeningCourt(
+            gameType: gameType,
+            collaborative: collaborativeStore != nil,
+            resuming: initialResumeSessionId != nil,
+            watchLinked: initialWatchSessionId != nil,
+            confirmedOpeningCourt: initialSetup?.doublesOpeningCourt
+        )
         self.openingCourtEligible = openingEligible
         _openingCourt = State(initialValue: openingEligible ? .initial : nil)
         _openingSetupResult = State(initialValue: initialSetup)
@@ -163,7 +166,7 @@ struct RallyScoreboardView: View {
                 openingServer: openingServer,
                 voiceAnnouncementEnabled: voiceAnnouncementEnabled,
                 showMatchTimeEnabled: showMatchTimeEnabled,
-                openingCourt: initialWatchSessionId == nil ? nil : initialSetup?.doublesOpeningCourt
+                openingCourt: initialSetup?.doublesOpeningCourt
             )
             _store = State(initialValue: newStore)
             _initialParticipantSelections = State(initialValue: participantSelections)
@@ -580,6 +583,7 @@ struct RallyScoreboardView: View {
         .registerParticipantSetupOnAppear(recordID: store.sessionId.uuidString, selections: initialParticipantSelections)
         .keepsScreenAwake(appearance.keepScreenOn)
         .onAppear {
+            activeUsageHintCoordinator?.usePingPongTarget(store.state.rules.target(for: store.state.currentSet), everyFive: store.state.rules.usesFivePointService)
             onPresented()
             ScoreVoiceAnnouncer.shared.beginSession(store.sessionId)
             if voiceAnnouncementEnabled && !store.state.finished { ScoreVoiceAnnouncer.shared.checkSessionVoice() }
@@ -786,6 +790,7 @@ struct RallyScoreboardView: View {
         setup.maxSets = store.state.rules.maxSets
         setup.pointsPerSet = store.state.rules.pointsToWinSet
         setup.autoChangeSides = store.state.rules.autoChangeSides
+        setup.pingPongServeEveryFive = store.state.rules.usesFivePointService ? true : nil
         setup.servingSide = store.state.servingSide == .left
             ? MatchSide.left.rawValue
             : MatchSide.right.rawValue
@@ -827,7 +832,6 @@ struct RallyScoreboardView: View {
         voiceAnnouncementEnabled = store.voiceAnnouncementEnabled
         openingSetupResult = setup
         initialParticipantSelections = setup.participantSelections
-        openingCourt = .initial
         openingSetupItem = nil
         // 改人之后身份台账仍挂在同一会话 ID 下，按新选择覆盖登记。
         if let selections = setup.participantSelections, !selections.isEmpty {
@@ -841,6 +845,12 @@ struct RallyScoreboardView: View {
             }
         }
         syncEditNamesFromState()
+        if let confirmedCourt = setup.doublesOpeningCourt {
+            openingCourt = confirmedCourt
+            confirmOpeningCourt()
+        } else {
+            openingCourt = .initial
+        }
     }
 
     /// 下一局只改发球人，接发人跟随上一局的配对。
@@ -928,6 +938,7 @@ struct RallyScoreboardView: View {
                             adjustPoints: { adjustPointsInEdit(side: side, delta: $0) },
                             adjustSets: { adjustSetsInEdit(side: side, delta: $0) }
                         )
+                        .padding(.top, canEditPhotoTitle ? 52 : 0)
                         .padding(.bottom, timeoutFooterHeight)
                     } else if let court = doublesCourt, !isFoosballDoubles {
                         RallyDoublesPanel(
@@ -1054,7 +1065,7 @@ struct RallyScoreboardView: View {
             secondary: "\(sets)",
             size: size
         )
-        let mainSize = typography.scoreFontSize
+        let mainSize = typography.linkedScoreSize
         let setSize = typography.secondaryFontSize
         let nameSize = typography.nameFontSize
         let nameToMain = typography.nameToScoreSpacing
@@ -1074,9 +1085,9 @@ struct RallyScoreboardView: View {
             Spacer().frame(height: nameToMain)
             Text("\(score)")
                 .font(typographyPreference.font.swiftUIFont(size: mainSize))
+                .sharedScoreSize(mainSize)
                 .foregroundStyle(appearance.elementForeground(.mainScore, slotKey: slotKey))
                 .monospacedDigit()
-                .minimumScaleFactor(scoreWidthLimit == nil ? 0.5 : 0.1)
                 .lineLimit(1)
                 .courtScore(left: logicalSide(forScreen: .left) == side, enabled: gameType == .pingpong || isBadmintonGame,
                              insets: .init(breakInset: breakInset))
@@ -1193,6 +1204,9 @@ struct RallyScoreboardView: View {
         )
         .position(x: size.width / 2, y: y)
         .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityIdentifier("rally_serving_indicator")
+        .accessibilityValue(store.state.servingSide == logicalSide(forScreen: .left) ? "left" : "right")
     }
 
     // MARK: - Chrome

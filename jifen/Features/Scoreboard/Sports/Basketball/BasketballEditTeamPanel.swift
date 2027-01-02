@@ -53,11 +53,11 @@ struct BasketballEditTeamPanel: View {
                     Text("\(team.score)")
                         .font(typography.font.swiftUIFont(
                             size: ScoreboardLayoutMetrics.editMainScoreFontSize(
-                                regularSize: resolvedTypography.scoreFontSize
+                                regularSize: resolvedTypography.linkedScoreSize
                             )
                         ))
                         .monospacedDigit()
-                        .minimumScaleFactor(0.45)
+                        .sharedScoreSize(ScoreboardLayoutMetrics.editMainScoreFontSize(regularSize: resolvedTypography.linkedScoreSize))
                         .lineLimit(1)
                     adjustButton(.score, value: $team.score, delta: 1)
                 }
@@ -72,13 +72,12 @@ struct BasketballEditTeamPanel: View {
                         value: $team.timeouts
                     )
                 }
+                .scoreboardEditControlRow(pairedWidth: layout.panelSize.width * 2 + layout.centerWidth)
                 .padding(.horizontal, Theme.xs)
-                .padding(.bottom, max(Theme.Inset.control, layout.bottomInset))
             }
             .padding(isLeftSide ? .leading : .trailing, layout.outerInset)
             .padding(isLeftSide ? .trailing : .leading, Theme.sm)
             .foregroundStyle(controlColor)
-            .offset(y: max(0, ScoreboardLayoutMetrics.editContentVerticalOffset(panelHeight: layout.panelSize.height) - layout.bottomInset))
         }
     }
 

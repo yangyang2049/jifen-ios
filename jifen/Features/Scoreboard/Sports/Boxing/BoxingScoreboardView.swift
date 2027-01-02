@@ -65,7 +65,9 @@ struct BoxingScoreboardView: View {
             viewModel: viewModel,
             nameType: ScoreboardCommonNamePolicy.nameType(for: .boxing),
             scoreTextProvider: { _, team in "\(team.score)" },
-            contentOverlayProvider: { _, _ in AnyView(roundControlsOverlay) },
+            contentOverlayProvider: { controlsBlocked, _ in
+                AnyView(roundControlsOverlay(controlsBlocked: controlsBlocked))
+            },
             showEndGame: true,
             showsUndo: room == nil,
             showsExchangeSides: room == nil,
@@ -272,14 +274,14 @@ struct BoxingScoreboardView: View {
 
     }
 
-    private var roundControlsOverlay: some View {
+    private func roundControlsOverlay(controlsBlocked: Bool) -> some View {
         Group {
             if !showRoundDialog && !showGameOverDialog && !showMatchEndDialog {
                 VStack(spacing: 0) {
                     roundTitle
                         .padding(.top, ScoreboardConstants.buttonPadding + Theme.xs)
                     Spacer()
-                    if room == nil && !viewModel.gameFinished {
+                    if !controlsBlocked && room == nil && !viewModel.gameFinished {
                         Button { openRoundDialog(decision: true) } label: {
                             Text(verbatim: "KO / TKO")
                                 .font(.system(size: Theme.fontBody1, weight: .medium))

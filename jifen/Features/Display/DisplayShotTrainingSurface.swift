@@ -24,8 +24,8 @@ struct FixedTrainingDisplayPanel: View {
             Text(score)
                 .font(.system(size: scoreFontSize, weight: .black, design: .rounded))
                 .monospacedDigit()
+                .sharedScoreSize(scoreFontSize)
                 .foregroundStyle(.white)
-                .minimumScaleFactor(0.3)
                 .lineLimit(1)
                 .padding(.horizontal, 12 * chrome)
             caption
@@ -103,6 +103,7 @@ struct DisplayShotTrainingSurface: View {
                     Text("\(cellCount(points: points, made: made))")
                         .font(.system(size: cellFontSize, weight: .bold, design: .rounded))
                         .monospacedDigit()
+                        .sharedScoreSize(cellFontSize)
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }

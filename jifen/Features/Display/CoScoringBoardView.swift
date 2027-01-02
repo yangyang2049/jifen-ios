@@ -229,14 +229,40 @@ struct CoScoringBoardView: View {
         }
     }
 
+    private var resolvedEntryGameType: GameType? {
+        if let wire = session.snapshot?.gameType ?? session.room?.gameType {
+            if let core = ScoreCore.GameType(rawValue: wire),
+               let appType = GameType(scoreCoreGameType: core) {
+                return appType
+            }
+            if let appType = GameType(rawValue: wire) {
+                return appType
+            }
+        }
+        switch board.content {
+        case .basketball:
+            return .basketball
+        case .s1(let bridge):
+            return GameType(scoreCoreGameType: bridge.gameType)
+        case .native(let bridge):
+            if let core = ScoreCore.GameType(rawValue: bridge.adapter.gameType),
+               let appType = GameType(scoreCoreGameType: core) {
+                return appType
+            }
+            return GameType(rawValue: bridge.adapter.gameType)
+        }
+    }
+
     var body: some View {
         ZStack(alignment: .topLeading) {
             if board.isWritable {
                 writableBoard
+                    .scoreSizeGroup()
             } else {
                 readOnlyBoard
             }
         }
+        .environment(\.scoreboardEntryGameType, resolvedEntryGameType)
         .onPreferenceChange(SnookerRosterBottomKey.self) { rosterBottom = $0 }
         .onPreferenceChange(PoolBallRowInsetKey.self) { ballRowInset = $0 }
         .overlayPreferenceValue(CoScoringControlsHiddenKey.self) { hidden in
@@ -254,7 +280,13 @@ struct CoScoringBoardView: View {
                ) {
                 roomGuide = .init(poolGuide: guide)
             } else {
-                roomGuide = ScoreboardUsageHintDescriptor(gameType: game)
+                var descriptor = ScoreboardUsageHintDescriptor(gameType: game)
+                if game == .pingpong || game == .pingpongDoubles,
+                   case .s1(let bridge) = board.content, let state = bridge.rallyStore?.state {
+                    descriptor.pingPongServeEveryFive = state.rules.usesFivePointService
+                    descriptor.pingPongTarget = state.rules.target(for: state.currentSet)
+                }
+                roomGuide = descriptor
             }
         })
         .overlay {

@@ -196,9 +196,9 @@ struct PoolDoublesProjectionView: View {
         return ZStack(alignment: .top) {
             Text("\(score)")
                 .font(.system(size: scoreSize, weight: .bold))
+                .sharedScoreSize(scoreSize)
                 .foregroundStyle(Color.white)
                 .lineLimit(1)
-                .minimumScaleFactor(0.45)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
 

@@ -82,7 +82,7 @@ struct RallyDoublesPanel: View {
             secondaryIsInline: true,
             referenceHeight: size.height
         )
-        let mainSize = typography.scoreFontSize
+        let mainSize = typography.linkedScoreSize
         // 局分上限按实际比分区域行高约束，避免窄屏双打局分顶出分数区（对齐鸿蒙 getDoublesMainScoreFontLimit）。
         let setSize = min(
             ScoreboardLayoutMetrics.doublesSecondaryScoreFontSize(regularSize: typography.secondaryFontSize),
@@ -100,12 +100,12 @@ struct RallyDoublesPanel: View {
 
         let main = Text("\(score)")
             .font(style.preference.font.swiftUIFont(size: mainSize))
+            .sharedScoreSize(mainSize)
             .foregroundStyle(scoreColor)
             .styleElementSelectable(.mainScore, slotKey: slotKey)
             .accessibilityIdentifier("rally_doubles_score_\(side == .left ? "left" : "right")")
             .accessibilityHidden(openingCourtLocked)
             .monospacedDigit()
-            .minimumScaleFactor(hasCards ? 0.1 : 0.5)
             .lineLimit(1)
             .frame(maxWidth: hasCards ? nil : .infinity)
         let secondary = Text("\(sets)")

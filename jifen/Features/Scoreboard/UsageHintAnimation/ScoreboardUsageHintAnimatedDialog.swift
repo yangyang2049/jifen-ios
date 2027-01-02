@@ -45,11 +45,7 @@ struct ScoreboardUsageHintAnimatedDialog: View {
                     .onTapGesture { }
 
                 VStack(spacing: spacing) {
-                    Text(NSLocalizedString(
-                        pages[pageIdx].titleKey,
-                        value: "使用说明",
-                        comment: "Scoreboard usage hint animated page title"
-                    ))
+                    Text(pages[pageIdx].titleText)
                     .font(.system(size: metrics.titleFontSize, weight: .bold))
                     .foregroundStyle(Theme.scoreboardDialogTextPrimary)
                     .frame(maxWidth: .infinity)
@@ -61,7 +57,7 @@ struct ScoreboardUsageHintAnimatedDialog: View {
                     carousel(ratio: stageRatio, maxHeight: stageMaxHeight)
 
                     ScrollView {
-                        Text(captionText(for: pages[pageIdx]))
+                        Text(pages[pageIdx].captionText)
                             .font(.system(size: metrics.bodyFontSize * 0.82))
                             .lineSpacing(metrics.bodyLineSpacing * 0.8)
                             .foregroundStyle(Theme.scoreboardDialogTextPrimary.opacity(0.9))
@@ -199,10 +195,5 @@ struct ScoreboardUsageHintAnimatedDialog: View {
         .accessibilityLabel(systemName == "chevron.left"
             ? NSLocalizedString("common_previous", value: "上一页", comment: "")
             : NSLocalizedString("common_next", value: "下一页", comment: ""))
-    }
-
-    private func captionText(for page: HintPage) -> String {
-        guard let key = page.captionKey else { return " " }
-        return NSLocalizedString(key, value: "使用说明", comment: "Scoreboard usage hint animated page caption")
     }
 }

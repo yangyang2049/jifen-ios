@@ -175,7 +175,7 @@ struct TrainingFixedZonePanel: View {
                     reservedHeight: labelHeight,
                     isLargeScreen: Theme.usesPadLayout
                 )
-            ).scoreFontSize
+            ).linkedScoreSize
             VStack(spacing: 10) {
                 scoreCountText(scoreSize: scoreSize)
                 Text(label)
@@ -195,8 +195,8 @@ struct TrainingFixedZonePanel: View {
         let base = Text("\(count)")
             .font(.system(size: scoreSize, weight: .heavy))
             .monospacedDigit()
+            .sharedScoreSize(scoreSize)
             .lineLimit(1)
-            .minimumScaleFactor(0.5)
             .foregroundStyle(.white)
         if let countAccessibilityID {
             base.accessibilityIdentifier(countAccessibilityID)

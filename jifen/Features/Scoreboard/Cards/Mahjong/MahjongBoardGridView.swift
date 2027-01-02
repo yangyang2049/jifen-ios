@@ -55,6 +55,7 @@ struct MahjongBoardGridView: View {
                 }
             }
         }
+        .scoreSizeGroup()
         .ignoresSafeArea()
     }
 
@@ -78,7 +79,7 @@ struct MahjongBoardGridView: View {
         let quickSize: CGFloat = isLandscape
             ? min(max(34, size.width * 0.24), max(34, size.height * 0.14), 48)
             : min(max(38, size.width * 0.24), 50)
-        let scoreFontSize = resolvedScoreFontSize(score: score, size: size, isLandscape: isLandscape)
+        let scoreFontSize = min(size.height * (isLandscape ? 0.32 : 0.28), isLandscape ? 88 : 96)
         let nameFontSize = min(max(18, min(size.width, size.height) * 0.11), 28)
 
         return ZStack {
@@ -123,9 +124,9 @@ struct MahjongBoardGridView: View {
                 Text("\(score)")
                     .font(.system(size: scoreFontSize, weight: .bold, design: .rounded))
                     .monospacedDigit()
+                    .sharedScoreSize(scoreFontSize)
                     .foregroundStyle(fg)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.35)
                     .padding(.horizontal, Theme.Inset.small)
                     .accessibilityIdentifier("mahjong_seat_score_\(index)")
 
@@ -245,10 +246,4 @@ struct MahjongBoardGridView: View {
         }
     }
 
-    private func resolvedScoreFontSize(score: Int, size: CGSize, isLandscape: Bool) -> CGFloat {
-        let digits = max(2, String(score).count)
-        let byWidth = (size.width * 0.72) / CGFloat(digits) * 1.45
-        let byHeight = size.height * (isLandscape ? 0.32 : 0.28)
-        return min(max(28, min(byWidth, byHeight)), isLandscape ? 88 : 96)
-    }
 }
